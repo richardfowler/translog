@@ -1,0 +1,529 @@
+// backend/routes/dados.js
+const router = require('express').Router();
+const { one, all, run } = require('../db/index');
+const { autenticar, adminOuOperador, soAdmin } = require('../middleware/auth');
+
+// ════════════════════════════════════
+//  VEÍCULOS
+// ════════════════════════════════════
+router.get('/veiculos', autenticar, async (req, res) => {
+  try {
+    const { id_motorista } = req.query;
+    const params = [];
+    const conds  = ['v.ativo = true'];
+
+    if (req.user.perfil === 'motorista') {
+      params.push(req.user.id);
+      conds.push(`v.id_motorista = $${params.length}`);
+    } else if (id_motorista) {
+      params.push(id_motorista);
+      conds.push(`v.id_motorista = $${params.length}`);
+    }
+
+    const vs = await all(
+      `SELECT v.*, m.nome as motorista_nome
+       FROM veiculos v LEFT JOIN motoristas m ON m.id = v.id_motorista
+       WHERE ${conds.join(' AND ')} ORDER BY v.criado_em DESC`,
+      params
+    );
+    res.json(vs);
+  } catch (e) {
+    console.error('GET /veiculos:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/veiculos', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria } = req.body;
+    if (!id_motorista || !placa || !modelo || !tipo_veiculo || !tipo_carroceria) {
+      return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
+    }
+    const placaLimpa = placa.toUpperCase().replace(/\s/g,'');
+    const existente = await one('SELECT id FROM veiculos WHERE placa = $1', [placaLimpa]);
+    if (existente) return res.status(409).json({ erro: 'Placa já cadastrada.' });
+    const v = await one(
+      `INSERT INTO veiculos (id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [id_motorista, placaLimpa, modelo.trim(), ano||null, tipo_veiculo, tipo_carroceria]
+    );
+    res.status(201).json(v);
+  } catch (e) {
+    console.error('POST /veiculos:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ════════════════════════════════════
+//  ROTAS
+// ════════════════════════════════════
+router.get('/rotas/dashboard', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const mes = new Date().toISOString().slice(0,7);
+    const [total, transito, entregues, frete, ativos, docs, ultimas] = await Promise.all([
+      one(`SELECT COUNT(*)::int as v FROM rotas`),
+      one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'em_transito'`),
+      one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = $1`, [mes]),
+      one(`SELECT COALESCE(SUM(valor_frete),0)::float as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = $1`, [mes]),
+      one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'aprovado'`),
+      one(`SELECT COUNT(*)::int as v FROM documentos WHERE validade_cnh <= (NOW() + INTERVAL '30 days')::date`),
+      all(`SELECT r.id, r.origem, r.destino, r.status, r.valor_frete::float, r.data_viagem::text, m.nome as motorista
+           FROM rotas r LEFT JOIN motoristas m ON m.id = r.id_motorista
+           ORDER BY r.criado_em DESC LIMIT 5`)
+    ]);
+    res.json({
+      stats: {
+        total_rotas:       total.v       || 0,
+        em_transito:       transito.v    || 0,
+        entregues_mes:     entregues.v   || 0,
+        frete_mes:         frete.v       || 0,
+        motoristas_ativos: ativos.v      || 0,
+        docs_vencendo:     docs.v        || 0,
+      },
+      ultimas_rotas: ultimas
+    });
+  } catch (e) {
+    console.error('GET /rotas/dashboard:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.get('/rotas', autenticar, async (req, res) => {
+  try {
+    const { status, page = 1, limit = 20, id_motorista } = req.query;
+    const offset = (parseInt(page)-1) * parseInt(limit);
+    const params = [];
+    const conds  = [];
+
+    if (req.user.perfil === 'motorista') {
+      params.push(req.user.id);
+      conds.push(`r.id_motorista = $${params.length}`);
+    } else if (id_motorista) {
+      params.push(id_motorista);
+      conds.push(`r.id_motorista = $${params.length}`);
+    }
+    if (status) { params.push(status); conds.push(`r.status = $${params.length}`); }
+
+    const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+    const countParams = [...params];
+    const countRow = await one(`SELECT COUNT(*)::int as total FROM rotas r ${where}`, countParams);
+
+    params.push(parseInt(limit), offset);
+    const dados = await all(
+      `SELECT r.id, r.origem, r.destino, r.status, r.valor_frete::float,
+              r.data_viagem::text, r.distancia_km::float, r.observacoes,
+              r.criado_em::text,
+              m.nome as motorista_nome,
+              v.placa as veiculo_placa, v.modelo as veiculo_modelo
+       FROM rotas r
+       LEFT JOIN motoristas m ON m.id = r.id_motorista
+       LEFT JOIN veiculos   v ON v.id = r.id_veiculo
+       ${where}
+       ORDER BY r.data_viagem DESC
+       LIMIT $${params.length-1} OFFSET $${params.length}`,
+      params
+    );
+    res.json({ total: countRow.total, pagina: parseInt(page), dados });
+  } catch (e) {
+    console.error('GET /rotas:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/rotas', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { id_motorista, id_veiculo, data_viagem, origem, destino, regiao, distancia_km, valor_frete, observacoes } = req.body;
+    if (!id_motorista || !data_viagem || !origem || !destino) {
+      return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
+    }
+    const m = await one(`SELECT id FROM motoristas WHERE id = $1 AND status = 'aprovado'`, [id_motorista]);
+    if (!m) return res.status(400).json({ erro: 'Motorista não encontrado ou não aprovado.' });
+    const r = await one(
+      `INSERT INTO rotas (id_motorista, id_veiculo, data_viagem, origem, destino, regiao, distancia_km, valor_frete, observacoes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       RETURNING *, valor_frete::float, data_viagem::text`,
+      [id_motorista, id_veiculo||null, data_viagem, origem.trim(), destino.trim(),
+       regiao||null, distancia_km||null, parseFloat(valor_frete)||0, observacoes||null]
+    );
+    res.status(201).json(r);
+  } catch (e) {
+    console.error('POST /rotas:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.patch('/rotas/:id/status', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const validos = ['agendada','em_transito','entregue','cancelada'];
+    if (!validos.includes(req.body.status)) return res.status(400).json({ erro: 'Status inválido.' });
+    const r = await one(
+      `UPDATE rotas SET status=$1, atualizado_em=NOW() WHERE id=$2
+       RETURNING *, valor_frete::float, data_viagem::text`,
+      [req.body.status, req.params.id]
+    );
+    if (!r) return res.status(404).json({ erro: 'Rota não encontrada.' });
+    res.json(r);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ════════════════════════════════════
+//  FEEDBACKS
+// ════════════════════════════════════
+router.get('/feedbacks', autenticar, async (req, res) => {
+  try {
+    const { status, tipo } = req.query;
+    const params = [];
+    const conds  = [];
+    if (req.user.perfil === 'motorista') { params.push(req.user.id); conds.push(`f.id_motorista = $${params.length}`); }
+    if (status) { params.push(status); conds.push(`f.status = $${params.length}`); }
+    if (tipo)   { params.push(tipo);   conds.push(`f.tipo   = $${params.length}`); }
+    const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+    const dados = await all(
+      `SELECT f.*, f.criado_em::text, m.nome as motorista_nome
+       FROM feedbacks f LEFT JOIN motoristas m ON m.id = f.id_motorista
+       ${where} ORDER BY f.criado_em DESC`,
+      params
+    );
+    res.json(dados);
+  } catch (e) {
+    console.error('GET /feedbacks:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/feedbacks', autenticar, async (req, res) => {
+  try {
+    const id_motorista = req.user.perfil === 'motorista' ? req.user.id : req.body.id_motorista;
+    const { tipo, mensagem } = req.body;
+    if (!id_motorista || !tipo || !mensagem) return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
+    if (mensagem.length < 10) return res.status(400).json({ erro: 'Mensagem muito curta.' });
+    const f = await one(
+      'INSERT INTO feedbacks (id_motorista, tipo, mensagem) VALUES ($1,$2,$3) RETURNING *, criado_em::text',
+      [id_motorista, tipo, mensagem.trim()]
+    );
+    res.status(201).json(f);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.patch('/feedbacks/:id/status', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const f = await one('UPDATE feedbacks SET status=$1 WHERE id=$2 RETURNING *', [req.body.status, req.params.id]);
+    if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
+    res.json(f);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// ════════════════════════════════════
+//  TABELA DE VALORES
+// ════════════════════════════════════
+router.get('/tabela-valores', autenticar, async (req, res) => {
+  try {
+    const { regiao } = req.query;
+    const params = [];
+    const conds  = ['ativo = true'];
+    if (regiao) { params.push(`%${regiao}%`); conds.push(`regiao ILIKE $${params.length}`); }
+    const dados = await all(
+      `SELECT *, valor_base::float, valor_por_km::float FROM tabela_valores
+       WHERE ${conds.join(' AND ')} ORDER BY regiao, tipo_veiculo`,
+      params
+    );
+    res.json(dados);
+  } catch (e) {
+    console.error('GET /tabela-valores:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/tabela-valores', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { tipo_veiculo, tipo_carroceria, regiao, valor_base, valor_por_km, descricao } = req.body;
+    const v = await one(
+      `INSERT INTO tabela_valores (tipo_veiculo, tipo_carroceria, regiao, valor_base, valor_por_km, descricao)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *, valor_base::float, valor_por_km::float`,
+      [tipo_veiculo, tipo_carroceria||null, regiao.trim(), parseFloat(valor_base), valor_por_km?parseFloat(valor_por_km):null, descricao||null]
+    );
+    res.status(201).json(v);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.delete('/tabela-valores/:id', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    await run('UPDATE tabela_valores SET ativo = false WHERE id = $1', [req.params.id]);
+    res.json({ mensagem: 'Removido.' });
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// ════════════════════════════════════
+//  METAS
+// ════════════════════════════════════
+router.get('/metas', autenticar, async (req, res) => {
+  try {
+    const { mes_ref, status, id_motorista } = req.query;
+    const params = [];
+    const conds  = [];
+    if (req.user.perfil === 'motorista') { params.push(req.user.id); conds.push(`mt.id_motorista = $${params.length}`); }
+    else if (id_motorista) { params.push(id_motorista); conds.push(`mt.id_motorista = $${params.length}`); }
+    if (mes_ref) { params.push(mes_ref); conds.push(`mt.mes_ref = $${params.length}`); }
+    if (status)  { params.push(status);  conds.push(`mt.status  = $${params.length}`); }
+    const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+    const dados = await all(
+      `SELECT mt.*, mt.valor_meta::float, mt.valor_atual::float,
+              ROUND((mt.valor_atual / NULLIF(mt.valor_meta,0) * 100)::numeric, 1)::float as percentual,
+              m.nome as motorista_nome
+       FROM metas mt LEFT JOIN motoristas m ON m.id = mt.id_motorista
+       ${where} ORDER BY mt.criado_em DESC`,
+      params
+    );
+    res.json(dados);
+  } catch (e) {
+    console.error('GET /metas:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/metas', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { id_motorista, titulo, tipo, valor_meta, mes_ref } = req.body;
+    const mt = await one(
+      `INSERT INTO metas (id_motorista, titulo, tipo, valor_meta, mes_ref)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *, valor_meta::float, valor_atual::float`,
+      [id_motorista, titulo.trim(), tipo, parseFloat(valor_meta), mes_ref]
+    );
+    res.status(201).json(mt);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.patch('/metas/:id/progresso', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const mt = await one('SELECT * FROM metas WHERE id = $1', [req.params.id]);
+    if (!mt) return res.status(404).json({ erro: 'Meta não encontrada.' });
+    const novoValor = parseFloat(req.body.valor_atual);
+    const status = novoValor >= parseFloat(mt.valor_meta) ? 'atingida' : 'em_andamento';
+    const atualizado = await one(
+      `UPDATE metas SET valor_atual=$1, status=$2 WHERE id=$3
+       RETURNING *, valor_meta::float, valor_atual::float`,
+      [novoValor, status, req.params.id]
+    );
+    res.json(atualizado);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.delete('/metas/:id', autenticar, adminOuOperador, async (req, res) => {
+  try { await run('DELETE FROM metas WHERE id = $1', [req.params.id]); res.json({ mensagem: 'Removido.' }); }
+  catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// ════════════════════════════════════
+//  FINANCEIRO
+// ════════════════════════════════════
+router.get('/financeiro', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { tipo, status, mes } = req.query;
+    const params = [];
+    const conds  = [];
+    if (tipo)   { params.push(tipo);   conds.push(`tipo   = $${params.length}`); }
+    if (status) { params.push(status); conds.push(`status = $${params.length}`); }
+    if (mes)    { params.push(mes);    conds.push(`TO_CHAR(data,'YYYY-MM') = $${params.length}`); }
+    const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+
+    const [registros, totais] = await Promise.all([
+      all(`SELECT f.*, f.valor::float, f.data::text, m.nome as motorista_nome
+           FROM financeiro f LEFT JOIN motoristas m ON m.id = f.id_motorista
+           ${where} ORDER BY f.data DESC`, params),
+      one(`SELECT
+             COALESCE(SUM(CASE WHEN tipo='receita' AND status='pago' THEN valor ELSE 0 END),0)::float as receitas,
+             COALESCE(SUM(CASE WHEN tipo='despesa' AND status='pago' THEN valor ELSE 0 END),0)::float as despesas,
+             COALESCE(SUM(CASE WHEN status='pendente' THEN valor ELSE 0 END),0)::float as pendentes
+           FROM financeiro ${where}`, params)
+    ]);
+
+    totais.lucro = totais.receitas - totais.despesas;
+    res.json({ totais, registros });
+  } catch (e) {
+    console.error('GET /financeiro:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/financeiro', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { tipo, categoria, descricao, valor, data, id_motorista, status = 'pendente' } = req.body;
+    const f = await one(
+      `INSERT INTO financeiro (tipo, categoria, descricao, valor, data, id_motorista, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *, valor::float, data::text`,
+      [tipo, categoria.trim(), descricao.trim(), parseFloat(valor), data, id_motorista||null, status]
+    );
+    res.status(201).json(f);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.patch('/financeiro/:id/status', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const f = await one('UPDATE financeiro SET status=$1 WHERE id=$2 RETURNING *, valor::float', [req.body.status, req.params.id]);
+    if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
+    res.json(f);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.delete('/financeiro/:id', autenticar, adminOuOperador, async (req, res) => {
+  try { await run('DELETE FROM financeiro WHERE id = $1', [req.params.id]); res.json({ mensagem: 'Removido.' }); }
+  catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// ════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════
+router.get('/config', autenticar, soAdmin, async (req, res) => {
+  try {
+    const rows = await all(`SELECT chave, valor FROM config`);
+    const cfg = {};
+    rows.forEach(r => { cfg[r.chave] = r.chave === 'zapi_token' ? '••••' + r.valor.slice(-4) : r.valor; });
+    res.json(cfg);
+  } catch (e) {
+    console.error('GET /config:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/config', autenticar, soAdmin, async (req, res) => {
+  try {
+    const campos = ['zapi_instance','zapi_token','zapi_client_token','numero_admin'];
+    for (const c of campos) {
+      if (req.body[c]) {
+        await run(
+          `INSERT INTO config (chave, valor, atualizado_em) VALUES ($1,$2,NOW())
+           ON CONFLICT (chave) DO UPDATE SET valor=$2, atualizado_em=NOW()`,
+          [c, req.body[c].trim()]
+        );
+      }
+    }
+    res.json({ mensagem: 'Configuração salva.' });
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.post('/config/testar-whatsapp', autenticar, soAdmin, async (req, res) => {
+  try {
+    const rows = await all(`SELECT chave, valor FROM config`);
+    const cfg = {};
+    rows.forEach(r => { cfg[r.chave] = r.valor; });
+    if (!cfg.zapi_instance || !cfg.zapi_token) return res.status(400).json({ erro: 'Z-API não configurada.' });
+    const numero = req.body.telefone || cfg.numero_admin;
+    if (!numero) return res.status(400).json({ erro: 'Informe um número.' });
+    const resp = await fetch(
+      `https://api.z-api.io/instances/${cfg.zapi_instance}/token/${cfg.zapi_token}/send-text`,
+      { method:'POST', headers:{'Content-Type':'application/json','client-token':cfg.zapi_client_token||''},
+        body: JSON.stringify({ phone: numero.replace(/\D/g,''), message: '🚚 *TransLog – imediato nexway*\nTeste OK! ✅' }) }
+    );
+    const data = await resp.json();
+    res.json({ ok: resp.ok, data });
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+module.exports = router;
+
+// ════════════════════════════════════
+//  OPERAÇÃO / DIÁRIAS
+// ════════════════════════════════════
+router.get('/operacao/perfil', autenticar, async (req, res) => {
+  try {
+    const id = req.user.perfil === 'motorista' ? req.user.id : req.query.id_motorista;
+    if (!id) return res.status(400).json({ erro: 'Informe o motorista.' });
+    const perfil = await one(
+      `SELECT * FROM operacao_perfil WHERE id_motorista = $1`, [id]
+    );
+    res.json(perfil || null);
+  } catch (e) {
+    console.error('GET /operacao/perfil:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/operacao/perfil', autenticar, async (req, res) => {
+  try {
+    const id_motorista = req.user.perfil === 'motorista' ? req.user.id : req.body.id_motorista;
+    const { tipo_veiculo, valor_diaria, turno } = req.body;
+    if (!id_motorista || !valor_diaria) {
+      return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
+    }
+    const existente = await one('SELECT id FROM operacao_perfil WHERE id_motorista = $1', [id_motorista]);
+    if (existente) {
+      const p = await one(
+        `UPDATE operacao_perfil SET tipo_veiculo=$1, valor_diaria=$2, turno=$3, atualizado_em=NOW()
+         WHERE id_motorista=$4 RETURNING *, valor_diaria::float`,
+        [tipo_veiculo||null, parseFloat(valor_diaria), turno||null, id_motorista]
+      );
+      return res.json(p);
+    }
+    const p = await one(
+      `INSERT INTO operacao_perfil (id_motorista, tipo_veiculo, valor_diaria, turno)
+       VALUES ($1,$2,$3,$4) RETURNING *, valor_diaria::float`,
+      [id_motorista, tipo_veiculo||null, parseFloat(valor_diaria), turno||null]
+    );
+    res.status(201).json(p);
+  } catch (e) {
+    console.error('POST /operacao/perfil:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.get('/operacao/diarias', autenticar, async (req, res) => {
+  try {
+    const id_motorista = req.user.perfil === 'motorista' ? req.user.id : req.query.id_motorista;
+    const { mes } = req.query;
+    const params = [id_motorista];
+    let where = 'id_motorista = $1';
+    if (mes) { params.push(mes); where += ` AND mes_ref = $2`; }
+    const diarias = await all(
+      `SELECT *, valor_diaria::float, total_bruto::float, total_liquido::float
+       FROM operacao_diarias WHERE ${where} ORDER BY mes_ref DESC`,
+      params
+    );
+    res.json(diarias);
+  } catch (e) {
+    console.error('GET /operacao/diarias:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/operacao/diarias', autenticar, async (req, res) => {
+  try {
+    const id_motorista = req.user.perfil === 'motorista' ? req.user.id : req.body.id_motorista;
+    const { mes_ref, dias_trabalhados, valor_diaria, observacoes } = req.body;
+    if (!id_motorista || !mes_ref || dias_trabalhados === undefined || !valor_diaria) {
+      return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
+    }
+    const dias     = parseInt(dias_trabalhados);
+    const diaria   = parseFloat(valor_diaria);
+    const bruto    = dias * diaria;
+    const liquido  = bruto * 0.97; // desconto 3% SEST/SENAT padrão
+
+    const existente = await one(
+      'SELECT id FROM operacao_diarias WHERE id_motorista=$1 AND mes_ref=$2',
+      [id_motorista, mes_ref]
+    );
+    if (existente) {
+      const d = await one(
+        `UPDATE operacao_diarias
+         SET dias_trabalhados=$1, valor_diaria=$2, total_bruto=$3, total_liquido=$4, observacoes=$5, atualizado_em=NOW()
+         WHERE id_motorista=$6 AND mes_ref=$7
+         RETURNING *, valor_diaria::float, total_bruto::float, total_liquido::float`,
+        [dias, diaria, bruto, liquido, observacoes||null, id_motorista, mes_ref]
+      );
+      return res.json(d);
+    }
+    const d = await one(
+      `INSERT INTO operacao_diarias (id_motorista, mes_ref, dias_trabalhados, valor_diaria, total_bruto, total_liquido, observacoes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING *, valor_diaria::float, total_bruto::float, total_liquido::float`,
+      [id_motorista, mes_ref, dias, diaria, bruto, liquido, observacoes||null]
+    );
+    res.status(201).json(d);
+  } catch (e) {
+    console.error('POST /operacao/diarias:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
