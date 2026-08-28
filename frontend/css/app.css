@@ -242,6 +242,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .badge.agendada,.badge.em_andamento,.badge.pendente-b{background:var(--lar-dim);color:#93690A}
 .badge.aberto{background:var(--lar-dim);color:#93690A}
 .badge.em_analise{background:var(--azul-dim);color:#2E6FC2}
+.badge.rascunho{background:rgba(90,107,128,.14);color:var(--txt-muted)}
+.badge.enviado{background:var(--azul-dim);color:#2E6FC2}
+.badge.reprovado,.badge.recusado{background:var(--verm-dim);color:#C23A5C}
+.badge.nao_iniciado{background:rgba(90,107,128,.14);color:var(--txt-muted)}
 .badge.elogio{background:var(--verde-dim);color:#00785E}
 .badge.reclamacao{background:var(--verm-dim);color:#C23A5C}
 .badge.sugestao{background:var(--azul-dim);color:#2E6FC2}
