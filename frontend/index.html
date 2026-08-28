@@ -142,10 +142,18 @@
       <li><a class="mi admin-only" onclick="ir('veiculos')">🚛 Veículos</a></li>
       <li><a class="mi" onclick="ir('rotas')">🗺️ Rotas</a></li>
       <li><a class="mi admin-only" onclick="ir('financeiro')">💰 Financeiro</a></li>
+      <li><a class="mi admin-only" onclick="ir('fechamentos')">🧾 Fechamentos</a></li>
+      <li><a class="mi admin-only" onclick="ir('operacoes-admin')">🗂️ Operações</a></li>
       <li><a class="mi admin-only" onclick="ir('tabela-valores')">📋 Tabela de Valores</a></li>
       <li><a class="mi" onclick="ir('feedbacks')">💬 Feedbacks</a></li>
+      <li><a class="mi motorista-only" onclick="ir('calculadora')">🧮 Calculadora</a></li>
       <li><a class="mi motorista-only" onclick="ir('operacao')">🚛 Minha Operação</a></li>
+      <li><a class="mi motorista-only" onclick="ir('pagbem')">💳 Cartão PagBem</a></li>
+      <li><a class="mi motorista-only" onclick="ir('treinamentos')">🎓 Treinamentos</a></li>
+      <li><a class="mi motorista-only" onclick="ir('politica-valores')">📜 Política de Valores</a></li>
+      <li><a class="mi motorista-only" onclick="ir('sobre-empresa')">🏢 Sobre a Empresa</a></li>
       <li><a class="mi motorista-only" onclick="ir('faq')">❓ Dúvidas</a></li>
+      <li><a class="mi motorista-only" onclick="ir('config-mot')">⚙️ Configurações</a></li>
       <li><a class="mi admin-only" onclick="ir('config')">⚙️ Configurações</a></li>
     </ul>
     <div class="sidebar-footer">TransLog v3 · imediato nexway</div>
@@ -181,6 +189,11 @@
       <div id="dash-motorista" style="display:none">
         <div class="bloco-titulo" style="margin-bottom:10px">Atalhos para as tarefas mais usadas do dia a dia</div>
         <div class="acesso-rapido">
+          <div class="nav-card" onclick="ir('calculadora')">
+            <div class="nav-card-ic nc-verde">🧮</div>
+            <div class="nav-card-txt"><div class="nav-card-titulo">Calculadora</div><div class="nav-card-sub">Fechamento mensal</div></div>
+            <div class="nav-card-chev">›</div>
+          </div>
           <div class="nav-card" onclick="ir('rotas')">
             <div class="nav-card-ic nc-azul">🗺️</div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Minhas Rotas</div><div class="nav-card-sub">Acompanhar</div></div>
@@ -188,7 +201,7 @@
           </div>
           <div class="nav-card" onclick="ir('faturamento')">
             <div class="nav-card-ic nc-verde">📊</div>
-            <div class="nav-card-txt"><div class="nav-card-titulo">Meu Faturamento</div><div class="nav-card-sub">Acompanhar</div></div>
+            <div class="nav-card-txt"><div class="nav-card-titulo">Meu Faturamento</div><div class="nav-card-sub">Espelhos e recebimentos</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('feedbacks')">
@@ -201,9 +214,14 @@
             <div class="nav-card-txt"><div class="nav-card-titulo">Minha Operação</div><div class="nav-card-sub">Acompanhar</div></div>
             <div class="nav-card-chev">›</div>
           </div>
-          <div class="nav-card" onclick="abrirMeusDocumentos()">
-            <div class="nav-card-ic nc-roxo">🪪</div>
-            <div class="nav-card-txt"><div class="nav-card-titulo">Meus Documentos</div><div class="nav-card-sub">CNH, veículo, endereço</div></div>
+          <div class="nav-card" onclick="ir('pagbem')">
+            <div class="nav-card-ic nc-roxo">💳</div>
+            <div class="nav-card-txt"><div class="nav-card-titulo">Cartão PagBem</div><div class="nav-card-sub">Status do cadastro</div></div>
+            <div class="nav-card-chev">›</div>
+          </div>
+          <div class="nav-card" onclick="ir('config-mot')">
+            <div class="nav-card-ic nc-cinza">🪪</div>
+            <div class="nav-card-txt"><div class="nav-card-titulo">Configurações</div><div class="nav-card-sub">CNH, veículo, endereço</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('faq')">
@@ -218,6 +236,12 @@
     <!-- MEU FATURAMENTO (motorista) -->
     <section id="s-faturamento" class="sec">
       <h2 class="titulo">Meu Faturamento</h2>
+
+      <div class="bloco">
+        <div class="bloco-titulo">📄 Espelhos de Pagamento</div>
+        <div id="lista-espelhos" class="cards"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+
       <div id="mf-totais" class="fin-row"></div>
       <div class="filtros">
         <select id="mf-mes" class="select-f" onchange="carregarMeuFaturamento()">
@@ -295,6 +319,22 @@
       <div id="lista-fin" class="cards"></div>
     </section>
 
+    <!-- FECHAMENTOS (admin — revisão dos envios dos motoristas) -->
+    <section id="s-fechamentos" class="sec">
+      <div class="sec-header">
+        <h2 class="titulo">Fechamentos</h2>
+        <button class="btn ghost sm" onclick="abrirEnvioEspelho()">📄 Enviar Espelho de Pagamento</button>
+      </div>
+      <div class="tabs" id="tabs-fech">
+        <button class="tab ativo" onclick="tabFech(this,'')">Todos</button>
+        <button class="tab" onclick="tabFech(this,'enviado')">Enviados</button>
+        <button class="tab" onclick="tabFech(this,'em_analise')">Em Análise</button>
+        <button class="tab" onclick="tabFech(this,'aprovado')">Aprovados</button>
+        <button class="tab" onclick="tabFech(this,'reprovado')">Reprovados</button>
+      </div>
+      <div id="lista-fech" class="cards"></div>
+    </section>
+
     <!-- TABELA DE VALORES -->
     <section id="s-tabela-valores" class="sec">
       <div class="sec-header">
@@ -370,141 +410,182 @@
 
     <!-- OPERAÇÃO -->
     <section id="s-operacao" class="sec">
-      <h2 class="titulo">🚛 Minha Operação – Mercado Livre</h2>
+      <h2 class="titulo" id="op-titulo">🚛 Minha Operação</h2>
+      <div id="op-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+    </section>
 
-      <!-- Info da operação -->
-      <div class="bloco" style="border-left:3px solid var(--lima)">
-        <div class="bloco-titulo">📋 Como Funciona</div>
-        <div style="display:grid;gap:10px;font-size:14px;color:var(--txt-sec)">
-          <div>📍 <strong style="color:var(--txt)">Local:</strong> CD de Contagem — entregas na região de Contagem</div>
-          <div>📅 <strong style="color:var(--txt)">Escala:</strong> 6 dias por semana, folgas intercaladas</div>
-          <div>🌅 <strong style="color:var(--txt)">Manhã:</strong> Início às 07h00 · 0 a 110 paradas</div>
-          <div>🌆 <strong style="color:var(--txt)">Tarde:</strong> Início às 13h30 · 0 a 65 paradas</div>
-          <div>⚠️ <strong style="color:var(--txt)">SLA mínimo:</strong> 90% da rota entregue</div>
-        </div>
+    <!-- CALCULADORA / FECHAMENTO -->
+    <section id="s-calculadora" class="sec">
+      <div class="sec-header">
+        <h2 class="titulo">🧮 Calculadora — Fechamento Mensal</h2>
+        <select id="calc-mes" class="select-f" onchange="carregarFechamentoAtual()"></select>
       </div>
 
-      <!-- Tabela de perfis -->
-      <div class="bloco">
-        <div class="bloco-titulo">💰 Remuneração por Perfil</div>
-        <div style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;font-size:13px">
-            <thead>
-              <tr style="background:var(--surface);color:var(--lima)">
-                <th style="padding:10px;text-align:left;border-bottom:1px solid var(--border)">Veículo</th>
-                <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Fixo Mensal</th>
-                <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Valor Diária</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr style="border-bottom:1px solid var(--border)">
-                <td style="padding:10px">🚐 Fiorino / Utilitário</td>
-                <td style="padding:10px;text-align:right;color:var(--verde);font-weight:700">R$ 9.000,00</td>
-                <td style="padding:10px;text-align:right">R$ 346,19</td>
-              </tr>
-              <tr style="border-bottom:1px solid var(--border)">
-                <td style="padding:10px">🚐 Van</td>
-                <td style="padding:10px;text-align:right;color:var(--verde);font-weight:700">R$ 10.000,00</td>
-                <td style="padding:10px;text-align:right">R$ 384,69</td>
-              </tr>
-              <tr>
-                <td style="padding:10px">🚚 VUC</td>
-                <td style="padding:10px;text-align:right;color:var(--verde);font-weight:700">R$ 13.156,00</td>
-                <td style="padding:10px;text-align:right">R$ 506,02</td>
-              </tr>
-            </tbody>
-          </table>
+      <div class="bloco" id="calc-status-bloco">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div>
+            <div class="bloco-titulo" style="margin-bottom:4px">Status deste fechamento</div>
+            <span id="calc-status-badge" class="badge">—</span>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em">Total do mês</div>
+            <div id="calc-total" style="font-size:26px;font-weight:800;color:var(--lima)">R$ 0,00</div>
+          </div>
         </div>
-        <div style="margin-top:10px;font-size:12px;color:var(--txt-muted)">
-          ✅ Pedágios pagos à parte · 💵 Adiantamento de até 80% semanal
-        </div>
+        <div id="calc-obs-admin" class="alerta erro" style="display:none;margin-top:12px"></div>
       </div>
 
-      <!-- Calculadora de diárias do motorista -->
-      <div class="bloco">
-        <div class="bloco-titulo">🧮 Calculadora de Diárias</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+      <div class="bloco" id="calc-form-bloco">
+        <div class="bloco-titulo">+ Adicionar rota</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="campo"><label>Data da viagem *</label><input type="date" id="ci-data"></div>
+          <div class="campo"><label>Valor do frete (R$) *</label><input type="number" id="ci-frete" step="0.01" min="0" placeholder="0,00"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="campo"><label>Origem</label><input type="text" id="ci-origem" placeholder="Cidade de origem"></div>
+          <div class="campo"><label>Destino</label><input type="text" id="ci-destino" placeholder="Cidade de destino"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="campo"><label>Valor do pedágio (R$)</label><input type="number" id="ci-pedagio" step="0.01" min="0" placeholder="0,00"></div>
           <div class="campo">
-            <label>Valor da diária negociada (R$)</label>
-            <input type="number" id="op-valor-diaria" placeholder="Ex: 384,69" step="0.01" min="0" oninput="calcularDiarias()">
-          </div>
-          <div class="campo">
-            <label>Mês de referência</label>
-            <input type="month" id="op-mes" onchange="calcularDiarias()">
+            <label>Comprovante do pedágio (opcional)</label>
+            <input type="file" id="ci-comprovante" accept="image/*,.pdf" onchange="prepararComprovante(this)">
+            <div id="ci-comprovante-nome" style="font-size:12px;color:var(--txt-sec);margin-top:4px"></div>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px">
-          <div class="campo">
-            <label>Dias trabalhados</label>
-            <input type="number" id="op-dias" placeholder="0" min="0" max="31" oninput="calcularDiarias()">
-          </div>
-          <div class="campo">
-            <label>Turno</label>
-            <select id="op-turno">
-              <option value="manha">Manhã</option>
-              <option value="tarde">Tarde</option>
-              <option value="ambos">Ambos</option>
-            </select>
-          </div>
-          <div class="campo">
-            <label>ANTT</label>
-            <select id="op-antt" onchange="calcularDiarias()">
-              <option value="pj">Pessoa Jurídica (sem desconto)</option>
-              <option value="pf">Pessoa Física (-3% SEST/SENAT)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Resultado -->
-        <div id="op-resultado" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;display:none">
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;text-align:center">
-            <div>
-              <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Total Bruto</div>
-              <div id="op-bruto" style="font-size:22px;font-weight:800;color:var(--txt)">R$ 0,00</div>
-            </div>
-            <div>
-              <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Desconto</div>
-              <div id="op-desc" style="font-size:22px;font-weight:800;color:var(--verm)">R$ 0,00</div>
-            </div>
-            <div>
-              <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Total Líquido</div>
-              <div id="op-liquido" style="font-size:22px;font-weight:800;color:var(--lima)">R$ 0,00</div>
-            </div>
-          </div>
-          <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px">
-            <div>💵 <span style="color:var(--txt-sec)">Adiantamento 80%:</span> <strong id="op-adiant" style="color:var(--verde)">R$ 0,00</strong></div>
-            <div>📅 <span style="color:var(--txt-sec)">Saldo 20%:</span> <strong id="op-saldo">R$ 0,00</strong></div>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:8px;margin-top:14px">
-          <button class="btn primario sm" onclick="salvarDiarias()">💾 Salvar este mês</button>
-          <button class="btn ghost sm" onclick="carregarHistDiarias()">📊 Ver histórico</button>
-        </div>
-        <div id="op-hist" style="margin-top:14px"></div>
+        <div class="campo"><label>Observações</label><input type="text" id="ci-obs" placeholder="Opcional"></div>
+        <div id="calc-item-erro" class="alerta erro" style="display:none"></div>
+        <button class="btn primario sm" onclick="adicionarItemFechamento()">+ Adicionar</button>
       </div>
 
-      <!-- Regras importantes -->
       <div class="bloco">
-        <div class="bloco-titulo">⚠️ Regras Importantes</div>
-        <div style="display:grid;gap:8px;font-size:13px">
-          <div style="padding:10px;background:var(--surface);border-radius:8px;border-left:3px solid var(--laranja)">
-            🎯 <strong>Meta SLA:</strong> Mínimo 90% da rota entregue. Desconto por insucesso abaixo desta meta.
-          </div>
-          <div style="padding:10px;background:var(--surface);border-radius:8px;border-left:3px solid var(--verm)">
-            ❌ <strong>Faltas:</strong> O valor da diária será descontado do fechamento mensal.
-          </div>
-          <div style="padding:10px;background:var(--surface);border-radius:8px;border-left:3px solid var(--verde)">
-            ✅ <strong>Pedágios:</strong> Pagos à parte, não descontados do seu valor fixo.
-          </div>
-          <div style="padding:10px;background:var(--surface);border-radius:8px;border-left:3px solid var(--azul)">
-            💳 <strong>Cartões:</strong> Pagamento via Pancard ou PagBem (saque, transferência e débito).
-          </div>
-        </div>
+        <div class="bloco-titulo">Rotas lançadas neste mês</div>
+        <div id="lista-itens-fech" class="cards"><p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota lançada ainda.</p></div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-top:8px">
+        <button class="btn primario" id="calc-btn-enviar" onclick="enviarFechamentoAtual()">📤 Enviar para análise</button>
       </div>
     </section>
 
-    <!-- FAQ / DÚVIDAS -->
+    <!-- CONFIGURAÇÕES DO MOTORISTA -->
+    <section id="s-config-mot" class="sec">
+      <h2 class="titulo">⚙️ Configurações</h2>
+
+      <div class="bloco">
+        <div class="bloco-titulo">📍 Endereço e Contato</div>
+        <div class="campo"><label>CEP</label><input type="text" id="cf-cep" placeholder="00000-000" maxlength="9" oninput="mascaraCep(this)" onblur="autofillCepConfig()"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="campo"><label>Cidade base</label><input type="text" id="cf-cidade"></div>
+          <div class="campo"><label>Telefone</label><input type="text" id="cf-tel"></div>
+        </div>
+        <div class="campo"><label>Endereço completo</label><input type="text" id="cf-endereco" placeholder="Rua, número, bairro"></div>
+        <div class="campo"><label>E-mail</label><input type="email" id="cf-email"></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">🪪 CNH</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="campo"><label>Número da CNH</label><input type="text" id="cf-cnh"></div>
+          <div class="campo"><label>Categoria</label>
+            <select id="cf-cnh-cat"><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="campo"><label>Validade da CNH</label><input type="date" id="cf-cnh-val"></div>
+          <div class="campo"><label>Validade do toxicológico</label><input type="date" id="cf-tox"></div>
+        </div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">🚛 Veículo</div>
+        <div id="cf-veiculo-existente"></div>
+        <div id="cf-veiculo-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="campo"><label>Placa</label><input type="text" id="cf-placa" style="text-transform:uppercase"></div>
+            <div class="campo"><label>Modelo</label><input type="text" id="cf-modelo"></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+            <div class="campo"><label>Ano</label><input type="number" id="cf-ano" min="1980" max="2030"></div>
+            <div class="campo"><label>Tipo</label>
+              <select id="cf-tipo-veiculo">
+                <option value="utilitario">Utilitário</option><option value="van">Van</option>
+                <option value="caminhao">Caminhão</option><option value="bitruck">Bitruck</option><option value="carreta">Carreta</option><option value="outros">Outros</option>
+              </select>
+            </div>
+            <div class="campo"><label>Carroceria</label>
+              <select id="cf-tipo-carroceria">
+                <option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option>
+                <option value="frigorifico">Frigorífico</option><option value="graneleiro">Graneleiro</option><option value="porta_carro">Porta-carro</option><option value="outros">Outros</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn ghost sm" onclick="salvarVeiculoConfig()">+ Adicionar veículo</button>
+        </div>
+      </div>
+
+      <div id="cf-erro" class="alerta erro" style="display:none"></div>
+      <div id="cf-ok" class="alerta ok" style="display:none"></div>
+      <button class="btn primario" onclick="salvarConfigMot()">💾 Salvar alterações</button>
+    </section>
+
+    <!-- CARTÃO PAGBEM -->
+    <section id="s-pagbem" class="sec">
+      <h2 class="titulo">💳 Cartão PagBem</h2>
+      <div class="bloco">
+        <div class="bloco-titulo">Status do seu cadastro</div>
+        <div id="pagbem-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+    </section>
+
+    <!-- TREINAMENTOS (motorista) -->
+    <section id="s-treinamentos" class="sec">
+      <h2 class="titulo">🎓 Treinamentos</h2>
+      <div class="bloco">
+        <div id="treinamentos-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+    </section>
+
+    <!-- POLÍTICA DE VALORES (motorista) -->
+    <section id="s-politica-valores" class="sec">
+      <h2 class="titulo">📜 Política de Valores</h2>
+      <div class="bloco">
+        <div id="politica-valores-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+    </section>
+
+    <!-- SOBRE A EMPRESA (motorista) -->
+    <section id="s-sobre-empresa" class="sec">
+      <h2 class="titulo">🏢 Sobre a Empresa</h2>
+      <div class="bloco">
+        <div id="sobre-empresa-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+    </section>
+
+    <!-- OPERAÇÕES (admin — gerenciar Last/First/XD e seus CDs) -->
+    <section id="s-operacoes-admin" class="sec">
+      <div class="sec-header">
+        <h2 class="titulo">🗂️ Operações</h2>
+      </div>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Cada motorista é vinculado a uma destas operações no cadastro. Clique para editar horários, regras e a tabela de valores.</p>
+      <div id="lista-operacoes-admin" class="cards"></div>
+
+      <hr class="sep">
+      <div class="sec-header">
+        <h2 class="titulo" style="font-size:16px">Conteúdo para motoristas</h2>
+      </div>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:10px">Texto exibido nas abas Treinamentos, Política de Valores e Sobre a Empresa (visíveis só para motoristas).</p>
+      <div class="tabs" id="tabs-conteudo">
+        <button class="tab ativo" onclick="tabConteudo(this,'treinamentos')">Treinamentos</button>
+        <button class="tab" onclick="tabConteudo(this,'politica_valores')">Política de Valores</button>
+        <button class="tab" onclick="tabConteudo(this,'sobre_empresa')">Sobre a Empresa</button>
+      </div>
+      <textarea id="conteudo-texto" rows="14" style="width:100%;font-family:var(--font);font-size:14px;padding:14px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--txt);resize:vertical" placeholder="Deixe em branco ou escreva o conteúdo que os motoristas vão ver…"></textarea>
+      <div id="conteudo-erro" class="alerta erro" style="display:none;margin-top:10px"></div>
+      <div id="conteudo-ok" class="alerta ok" style="display:none;margin-top:10px"></div>
+      <button class="btn primario sm" style="margin-top:10px" onclick="salvarConteudo()">💾 Salvar</button>
+    </section>
+
     <section id="s-faq" class="sec">
       <h2 class="titulo">❓ Dúvidas Frequentes</h2>
 
@@ -609,6 +690,20 @@
     <div class="campo" id="mm-status-campo" style="display:none"><label>Status</label>
       <select id="mm-status"><option value="pendente">Pendente</option><option value="aprovado">Aprovado</option><option value="suspenso">Suspenso</option><option value="inativo">Inativo</option></select>
     </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="campo"><label>Operação</label>
+        <select id="mm-operacao"><option value="">— Selecione —</option></select>
+      </div>
+      <div class="campo"><label>Cartão PagBem</label>
+        <select id="mm-pagbem">
+          <option value="nao_iniciado">Não iniciado</option>
+          <option value="em_analise">Em análise</option>
+          <option value="aprovado">Aprovado</option>
+          <option value="recusado">Recusado</option>
+        </select>
+      </div>
+    </div>
+    <div class="campo" id="mm-pagbem-obs-campo" style="display:none"><label>Observação PagBem (o motorista vê isso)</label><input type="text" id="mm-pagbem-obs" placeholder="Opcional"></div>
     <hr class="sep">
     <div class="sub-titulo">📄 Documentação</div>
     <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
@@ -689,6 +784,54 @@
   </div>
 </div>
 
+<!-- Modal Detalhe do Fechamento (admin) -->
+<div class="modal-overlay" id="m-fech-det" style="display:none" onclick="fecharSe(event,'m-fech-det')">
+  <div class="modal">
+    <div class="modal-h"><h3>Detalhe do <span>Fechamento</span></h3><button class="btn-x" onclick="fechar('m-fech-det')">✕</button></div>
+    <div id="mfe-corpo"></div>
+    <div class="modal-acoes" id="mfe-acoes"></div>
+  </div>
+</div>
+
+<!-- Modal Enviar Espelho de Pagamento (admin) -->
+<div class="modal-overlay" id="m-espelho" style="display:none" onclick="fecharSe(event,'m-espelho')">
+  <div class="modal">
+    <div class="modal-h"><h3>Enviar <span>Espelho de Pagamento</span></h3><button class="btn-x" onclick="fechar('m-espelho')">✕</button></div>
+    <div class="campo"><label>Motorista *</label><select id="esp-mot"></select></div>
+    <div class="campo"><label>Título *</label><input type="text" id="esp-titulo" placeholder="Ex: Espelho de Pagamento - Agosto/2026"></div>
+    <div class="campo">
+      <label>Arquivo PDF *</label>
+      <input type="file" id="esp-arquivo" accept="application/pdf" onchange="prepararEspelhoPdf(this)">
+      <div id="esp-arquivo-nome" style="font-size:12px;color:var(--txt-sec);margin-top:4px"></div>
+    </div>
+    <div id="esp-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-espelho')">Cancelar</button><button class="btn primario" onclick="enviarEspelhoAdmin()">Enviar</button></div>
+  </div>
+</div>
+
+<!-- Modal Editar Operação (admin) -->
+<div class="modal-overlay" id="m-op-admin" style="display:none" onclick="fecharSe(event,'m-op-admin')">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-h"><h3>Editar <span id="opa-titulo">Operação</span></h3><button class="btn-x" onclick="fechar('m-op-admin')">✕</button></div>
+    <input type="hidden" id="opa-id">
+    <div class="campo"><label>Local de atuação</label><input type="text" id="opa-local" placeholder="Ex: CD de Curitiba"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="campo"><label>Horário da manhã</label><input type="text" id="opa-manha" placeholder="Ex: 06h00 · até 110 paradas"></div>
+      <div class="campo"><label>Horário da tarde</label><input type="text" id="opa-tarde" placeholder="Ex: 16h00 · até 110 paradas"></div>
+    </div>
+    <div class="campo"><label>Meta / SLA mínimo</label><input type="text" id="opa-sla" placeholder="Ex: Mínimo 90% da rota entregue"></div>
+    <div class="campo"><label>Regras gerais</label><textarea id="opa-regras" rows="3" style="width:100%;font-family:var(--font);font-size:14px;padding:10px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--txt);resize:vertical"></textarea></div>
+
+    <hr class="sep">
+    <div class="sub-titulo">💰 Tabela de valores</div>
+    <div id="opa-valores"></div>
+    <button class="btn ghost sm" onclick="addLinhaValorOpAdmin()">+ Adicionar linha</button>
+
+    <div id="opa-erro" class="alerta erro" style="display:none;margin-top:10px"></div>
+    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-op-admin')">Cancelar</button><button class="btn primario" onclick="salvarOperacaoAdmin()">Salvar</button></div>
+  </div>
+</div>
+
 <!-- Modal Tabela Valores -->
 <div class="modal-overlay" id="m-val" style="display:none" onclick="fecharSe(event,'m-val')">
   <div class="modal">
@@ -752,63 +895,6 @@
   </div>
 </div>
 
-<!-- Modal Meus Documentos (motorista) -->
-<div class="modal-overlay" id="m-meus-docs" style="display:none" onclick="fecharSe(event,'m-meus-docs')">
-  <div class="modal">
-    <div class="modal-h"><h3>Meus <span>Documentos</span></h3><button class="btn-x" onclick="fechar('m-meus-docs')">✕</button></div>
-
-    <div class="sub-titulo">📍 Endereço</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div class="campo"><label>CEP</label><input type="text" id="md-cep" placeholder="00000-000" maxlength="9" oninput="mascaraCep(this)" onblur="autofillCepDocs()"></div>
-      <div class="campo"><label>Cidade base *</label><input type="text" id="md-cidade"></div>
-    </div>
-    <div class="campo"><label>Endereço completo</label><input type="text" id="md-endereco" placeholder="Rua, número, bairro"></div>
-
-    <hr class="sep">
-    <div class="sub-titulo">📞 Contato</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div class="campo"><label>Telefone *</label><input type="tel" id="md-tel" maxlength="15" oninput="mascaraTel(this)"></div>
-      <div class="campo"><label>E-mail</label><input type="email" id="md-email"></div>
-    </div>
-
-    <hr class="sep">
-    <div class="sub-titulo">🪪 CNH</div>
-    <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
-      <div class="campo"><label>Número CNH</label><input type="text" id="md-cnh"></div>
-      <div class="campo"><label>Cat.</label>
-        <select id="md-cnh-cat"><option>C</option><option>D</option><option>E</option><option>B</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select>
-      </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div class="campo"><label>Validade CNH</label><input type="date" id="md-cnh-val"></div>
-      <div class="campo"><label>Validade Toxicológico</label><input type="date" id="md-tox"></div>
-    </div>
-
-    <hr class="sep">
-    <div class="sub-titulo">🚛 Veículo</div>
-    <div id="md-veiculo-existente"></div>
-    <div id="md-veiculo-form" style="display:none">
-      <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
-        <div class="campo"><label>Placa</label><input type="text" id="md-placa" maxlength="7" oninput="this.value=this.value.toUpperCase()"></div>
-        <div class="campo"><label>Ano</label><input type="number" id="md-ano" min="1970" max="2026"></div>
-      </div>
-      <div class="campo"><label>Modelo</label><input type="text" id="md-modelo"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="campo"><label>Tipo</label>
-          <select id="md-tipo-veiculo"><option value="caminhao">Caminhão</option><option value="carreta">Carreta</option><option value="bitruck">Bitruck</option><option value="van">Van</option><option value="utilitario">Utilitário</option><option value="outros">Outros</option></select>
-        </div>
-        <div class="campo"><label>Carroceria</label>
-          <select id="md-tipo-carroceria"><option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option><option value="frigorifico">Frigorífico</option><option value="graneleiro">Graneleiro</option><option value="porta_carro">Porta-Carro</option><option value="outros">Outros</option></select>
-        </div>
-      </div>
-      <button class="btn ghost sm" onclick="salvarVeiculoDocs()">+ Adicionar veículo</button>
-    </div>
-
-    <div id="md-erro" class="alerta erro" style="display:none"></div>
-    <div id="md-ok" class="alerta ok" style="display:none"></div>
-    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-meus-docs')">Fechar</button><button class="btn primario" onclick="salvarMeusDocumentos()">Salvar</button></div>
-  </div>
-</div>
 
 <div class="modal-overlay" id="m-sair" style="display:none" onclick="fecharSe(event,'m-sair')">
   <div class="modal" style="max-width:340px;text-align:center">
