@@ -30,7 +30,7 @@ app.use(helmet({
 }));
 
 app.use(cors({ origin: '*', methods: ['GET','POST','PUT','PATCH','DELETE'], allowedHeaders: ['Content-Type','Authorization'] }));
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '12mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
 
@@ -43,6 +43,7 @@ app.use('/api/auth/esqueci-senha', rateLimit({ windowMs: 15*60*1000, max: 10, me
 app.use('/api/auth',  require('./routes/auth'));
 app.use('/api',       require('./routes/motoristas'));
 app.use('/api',       require('./routes/dados'));
+app.use('/api',       require('./routes/fechamentos'));
 
 // ── Health check ──────────────────────────────────────────
 app.get('/api/health', async (req, res) => {
