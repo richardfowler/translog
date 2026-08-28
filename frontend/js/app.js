@@ -4,7 +4,7 @@
 // ── Estado ────────────────────────────────────────────────
 const S = {
   user: null,
-  filtroMot: '', filtroRota: '', filtroFin: '', filtroFb: '',
+  filtroMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '',
   pagMot: 1, pagRota: 1,
   linkConvite: '',
 };
@@ -340,7 +340,10 @@ function ir(secao) {
     dashboard:'Dashboard', motoristas:'Motoristas', veiculos:'Veículos', rotas:'Rotas',
     financeiro:'Financeiro', 'tabela-valores':'Tabela de Valores',
     feedbacks:'Feedbacks', config:'Configurações',
-    operacao:'Minha Operação', faq:'Dúvidas', faturamento:'Meu Faturamento'
+    operacao:'Minha Operação', faq:'Dúvidas', faturamento:'Meu Faturamento',
+    calculadora:'Calculadora', 'config-mot':'Configurações', pagbem:'Cartão PagBem',
+    fechamentos:'Fechamentos', treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
+    'sobre-empresa':'Sobre a Empresa', 'operacoes-admin':'Operações',
   };
   document.getElementById('topbar-titulo').textContent = titulos[secao] || secao;
 
@@ -353,9 +356,17 @@ function ir(secao) {
     'tabela-valores': carregarVal,
     feedbacks: carregarFb,
     config:    carregarConfig,
-    operacao:  iniciarOperacao,
+    operacao:  carregarMinhaOperacao,
     faq:       () => {},
     faturamento: carregarMeuFaturamento,
+    calculadora: carregarFechamentoAtual,
+    'config-mot': carregarConfigMot,
+    pagbem: carregarPagbem,
+    fechamentos: carregarFechamentos,
+    treinamentos: carregarTreinamentos,
+    'politica-valores': carregarPoliticaValores,
+    'sobre-empresa': carregarSobreEmpresa,
+    'operacoes-admin': carregarOperacoesEConteudo,
   };
   if (loaders[secao]) loaders[secao]();
 }
@@ -458,17 +469,32 @@ function abrirMot() {
   limpar(['mm-id','mm-nome','mm-cpf','mm-tel','mm-email','mm-cidade','mm-cnh','mm-cnh-val','mm-tox','mm-senha']);
   document.getElementById('mm-cpf').disabled = false;
   document.getElementById('mm-status-campo').style.display = 'none';
+  document.getElementById('mm-pagbem-obs-campo').style.display = 'none';
+  document.getElementById('mm-pagbem').value = 'nao_iniciado';
   document.getElementById('m-mot-titulo').innerHTML = 'Novo <span>Motorista</span>';
   document.getElementById('mm-erro').style.display = 'none';
+  preencherSelectOperacoes();
   abrirModal('m-mot');
+}
+
+async function preencherSelectOperacoes() {
+  const sel = document.getElementById('mm-operacao');
+  if (sel.dataset.preenchido) return;
+  try {
+    const ops = await API.operacoes();
+    ops.forEach(o => sel.insertAdjacentHTML('beforeend', `<option value="${o.id}">${esc(o.nome)}</option>`));
+    sel.dataset.preenchido = '1';
+  } catch {}
 }
 
 async function editarMot(id) {
   pStart();
   try {
+    await preencherSelectOperacoes();
     const d = await API.motorista(id);
     document.getElementById('m-mot-titulo').innerHTML = 'Editar <span>Motorista</span>';
     document.getElementById('mm-status-campo').style.display = '';
+    document.getElementById('mm-pagbem-obs-campo').style.display = '';
     v('mm-id').value       = d.id;
     v('mm-nome').value     = d.nome || '';
     v('mm-cpf').value      = fCpf(d.cpf);
@@ -477,6 +503,9 @@ async function editarMot(id) {
     v('mm-email').value    = d.email || '';
     v('mm-cidade').value   = d.cidade_base || '';
     v('mm-status').value   = d.status || 'pendente';
+    v('mm-operacao').value = d.id_operacao || '';
+    v('mm-pagbem').value   = d.status_pagbem || 'nao_iniciado';
+    v('mm-pagbem-obs').value = d.obs_pagbem || '';
     v('mm-cnh').value      = d.numero_cnh || '';
     v('mm-cat').value      = d.categoria_cnh || 'C';
     v('mm-cnh-val').value  = d.validade_cnh ? d.validade_cnh.split('T')[0] : '';
@@ -498,8 +527,12 @@ async function salvarMot() {
     email:       v('mm-email').value.trim() || undefined,
     cidade_base: v('mm-cidade').value.trim(),
   };
-  if (id) body.status = v('mm-status').value;
-  else    body.cpf    = v('mm-cpf').value.trim();
+  if (id) {
+    body.status = v('mm-status').value;
+  } else {
+    body.cpf = v('mm-cpf').value.trim();
+  }
+  body.id_operacao = v('mm-operacao').value || null;
 
   const senha = v('mm-senha').value;
   if (senha && senha.length < 8) {
@@ -531,6 +564,12 @@ async function salvarMot() {
     if (senha) {
       await API.senhaMot(motId, { senha }).catch(() => {});
     }
+
+    // Salvar status do PagBem (novo motorista também pode já vir com status setado)
+    await API.atualizarPagbem(motId, {
+      status_pagbem: v('mm-pagbem').value,
+      obs_pagbem: v('mm-pagbem-obs').value.trim() || undefined,
+    }).catch(() => {});
 
     fecharModal('m-mot');
     toast('ok', id ? 'Motorista atualizado!' : 'Motorista cadastrado!');
@@ -757,6 +796,307 @@ async function salvarFin() {
 async function pagarFin(id) { try { await API.statusFin(id,'pago'); toast('ok','Marcado como pago!'); carregarFin(); } catch (e) { toast('erro',e.message); } }
 async function delFin(id) { if (!confirm('Remover lançamento?')) return; try { await API.delFin(id); toast('ok','Removido.'); carregarFin(); } catch (e) { toast('erro',e.message); } }
 
+// ── FECHAMENTOS (admin — revisão dos envios dos motoristas) ──
+async function tabFech(btn, status) {
+  S.filtroFech = status;
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  carregarFechamentos();
+}
+
+async function carregarFechamentos() {
+  const lista = document.getElementById('lista-fech');
+  lista.innerHTML = loading();
+  pStart();
+  try {
+    const p = {};
+    if (S.filtroFech) p.status = S.filtroFech;
+    const registros = await API.fechamentos(p);
+    if (!registros.length) { lista.innerHTML = vazio('🧾','Nenhum fechamento.'); return; }
+    lista.innerHTML = registros.map(f => `
+      <div class="card" onclick="abrirDetalheFechamento('${f.id}')" style="cursor:pointer">
+        <div class="card-h">
+          <div><div class="card-nome">👤 ${esc(f.motorista_nome)}</div><div class="card-sub">${fCpf(f.motorista_cpf)} · ${f.mes_ref} · ${f.total_itens} rota(s)</div></div>
+          <div style="text-align:right"><div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+          <span class="badge ${f.status}">${lFechStatus(f.status)}</span></div>
+        </div>
+      </div>`).join('');
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  finally { pEnd(); }
+}
+
+async function abrirDetalheFechamento(id) {
+  pStart();
+  try {
+    const f = await API.fechamento(id);
+    const corpo = document.getElementById('mfe-corpo');
+    corpo.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div>
+          <div style="font-weight:700;font-size:15px">${esc(f.motorista_nome)}</div>
+          <div style="font-size:12px;color:var(--txt-sec)">${fCpf(f.motorista_cpf)} · ${f.mes_ref}</div>
+        </div>
+        <span class="badge ${f.status}">${lFechStatus(f.status)}</span>
+      </div>
+      <div style="font-size:22px;font-weight:800;color:var(--lima);margin-bottom:14px">${moeda(f.valor_total)}</div>
+      <div style="display:grid;gap:10px;max-height:320px;overflow-y:auto">
+        ${f.itens.map(it => `
+          <div class="card" style="margin:0">
+            <div class="card-h">
+              <div><div class="card-nome">📍 ${esc(it.origem||'—')} → ${esc(it.destino||'—')}</div><div class="card-sub">${fData(it.data_viagem)}${it.observacoes?' · '+esc(it.observacoes):''}</div></div>
+              <div style="text-align:right"><div style="font-weight:700;color:var(--verde)">${moeda(it.valor_frete)}</div>${it.valor_pedagio>0?`<div style="font-size:12px;color:var(--txt-sec)">+ ${moeda(it.valor_pedagio)} pedágio</div>`:''}</div>
+            </div>
+            ${it.comprovante_pedagio ? `<div class="card-meta"><a href="${it.comprovante_pedagio}" target="_blank" class="tag" style="text-decoration:none">📎 Ver comprovante</a></div>` : ''}
+          </div>`).join('') || '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota.</p>'}
+      </div>
+      ${f.status === 'reprovado' && f.obs_admin ? `<div class="alerta erro" style="margin-top:14px">Motivo: ${esc(f.obs_admin)}</div>` : ''}
+      <div id="mfe-obs-campo" class="campo" style="margin-top:14px;display:none"><label>Motivo da reprovação</label><input type="text" id="mfe-obs"></div>
+      <div id="mfe-erro" class="alerta erro" style="display:none;margin-top:10px"></div>`;
+
+    const acoes = document.getElementById('mfe-acoes');
+    if (f.status === 'enviado') {
+      acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>
+        <button class="btn primario" onclick="avancarStatusFechamento('${f.id}','em_analise')">🔍 Colocar em Análise</button>`;
+    } else if (f.status === 'em_analise') {
+      acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>
+        <button class="btn" style="background:var(--verm);color:#fff" onclick="mostrarCampoObs('${f.id}')">❌ Reprovar</button>
+        <button class="btn primario" onclick="avancarStatusFechamento('${f.id}','aprovado')">✅ Aprovar</button>`;
+    } else {
+      acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>`;
+    }
+
+    abrirModal('m-fech-det');
+  } catch (e) { toast('erro', e.message); }
+  finally { pEnd(); }
+}
+
+function mostrarCampoObs(id) {
+  document.getElementById('mfe-obs-campo').style.display = '';
+  const acoes = document.getElementById('mfe-acoes');
+  acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Cancelar</button>
+    <button class="btn" style="background:var(--verm);color:#fff" onclick="avancarStatusFechamento('${id}','reprovado')">Confirmar Reprovação</button>`;
+}
+
+async function avancarStatusFechamento(id, status) {
+  const erroEl = document.getElementById('mfe-erro');
+  if (erroEl) erroEl.style.display = 'none';
+  try {
+    const obs_admin = status === 'reprovado' ? v('mfe-obs').value.trim() : undefined;
+    if (status === 'reprovado' && !obs_admin) {
+      erroEl.textContent = 'Informe o motivo da reprovação.';
+      erroEl.style.display = '';
+      return;
+    }
+    await API.statusFech(id, { status, obs_admin });
+    fechar('m-fech-det');
+    toast('ok', 'Fechamento atualizado!');
+    carregarFechamentos();
+  } catch (e) { if (erroEl) { erroEl.textContent = e.message; erroEl.style.display = ''; } else toast('erro', e.message); }
+}
+
+// ── ESPELHOS DE PAGAMENTO (admin envia PDF) ────────────────
+let espelhoPdfAtual = null;
+
+function prepararEspelhoPdf(input) {
+  const f = input.files[0];
+  if (!f) { espelhoPdfAtual = null; return; }
+  if (f.size > 5 * 1024 * 1024) {
+    toast('erro', 'Arquivo muito grande (máx. 5MB).');
+    input.value = '';
+    espelhoPdfAtual = null;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    espelhoPdfAtual = reader.result;
+    document.getElementById('esp-arquivo-nome').textContent = `📎 ${f.name}`;
+  };
+  reader.readAsDataURL(f);
+}
+
+async function abrirEnvioEspelho() {
+  document.getElementById('esp-erro').style.display = 'none';
+  v('esp-titulo').value = '';
+  v('esp-arquivo').value = '';
+  document.getElementById('esp-arquivo-nome').textContent = '';
+  espelhoPdfAtual = null;
+  const sel = document.getElementById('esp-mot');
+  if (!sel.dataset.preenchido) {
+    try {
+      const { dados } = await API.motoristas({ limit: 500 });
+      sel.innerHTML = dados.map(m => `<option value="${m.id}">${esc(m.nome)} — ${fCpf(m.cpf)}</option>`).join('');
+      sel.dataset.preenchido = '1';
+    } catch (e) { toast('erro', e.message); }
+  }
+  abrirModal('m-espelho');
+}
+
+async function enviarEspelhoAdmin() {
+  const erroEl = document.getElementById('esp-erro');
+  erroEl.style.display = 'none';
+  const id_motorista = v('esp-mot').value;
+  const titulo = v('esp-titulo').value.trim();
+  if (!id_motorista || !titulo || !espelhoPdfAtual) {
+    erroEl.textContent = 'Selecione o motorista, o título e o arquivo PDF.';
+    erroEl.style.display = '';
+    return;
+  }
+  try {
+    await API.enviarEspelho({ id_motorista, titulo, arquivo_pdf: espelhoPdfAtual });
+    fechar('m-espelho');
+    toast('ok', 'Espelho enviado!');
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+// ── OPERAÇÕES (admin — gerenciar Last/First/XD e seus CDs) ────
+let operacoesCache = [];
+
+async function carregarOperacoesAdmin() {
+  const lista = document.getElementById('lista-operacoes-admin');
+  lista.innerHTML = loading();
+  pStart();
+  try {
+    operacoesCache = await API.operacoes();
+    const grupos = {};
+    operacoesCache.forEach(op => {
+      const [grupo, ...resto] = op.nome.split(' - ');
+      (grupos[grupo] ||= []).push({ ...op, subnome: resto.join(' - ') || null });
+    });
+
+    lista.innerHTML = Object.keys(grupos).sort().map(grupo => `
+      <div style="margin-bottom:18px">
+        <div class="bloco-titulo" style="margin-bottom:8px">${esc(grupo)} <span style="font-weight:400;color:var(--txt-sec)">(${grupos[grupo].length})</span></div>
+        <div class="acesso-rapido">
+          ${grupos[grupo].map(op => `
+            <div class="nav-card" onclick="abrirOperacaoAdmin('${op.id}')">
+              <div class="nav-card-ic nc-verde">🗂️</div>
+              <div class="nav-card-txt"><div class="nav-card-titulo">${esc(op.subnome || op.nome)}</div><div class="nav-card-sub">${op.valores.length} valor(es)${op.ativo?'':' · inativa'}</div></div>
+              <div class="nav-card-chev">›</div>
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  finally { pEnd(); }
+}
+
+function abrirOperacaoAdmin(id) {
+  const op = operacoesCache.find(o => o.id === id);
+  if (!op) return;
+  v('opa-id').value = op.id;
+  document.getElementById('opa-titulo').textContent = op.nome;
+  v('opa-local').value = op.local || '';
+  v('opa-manha').value = op.horario_manha || '';
+  v('opa-tarde').value = op.horario_tarde || '';
+  v('opa-sla').value = op.sla_minimo || '';
+  v('opa-regras').value = op.regras || '';
+  document.getElementById('opa-erro').style.display = 'none';
+  renderValoresOpAdmin(op.valores);
+  abrirModal('m-op-admin');
+}
+
+function renderValoresOpAdmin(valores) {
+  const el = document.getElementById('opa-valores');
+  el.innerHTML = (valores || []).map(vl => `
+    <div class="card" style="margin-bottom:8px" data-valor-id="${vl.id}">
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 32px;gap:6px;align-items:center">
+        <input type="text" value="${esc(vl.perfil_veiculo)}" class="opv-perfil" placeholder="Perfil do veículo" style="min-width:0;width:100%">
+        <input type="number" step="0.01" value="${vl.valor_fixo_mensal||''}" class="opv-fixo" placeholder="Fixo mensal" style="min-width:0;width:100%">
+        <input type="number" step="0.01" value="${vl.valor_diaria}" class="opv-diaria" placeholder="Diária" style="min-width:0;width:100%">
+        <button class="btn ghost sm" style="padding:6px;min-width:0" onclick="this.closest('[data-valor-id]').remove()">🗑️</button>
+      </div>
+    </div>`).join('') || '<p style="font-size:13px;color:var(--txt-sec)">Nenhum valor cadastrado.</p>';
+}
+
+function addLinhaValorOpAdmin() {
+  const el = document.getElementById('opa-valores');
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.style.marginBottom = '8px';
+  div.innerHTML = `
+    <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 32px;gap:6px;align-items:center">
+      <input type="text" class="opv-perfil" placeholder="Perfil do veículo" style="min-width:0;width:100%">
+      <input type="number" step="0.01" class="opv-fixo" placeholder="Fixo mensal" style="min-width:0;width:100%">
+      <input type="number" step="0.01" class="opv-diaria" placeholder="Diária" style="min-width:0;width:100%">
+      <button class="btn ghost sm" style="padding:6px;min-width:0" onclick="this.closest('div.card').remove()">🗑️</button>
+    </div>`;
+  el.appendChild(div);
+}
+
+async function salvarOperacaoAdmin() {
+  const erroEl = document.getElementById('opa-erro');
+  erroEl.style.display = 'none';
+  const id = v('opa-id').value;
+  try {
+    await API.atualizarOperacao(id, {
+      local: v('opa-local').value.trim() || null,
+      horario_manha: v('opa-manha').value.trim() || null,
+      horario_tarde: v('opa-tarde').value.trim() || null,
+      sla_minimo: v('opa-sla').value.trim() || null,
+      regras: v('opa-regras').value.trim() || null,
+    });
+
+    // Valores: linhas existentes (têm data-valor-id) → atualiza; linhas novas → cria
+    const linhas = document.querySelectorAll('#opa-valores > div.card');
+    for (const linha of linhas) {
+      const perfil = linha.querySelector('.opv-perfil').value.trim();
+      const diaria = parseFloat(linha.querySelector('.opv-diaria').value);
+      const fixo   = linha.querySelector('.opv-fixo').value;
+      if (!perfil || isNaN(diaria)) continue;
+      const valorId = linha.dataset.valorId;
+      if (valorId) {
+        await API.atualizarValorOp(valorId, { perfil_veiculo: perfil, valor_diaria: diaria, valor_fixo_mensal: fixo || null });
+      } else {
+        await API.criarValorOp(id, { perfil_veiculo: perfil, valor_diaria: diaria, valor_fixo_mensal: fixo || null });
+      }
+    }
+
+    fechar('m-op-admin');
+    toast('ok', 'Operação atualizada!');
+    carregarOperacoesAdmin();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+// ── CONTEÚDO PARA MOTORISTAS (admin edita) ─────────────────
+let conteudoChaveAtual = 'treinamentos';
+
+function tabConteudo(btn, chave) {
+  conteudoChaveAtual = chave;
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  carregarConteudoAdmin();
+}
+
+async function carregarConteudoAdmin() {
+  const ta = document.getElementById('conteudo-texto');
+  ta.value = '...';
+  document.getElementById('conteudo-ok').style.display = 'none';
+  document.getElementById('conteudo-erro').style.display = 'none';
+  try {
+    const { valor } = await API.conteudo(conteudoChaveAtual);
+    ta.value = valor || '';
+  } catch (e) {
+    ta.value = '';
+    toast('erro', e.message);
+  }
+}
+
+async function salvarConteudo() {
+  const erroEl = document.getElementById('conteudo-erro');
+  const okEl   = document.getElementById('conteudo-ok');
+  erroEl.style.display = 'none';
+  okEl.style.display = 'none';
+  try {
+    await API.salvarConteudo(conteudoChaveAtual, { valor: v('conteudo-texto').value });
+    okEl.textContent = '✅ Conteúdo salvo!';
+    okEl.style.display = '';
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+async function carregarOperacoesEConteudo() {
+  await carregarOperacoesAdmin();
+  await carregarConteudoAdmin();
+}
+
 // ── TABELA DE VALORES ─────────────────────────────────────
 async function carregarVal() {
   const lista = document.getElementById('lista-val');
@@ -960,85 +1300,6 @@ sty.textContent = '@keyframes shake{0%,100%{transform:none}20%{transform:transla
 document.head.appendChild(sty);
 
 // ── OPERAÇÃO / DIÁRIAS ────────────────────────────────────
-function calcularDiarias() {
-  const dias   = parseFloat(document.getElementById('op-dias')?.value) || 0;
-  const diaria = parseFloat(document.getElementById('op-valor-diaria')?.value) || 0;
-  const antt   = document.getElementById('op-antt')?.value || 'pf';
-
-  if (!dias || !diaria) {
-    document.getElementById('op-resultado').style.display = 'none';
-    return;
-  }
-
-  const bruto    = dias * diaria;
-  const descPct  = antt === 'pf' ? 0.03 : 0;
-  const descVal  = bruto * descPct;
-  const liquido  = bruto - descVal;
-  const adiant   = liquido * 0.8;
-  const saldo    = liquido * 0.2;
-
-  document.getElementById('op-bruto').textContent   = moeda(bruto);
-  document.getElementById('op-desc').textContent    = moeda(descVal);
-  document.getElementById('op-liquido').textContent = moeda(liquido);
-  document.getElementById('op-adiant').textContent  = moeda(adiant);
-  document.getElementById('op-saldo').textContent   = moeda(saldo);
-  document.getElementById('op-resultado').style.display = '';
-}
-
-async function salvarDiarias() {
-  const mes    = document.getElementById('op-mes')?.value;
-  const dias   = document.getElementById('op-dias')?.value;
-  const diaria = document.getElementById('op-valor-diaria')?.value;
-
-  if (!mes || !dias || !diaria) {
-    toast('aviso', 'Preencha todos os campos antes de salvar.');
-    return;
-  }
-
-  try {
-    await API.post('/operacao/diarias', {
-      mes_ref:          mes,
-      dias_trabalhados: parseInt(dias),
-      valor_diaria:     parseFloat(diaria),
-    });
-    toast('ok', 'Diárias salvas!', `${mes} — ${dias} dias`);
-    carregarHistDiarias();
-  } catch (e) {
-    toast('erro', 'Erro ao salvar: ' + e.message);
-  }
-}
-
-async function carregarHistDiarias() {
-  const el = document.getElementById('op-hist');
-  el.innerHTML = '<div class="loading"><div class="loading-spin"></div>Carregando…</div>';
-  try {
-    const diarias = await API.get('/operacao/diarias');
-    if (!diarias.length) { el.innerHTML = '<div class="vazio"><p>Nenhum mês registrado ainda.</p></div>'; return; }
-    el.innerHTML = `
-      <div class="bloco-titulo" style="margin-top:8px">📊 Histórico de Meses</div>
-      ${diarias.map(d => `
-        <div class="card" style="border-left-color:var(--lima);margin-bottom:8px">
-          <div class="card-h">
-            <div><div class="card-nome">📅 ${d.mes_ref}</div><div class="card-sub">${d.dias_trabalhados} dias · ${moeda(d.valor_diaria)}/dia</div></div>
-            <div style="text-align:right"><div style="font-size:18px;font-weight:800;color:var(--lima)">${moeda(d.total_liquido)}</div><div style="font-size:11px;color:var(--txt-sec)">líquido</div></div>
-          </div>
-          <div class="card-meta">
-            <span class="tag">Bruto: ${moeda(d.total_bruto)}</span>
-            <span class="tag lima">Adiant. 80%: ${moeda(d.total_liquido * 0.8)}</span>
-          </div>
-        </div>`).join('')}`;
-  } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
-  }
-}
-
-// Inicializa o mês atual no campo de mês
-function iniciarOperacao() {
-  const mesEl = document.getElementById('op-mes');
-  if (mesEl) mesEl.value = new Date().toISOString().slice(0,7);
-  carregarHistDiarias();
-}
-
 // ── FAQ / DÚVIDAS ─────────────────────────────────────────
 async function enviarDuvida() {
   const msg = document.getElementById('faq-duvida')?.value.trim();
@@ -1087,13 +1348,13 @@ async function buscarCep(cepRaw) {
   } catch { return null; }
 }
 
-async function autofillCepDocs() {
-  const data = await buscarCep(document.getElementById('md-cep').value);
+async function autofillCepConfig() {
+  const data = await buscarCep(document.getElementById('cf-cep').value);
   if (!data) return;
   const endereco = [data.logradouro, data.bairro].filter(Boolean).join(', ');
-  document.getElementById('md-endereco').value = endereco;
-  if (!document.getElementById('md-cidade').value) {
-    document.getElementById('md-cidade').value = data.localidade ? `${data.localidade} - ${data.uf}` : '';
+  document.getElementById('cf-endereco').value = endereco;
+  if (!document.getElementById('cf-cidade').value) {
+    document.getElementById('cf-cidade').value = data.localidade ? `${data.localidade} - ${data.uf}` : '';
   }
 }
 
@@ -1146,25 +1407,24 @@ async function redefinirSenha() {
   }
 }
 
-// ── MEUS DOCUMENTOS (motorista edita os próprios dados) ───
-async function abrirMeusDocumentos() {
-  document.getElementById('md-erro').style.display = 'none';
-  document.getElementById('md-ok').style.display    = 'none';
-  abrirModal('m-meus-docs');
+// ── CONFIGURAÇÕES (motorista edita os próprios dados) ─────
+async function carregarConfigMot() {
+  document.getElementById('cf-erro').style.display = 'none';
+  document.getElementById('cf-ok').style.display    = 'none';
   try {
     const m = await API.motorista(S.user.id);
-    document.getElementById('md-cep').value      = m.cep || '';
-    document.getElementById('md-cidade').value   = m.cidade_base || '';
-    document.getElementById('md-endereco').value = m.endereco || '';
-    document.getElementById('md-tel').value      = m.telefone || '';
-    document.getElementById('md-email').value    = m.email || '';
-    document.getElementById('md-cnh').value      = m.numero_cnh || '';
-    document.getElementById('md-cnh-cat').value  = m.categoria_cnh || 'C';
-    document.getElementById('md-cnh-val').value  = m.validade_cnh ? m.validade_cnh.split('T')[0] : '';
-    document.getElementById('md-tox').value      = m.validade_toxicologico ? m.validade_toxicologico.split('T')[0] : '';
+    v('cf-cep').value      = m.cep || '';
+    v('cf-cidade').value   = m.cidade_base || '';
+    v('cf-endereco').value = m.endereco || '';
+    v('cf-tel').value      = m.telefone || '';
+    v('cf-email').value    = m.email || '';
+    v('cf-cnh').value      = m.numero_cnh || '';
+    v('cf-cnh-cat').value  = m.categoria_cnh || 'C';
+    v('cf-cnh-val').value  = m.validade_cnh ? m.validade_cnh.split('T')[0] : '';
+    v('cf-tox').value      = m.validade_toxicologico ? m.validade_toxicologico.split('T')[0] : '';
 
-    const veicDiv  = document.getElementById('md-veiculo-existente');
-    const veicForm = document.getElementById('md-veiculo-form');
+    const veicDiv  = document.getElementById('cf-veiculo-existente');
+    const veicForm = document.getElementById('cf-veiculo-form');
     if (m.veiculos && m.veiculos.length) {
       veicDiv.innerHTML = m.veiculos.map(v2 => `
         <div class="card" style="margin-bottom:10px">
@@ -1177,34 +1437,35 @@ async function abrirMeusDocumentos() {
       veicForm.style.display = '';
     }
   } catch (e) {
-    document.getElementById('md-erro').textContent = e.message;
-    document.getElementById('md-erro').style.display = '';
+    document.getElementById('cf-erro').textContent = e.message;
+    document.getElementById('cf-erro').style.display = '';
   }
 }
 
-async function salvarMeusDocumentos() {
-  const erroEl = document.getElementById('md-erro');
-  const okEl   = document.getElementById('md-ok');
+async function salvarConfigMot() {
+  const erroEl = document.getElementById('cf-erro');
+  const okEl   = document.getElementById('cf-ok');
   erroEl.style.display = 'none';
   okEl.style.display   = 'none';
   try {
     await API.atualizarMot(S.user.id, {
-      telefone:    v('md-tel').value.trim(),
-      email:       v('md-email').value.trim()    || undefined,
-      cidade_base: v('md-cidade').value.trim(),
-      cep:         v('md-cep').value.trim()       || undefined,
-      endereco:    v('md-endereco').value.trim()  || undefined,
+      telefone:    v('cf-tel').value.trim(),
+      email:       v('cf-email').value.trim()    || undefined,
+      cidade_base: v('cf-cidade').value.trim(),
+      cep:         v('cf-cep').value.trim()       || undefined,
+      endereco:    v('cf-endereco').value.trim()  || undefined,
     });
-    const cnh = v('md-cnh').value.trim();
-    const cnhVal = v('md-cnh-val').value;
+    const cnh = v('cf-cnh').value.trim();
+    const cnhVal = v('cf-cnh-val').value;
     if (cnh && cnhVal) {
       await API.docsMot(S.user.id, {
         numero_cnh: cnh,
-        categoria_cnh: v('md-cnh-cat').value,
+        categoria_cnh: v('cf-cnh-cat').value,
         validade_cnh: cnhVal,
-        validade_toxicologico: v('md-tox').value || undefined,
+        validade_toxicologico: v('cf-tox').value || undefined,
       });
     }
+    S.user.nome && (document.getElementById('topbar-nome').textContent = S.user.nome);
     okEl.textContent = '✅ Dados atualizados!';
     okEl.style.display = '';
   } catch (e) {
@@ -1213,33 +1474,307 @@ async function salvarMeusDocumentos() {
   }
 }
 
-async function salvarVeiculoDocs() {
-  const erroEl = document.getElementById('md-erro');
-  const okEl   = document.getElementById('md-ok');
+async function salvarVeiculoConfig() {
+  const erroEl = document.getElementById('cf-erro');
+  const okEl   = document.getElementById('cf-ok');
   erroEl.style.display = 'none';
   okEl.style.display   = 'none';
-  const placa = v('md-placa').value.trim();
-  const modelo = v('md-modelo').value.trim();
-  const tipo_veiculo = v('md-tipo-veiculo').value;
-  const tipo_carroceria = v('md-tipo-carroceria').value;
+  const placa = v('cf-placa').value.trim();
+  const modelo = v('cf-modelo').value.trim();
+  const tipo_veiculo = v('cf-tipo-veiculo').value;
+  const tipo_carroceria = v('cf-tipo-carroceria').value;
   if (!placa || !modelo || !tipo_veiculo || !tipo_carroceria) {
     erroEl.textContent = 'Preencha placa, modelo, tipo e carroceria.';
     erroEl.style.display = '';
     return;
   }
   try {
-    await API.criarVei({ id_motorista: S.user.id, placa, modelo, ano: v('md-ano').value || undefined, tipo_veiculo, tipo_carroceria });
+    await API.criarVei({ id_motorista: S.user.id, placa, modelo, ano: v('cf-ano').value || undefined, tipo_veiculo, tipo_carroceria });
     okEl.textContent = '✅ Veículo cadastrado!';
     okEl.style.display = '';
-    abrirMeusDocumentos();
+    carregarConfigMot();
   } catch (e) {
     erroEl.textContent = e.message;
     erroEl.style.display = '';
   }
 }
 
+// ── MINHA OPERAÇÃO (dinâmica — Last / First / XD) ─────────
+async function carregarMinhaOperacao() {
+  const el = document.getElementById('op-conteudo');
+  el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const op = await API.minhaOperacao();
+    if (!op) {
+      document.getElementById('op-titulo').textContent = '🚛 Minha Operação';
+      el.innerHTML = '<div class="alerta erro">Você ainda não foi vinculado a uma operação. Fale com o administrador.</div>';
+      return;
+    }
+    document.getElementById('op-titulo').textContent = `🚛 Minha Operação – ${esc(op.nome)}`;
+
+    const linhasValores = (op.valores || []).map(vl => `
+      <tr style="border-bottom:1px solid var(--border)">
+        <td style="padding:10px">🚐 ${esc(vl.perfil_veiculo)}</td>
+        <td style="padding:10px;text-align:right;color:var(--verde);font-weight:700">${vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}</td>
+        <td style="padding:10px;text-align:right">${moeda(vl.valor_diaria)}</td>
+      </tr>`).join('');
+
+    el.innerHTML = `
+      <div class="bloco" style="border-left:3px solid var(--lima)">
+        <div class="bloco-titulo">📋 Como Funciona</div>
+        <div style="display:grid;gap:10px;font-size:14px;color:var(--txt-sec)">
+          <div>📍 <strong style="color:var(--txt)">Local:</strong> ${esc(op.local || '—')}</div>
+          <div>📅 <strong style="color:var(--txt)">Escala:</strong> ${esc(op.escala || '—')}</div>
+          <div>🌅 <strong style="color:var(--txt)">Manhã:</strong> ${esc(op.horario_manha || '—')}</div>
+          <div>🌆 <strong style="color:var(--txt)">Tarde:</strong> ${esc(op.horario_tarde || '—')}</div>
+          <div>⚠️ <strong style="color:var(--txt)">SLA mínimo:</strong> ${esc(op.sla_minimo || '—')}</div>
+        </div>
+      </div>
+      <div class="bloco">
+        <div class="bloco-titulo">💰 Remuneração por Perfil</div>
+        <div style="overflow-x:auto">
+          <table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead><tr style="background:var(--surface);color:var(--lima)">
+              <th style="padding:10px;text-align:left;border-bottom:1px solid var(--border)">Veículo</th>
+              <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Fixo Mensal</th>
+              <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Valor Diária</th>
+            </tr></thead>
+            <tbody>${linhasValores || '<tr><td colspan="3" style="padding:14px;text-align:center;color:var(--txt-sec)">Nenhum valor cadastrado ainda.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="bloco">
+        <div class="bloco-titulo">⚠️ Regras Importantes</div>
+        <div style="font-size:13px;color:var(--txt-sec);white-space:pre-line">${esc(op.regras || 'Nenhuma regra cadastrada ainda.')}</div>
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
+
+// ── CALCULADORA / FECHAMENTO MENSAL ────────────────────────
+let comprovanteAtual = null;
+let fechamentoAtualId = null;
+
+function prepararComprovante(input) {
+  const f = input.files[0];
+  if (!f) { comprovanteAtual = null; return; }
+  if (f.size > 5 * 1024 * 1024) {
+    toast('erro', 'Arquivo muito grande (máx. 5MB).');
+    input.value = '';
+    comprovanteAtual = null;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    comprovanteAtual = reader.result;
+    document.getElementById('ci-comprovante-nome').textContent = `📎 ${f.name}`;
+  };
+  reader.readAsDataURL(f);
+}
+
+function preencherMesesCalc() {
+  const sel = document.getElementById('calc-mes');
+  if (!sel || sel.options.length) return;
+  const hoje = new Date();
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const label = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    sel.insertAdjacentHTML('beforeend', `<option value="${val}">${label}</option>`);
+  }
+}
+
+const lFechStatus = s => ({ rascunho:'Rascunho', enviado:'Enviado', em_analise:'Em Análise', aprovado:'Aprovado', reprovado:'Reprovado' }[s] || s);
+
+async function carregarFechamentoAtual() {
+  preencherMesesCalc();
+  const mes = document.getElementById('calc-mes').value;
+  const lista = document.getElementById('lista-itens-fech');
+  lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const fech = await API.fechamentoAtual(mes);
+    fechamentoAtualId = fech.id;
+
+    document.getElementById('calc-status-badge').className = `badge ${fech.status}`;
+    document.getElementById('calc-status-badge').textContent = lFechStatus(fech.status);
+    document.getElementById('calc-total').textContent = moeda(fech.valor_total);
+
+    const obsEl = document.getElementById('calc-obs-admin');
+    if (fech.status === 'reprovado' && fech.obs_admin) {
+      obsEl.textContent = '❌ Motivo da reprovação: ' + fech.obs_admin;
+      obsEl.style.display = '';
+    } else {
+      obsEl.style.display = 'none';
+    }
+
+    const editavel = fech.status === 'rascunho';
+    document.getElementById('calc-form-bloco').style.display = editavel ? '' : 'none';
+    document.getElementById('calc-btn-enviar').style.display = editavel ? '' : 'none';
+
+    if (!fech.itens.length) {
+      lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota lançada ainda.</p>';
+    } else {
+      lista.innerHTML = fech.itens.map(it => `
+        <div class="card">
+          <div class="card-h">
+            <div>
+              <div class="card-nome">📍 ${esc(it.origem||'—')} → ${esc(it.destino||'—')}</div>
+              <div class="card-sub">${fData(it.data_viagem)}${it.observacoes ? ' · ' + esc(it.observacoes) : ''}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-weight:700;color:var(--verde)">${moeda(it.valor_frete)}</div>
+              ${it.valor_pedagio > 0 ? `<div style="font-size:12px;color:var(--txt-sec)">+ ${moeda(it.valor_pedagio)} pedágio</div>` : ''}
+            </div>
+          </div>
+          <div class="card-meta">
+            ${it.comprovante_pedagio ? '<span class="tag">📎 Comprovante anexado</span>' : ''}
+            ${editavel ? `<span class="tag" style="cursor:pointer;color:var(--verm)" onclick="removerItemFechamento('${it.id}')">🗑️ Remover</span>` : ''}
+          </div>
+        </div>`).join('');
+    }
+  } catch (e) {
+    lista.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
+
+async function adicionarItemFechamento() {
+  const erroEl = document.getElementById('calc-item-erro');
+  erroEl.style.display = 'none';
+  const data_viagem = v('ci-data').value;
+  const valor_frete  = parseFloat(v('ci-frete').value);
+  if (!data_viagem || isNaN(valor_frete) || valor_frete < 0) {
+    erroEl.textContent = 'Preencha ao menos a data e o valor do frete.';
+    erroEl.style.display = '';
+    return;
+  }
+  try {
+    await API.addItemFech(fechamentoAtualId, {
+      data_viagem,
+      origem: v('ci-origem').value.trim() || undefined,
+      destino: v('ci-destino').value.trim() || undefined,
+      valor_frete,
+      valor_pedagio: parseFloat(v('ci-pedagio').value) || 0,
+      comprovante_pedagio: comprovanteAtual || undefined,
+      observacoes: v('ci-obs').value.trim() || undefined,
+    });
+    v('ci-data').value = ''; v('ci-frete').value = ''; v('ci-origem').value = '';
+    v('ci-destino').value = ''; v('ci-pedagio').value = ''; v('ci-obs').value = '';
+    v('ci-comprovante').value = ''; document.getElementById('ci-comprovante-nome').textContent = '';
+    comprovanteAtual = null;
+    toast('ok', 'Rota adicionada!');
+    carregarFechamentoAtual();
+  } catch (e) {
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+
+async function removerItemFechamento(id) {
+  if (!confirm('Remover esta rota do fechamento?')) return;
+  try {
+    await API.delItemFech(id);
+    carregarFechamentoAtual();
+  } catch (e) { toast('erro', e.message); }
+}
+
+async function enviarFechamentoAtual() {
+  if (!confirm('Enviar este fechamento para análise do administrador? Depois de enviado você não poderá mais editar as rotas.')) return;
+  try {
+    await API.enviarFech(fechamentoAtualId);
+    toast('ok', 'Fechamento enviado para análise!');
+    carregarFechamentoAtual();
+  } catch (e) { toast('erro', e.message); }
+}
+
+// ── CARTÃO PAGBEM (motorista) ──────────────────────────────
+const lPagbem = s => ({ nao_iniciado:'Não iniciado', em_analise:'Em análise', aprovado:'Aprovado', recusado:'Recusado' }[s] || s);
+
+async function carregarPagbem() {
+  const el = document.getElementById('pagbem-conteudo');
+  el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const { status_pagbem, obs_pagbem } = await API.pagbem(S.user.id);
+    const etapas = ['nao_iniciado', 'em_analise', 'aprovado'];
+    const idxAtual = status_pagbem === 'recusado' ? -1 : etapas.indexOf(status_pagbem);
+
+    const passos = status_pagbem === 'recusado'
+      ? `<div class="alerta erro">❌ Cadastro recusado.${obs_pagbem ? ' Motivo: ' + esc(obs_pagbem) : ' Fale com o administrador para mais detalhes.'}</div>`
+      : `<div style="display:flex;align-items:center;gap:8px;margin:10px 0 16px">
+          ${etapas.map((et, i) => `
+            <div style="flex:1;text-align:center">
+              <div style="width:28px;height:28px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+                background:${i<=idxAtual?'var(--brand-green)':'var(--surface)'};color:${i<=idxAtual?'#fff':'var(--txt-muted)'};border:1px solid ${i<=idxAtual?'var(--brand-green)':'var(--border)'}">${i<idxAtual?'✓':i+1}</div>
+              <div style="font-size:11px;color:${i<=idxAtual?'var(--txt)':'var(--txt-sec)'};font-weight:${i===idxAtual?'700':'400'}">${lPagbem(et)}</div>
+            </div>
+            ${i < etapas.length-1 ? `<div style="flex:0 0 30px;height:2px;background:${i<idxAtual?'var(--brand-green)':'var(--border)'};margin-bottom:20px"></div>` : ''}
+          `).join('')}
+        </div>
+        ${obs_pagbem ? `<div class="alerta ok">${esc(obs_pagbem)}</div>` : ''}`;
+
+    el.innerHTML = `
+      <span class="badge ${status_pagbem}" style="margin-bottom:14px">${lPagbem(status_pagbem)}</span>
+      ${passos}
+      <p style="font-size:12px;color:var(--txt-sec);margin-top:14px">O cartão PagBem é usado para receber adiantamentos e pagamentos. Em caso de dúvida sobre esse processo, fale com o administrador pela aba Dúvidas ou Feedbacks.</p>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
+
+// ── CONTEÚDO PARA MOTORISTAS (Treinamentos / Política de Valores / Sobre a Empresa) ──
+async function carregarConteudoMotorista(chave, elId, vazio) {
+  const el = document.getElementById(elId);
+  el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const { valor } = await API.conteudo(chave);
+    el.innerHTML = valor && valor.trim()
+      ? `<div style="font-size:14px;color:var(--txt);white-space:pre-line;line-height:1.6">${esc(valor)}</div>`
+      : `<p style="font-size:13px;color:var(--txt-sec)">${vazio}</p>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
+const carregarTreinamentos     = () => carregarConteudoMotorista('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
+const carregarPoliticaValores  = () => carregarConteudoMotorista('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
+const carregarSobreEmpresa     = () => carregarConteudoMotorista('sobre_empresa', 'sobre-empresa-conteudo', 'Nenhum conteúdo publicado ainda.');
+
+// ── ESPELHOS DE PAGAMENTO (motorista vê os seus) ───────────
+async function carregarEspelhos() {
+  const el = document.getElementById('lista-espelhos');
+  if (!el) return;
+  try {
+    const lista = await API.espelhos();
+    if (!lista.length) {
+      el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhum espelho de pagamento enviado ainda.</p>';
+      return;
+    }
+    el.innerHTML = lista.map(e => `
+      <div class="card">
+        <div class="card-h">
+          <div><div class="card-nome">📄 ${esc(e.titulo)}</div><div class="card-sub">${fData(e.criado_em)} · ${e.tamanho_kb||0} KB</div></div>
+          <button class="btn ghost sm" onclick="baixarEspelho('${e.id}','${esc(e.titulo)}')">⬇️ Baixar</button>
+        </div>
+      </div>`).join('');
+  } catch (e) {
+    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
+
+async function baixarEspelho(id, titulo) {
+  try {
+    const { arquivo_pdf } = await API.espelhoArquivo(id);
+    const a = document.createElement('a');
+    a.href = arquivo_pdf;
+    a.download = `${titulo}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) { toast('erro', e.message); }
+}
+
 // ── MEU FATURAMENTO (motorista) ───────────────────────────
 async function carregarMeuFaturamento() {
+  carregarEspelhos();
   const lista = document.getElementById('lista-meu-faturamento');
   lista.innerHTML = loading();
   pStart();

@@ -76,6 +76,37 @@ const API = (() => {
     diarias:         p          => req('GET',   '/operacao/diarias?' + new URLSearchParams(p||{})),
     salvarDiarias:   b          => req('POST',  '/operacao/diarias', b),
 
+    // Operações (Last/First/XD)
+    operacoes:       ()         => req('GET',   '/operacoes'),
+    minhaOperacao:   ()         => req('GET',   '/operacoes/minha'),
+    atualizarOperacao: (id,b)   => req('PATCH', `/operacoes/${id}`, b),
+    criarValorOp:    (id,b)     => req('POST',  `/operacoes/${id}/valores`, b),
+    atualizarValorOp:(id,b)     => req('PATCH', `/operacoes/valores/${id}`, b),
+    delValorOp:      id         => req('DELETE',`/operacoes/valores/${id}`),
+
+    // Conteúdo editável (Treinamentos, Política de Valores, Sobre a Empresa)
+    conteudo:        chave      => req('GET',   `/conteudo/${chave}`),
+    salvarConteudo:  (chave,b)  => req('PATCH', `/conteudo/${chave}`, b),
+
+    // Fechamentos (calculadora → aprovação)
+    fechamentos:     p          => req('GET',   '/fechamentos?' + new URLSearchParams(p||{})),
+    fechamentoAtual: (mes)      => req('GET',   '/fechamentos/atual' + (mes ? `?mes=${mes}` : '')),
+    fechamento:      id         => req('GET',   `/fechamentos/${id}`),
+    addItemFech:     (id,b)     => req('POST',  `/fechamentos/${id}/itens`, b),
+    delItemFech:     id         => req('DELETE',`/fechamentos/itens/${id}`),
+    enviarFech:      id         => req('POST',  `/fechamentos/${id}/enviar`),
+    statusFech:      (id,b)     => req('PATCH', `/fechamentos/${id}/status`, b),
+
+    // PagBem
+    pagbem:          id         => req('GET',   `/motoristas/${id}/pagbem`),
+    atualizarPagbem: (id,b)     => req('PATCH', `/motoristas/${id}/pagbem`, b),
+
+    // Espelhos de pagamento (PDF)
+    espelhos:        p          => req('GET',   '/espelhos?' + new URLSearchParams(p||{})),
+    espelhoArquivo:  id         => req('GET',   `/espelhos/${id}/arquivo`),
+    enviarEspelho:   b          => req('POST',  '/espelhos', b),
+    delEspelho:      id         => req('DELETE',`/espelhos/${id}`),
+
     // CEP (ViaCEP — fora do padrão /api, chamada direta)
     buscarCep: async (cep) => {
       const limpo = String(cep || '').replace(/\D/g, '');
