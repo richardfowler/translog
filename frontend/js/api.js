@@ -97,13 +97,6 @@ const API = (() => {
     enviarFech:      id         => req('POST',  `/fechamentos/${id}/enviar`),
     statusFech:      (id,b)     => req('PATCH', `/fechamentos/${id}/status`, b),
 
-<<<<<<< HEAD
-=======
-    // PagBem
-    pagbem:          id         => req('GET',   `/motoristas/${id}/pagbem`),
-    atualizarPagbem: (id,b)     => req('PATCH', `/motoristas/${id}/pagbem`, b),
-
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     // Espelhos de pagamento (PDF)
     espelhos:        p          => req('GET',   '/espelhos?' + new URLSearchParams(p||{})),
     espelhoArquivo:  id         => req('GET',   `/espelhos/${id}/arquivo`),

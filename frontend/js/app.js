@@ -359,11 +359,7 @@ function ir(secao) {
     financeiro:'Financeiro', 'tabela-valores':'Tabela de Valores',
     feedbacks:'Feedbacks', config:'Configurações',
     operacao:'Minha Operação', faq:'Dúvidas', faturamento:'Meu Faturamento',
-<<<<<<< HEAD
     calculadora:'Valores das Rotas', 'config-mot':'Configurações',
-=======
-    calculadora:'Calculadora', 'config-mot':'Configurações', pagbem:'Cartão PagBem',
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     fechamentos:'Fechamentos', treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
     'sobre-empresa':'Sobre a Empresa', 'operacoes-admin':'Operações',
   };
@@ -383,10 +379,6 @@ function ir(secao) {
     faturamento: carregarMeuFaturamento,
     calculadora: carregarFechamentoAtual,
     'config-mot': carregarConfigMot,
-<<<<<<< HEAD
-=======
-    pagbem: carregarPagbem,
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     fechamentos: carregarFechamentos,
     treinamentos: carregarTreinamentos,
     'politica-valores': carregarPoliticaValores,
@@ -506,8 +498,6 @@ function abrirMot() {
   limpar(['mm-id','mm-nome','mm-cpf','mm-tel','mm-email','mm-cidade','mm-cnh','mm-cnh-val','mm-tox','mm-senha']);
   document.getElementById('mm-cpf').disabled = false;
   document.getElementById('mm-status-campo').style.display = 'none';
-  document.getElementById('mm-pagbem-obs-campo').style.display = 'none';
-  document.getElementById('mm-pagbem').value = 'nao_iniciado';
   document.getElementById('m-mot-titulo').innerHTML = 'Novo <span>Motorista</span>';
   document.getElementById('mm-erro').style.display = 'none';
   preencherSelectOperacoes();
@@ -531,7 +521,6 @@ async function editarMot(id) {
     const d = await API.motorista(id);
     document.getElementById('m-mot-titulo').innerHTML = 'Editar <span>Motorista</span>';
     document.getElementById('mm-status-campo').style.display = '';
-    document.getElementById('mm-pagbem-obs-campo').style.display = '';
     v('mm-id').value       = d.id;
     v('mm-nome').value     = d.nome || '';
     v('mm-cpf').value      = fCpf(d.cpf);
@@ -541,11 +530,6 @@ async function editarMot(id) {
     v('mm-cidade').value   = d.cidade_base || '';
     v('mm-status').value   = d.status || 'pendente';
     v('mm-operacao').value = d.id_operacao || '';
-<<<<<<< HEAD
-=======
-    v('mm-pagbem').value   = d.status_pagbem || 'nao_iniciado';
-    v('mm-pagbem-obs').value = d.obs_pagbem || '';
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     v('mm-cnh').value      = d.numero_cnh || '';
     v('mm-cat').value      = d.categoria_cnh || 'C';
     v('mm-cnh-val').value  = d.validade_cnh ? d.validade_cnh.split('T')[0] : '';
@@ -604,12 +588,6 @@ async function salvarMot() {
     if (senha) {
       await API.senhaMot(motId, { senha }).catch(() => {});
     }
-
-    // Salvar status do PagBem (novo motorista também pode já vir com status setado)
-    await API.atualizarPagbem(motId, {
-      status_pagbem: v('mm-pagbem').value,
-      obs_pagbem: v('mm-pagbem-obs').value.trim() || undefined,
-    }).catch(() => {});
 
     fecharModal('m-mot');
     toast('ok', id ? 'Motorista atualizado!' : 'Motorista cadastrado!');
@@ -997,33 +975,11 @@ async function carregarOperacoesAdmin() {
   pStart();
   try {
     operacoesCache = await API.operacoes();
-<<<<<<< HEAD
     renderGruposOperacao();
-=======
-    const grupos = {};
-    operacoesCache.forEach(op => {
-      const [grupo, ...resto] = op.nome.split(' - ');
-      (grupos[grupo] ||= []).push({ ...op, subnome: resto.join(' - ') || null });
-    });
-
-    lista.innerHTML = Object.keys(grupos).sort().map(grupo => `
-      <div style="margin-bottom:18px">
-        <div class="bloco-titulo" style="margin-bottom:8px">${esc(grupo)} <span style="font-weight:400;color:var(--txt-sec)">(${grupos[grupo].length})</span></div>
-        <div class="acesso-rapido">
-          ${grupos[grupo].map(op => `
-            <div class="nav-card" onclick="abrirOperacaoAdmin('${op.id}')">
-              <div class="nav-card-ic nc-verde">🗂️</div>
-              <div class="nav-card-txt"><div class="nav-card-titulo">${esc(op.subnome || op.nome)}</div><div class="nav-card-sub">${op.valores.length} valor(es)${op.ativo?'':' · inativa'}</div></div>
-              <div class="nav-card-chev">›</div>
-            </div>`).join('')}
-        </div>
-      </div>`).join('');
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
   finally { pEnd(); }
 }
 
-<<<<<<< HEAD
 function agruparOperacoes() {
   const grupos = {};
   operacoesCache.forEach(op => {
@@ -1071,8 +1027,6 @@ function abrirGrupoOperacao(grupo) {
     </div>`;
 }
 
-=======
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
 function abrirOperacaoAdmin(id) {
   const op = operacoesCache.find(o => o.id === id);
   if (!op) return;
@@ -1146,14 +1100,10 @@ async function salvarOperacaoAdmin() {
 
     fechar('m-op-admin');
     toast('ok', 'Operação atualizada!');
-<<<<<<< HEAD
     const nomeAtual = operacoesCache.find(o => o.id === id)?.nome || '';
     const grupoAtual = nomeAtual.split(' - ')[0];
     operacoesCache = await API.operacoes();
     grupoAtual && agruparOperacoes()[grupoAtual]?.length > 1 ? abrirGrupoOperacao(grupoAtual) : renderGruposOperacao();
-=======
-    carregarOperacoesAdmin();
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
   } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
 }
 
@@ -1788,43 +1738,6 @@ async function enviarFechamentoAtual() {
   } catch (e) { toast('erro', e.message); }
 }
 
-<<<<<<< HEAD
-=======
-// ── CARTÃO PAGBEM (motorista) ──────────────────────────────
-const lPagbem = s => ({ nao_iniciado:'Não iniciado', em_analise:'Em análise', aprovado:'Aprovado', recusado:'Recusado' }[s] || s);
-
-async function carregarPagbem() {
-  const el = document.getElementById('pagbem-conteudo');
-  el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
-  try {
-    const { status_pagbem, obs_pagbem } = await API.pagbem(S.user.id);
-    const etapas = ['nao_iniciado', 'em_analise', 'aprovado'];
-    const idxAtual = status_pagbem === 'recusado' ? -1 : etapas.indexOf(status_pagbem);
-
-    const passos = status_pagbem === 'recusado'
-      ? `<div class="alerta erro">❌ Cadastro recusado.${obs_pagbem ? ' Motivo: ' + esc(obs_pagbem) : ' Fale com o administrador para mais detalhes.'}</div>`
-      : `<div style="display:flex;align-items:center;gap:8px;margin:10px 0 16px">
-          ${etapas.map((et, i) => `
-            <div style="flex:1;text-align:center">
-              <div style="width:28px;height:28px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
-                background:${i<=idxAtual?'var(--brand-green)':'var(--surface)'};color:${i<=idxAtual?'#fff':'var(--txt-muted)'};border:1px solid ${i<=idxAtual?'var(--brand-green)':'var(--border)'}">${i<idxAtual?'✓':i+1}</div>
-              <div style="font-size:11px;color:${i<=idxAtual?'var(--txt)':'var(--txt-sec)'};font-weight:${i===idxAtual?'700':'400'}">${lPagbem(et)}</div>
-            </div>
-            ${i < etapas.length-1 ? `<div style="flex:0 0 30px;height:2px;background:${i<idxAtual?'var(--brand-green)':'var(--border)'};margin-bottom:20px"></div>` : ''}
-          `).join('')}
-        </div>
-        ${obs_pagbem ? `<div class="alerta ok">${esc(obs_pagbem)}</div>` : ''}`;
-
-    el.innerHTML = `
-      <span class="badge ${status_pagbem}" style="margin-bottom:14px">${lPagbem(status_pagbem)}</span>
-      ${passos}
-      <p style="font-size:12px;color:var(--txt-sec);margin-top:14px">O cartão PagBem é usado para receber adiantamentos e pagamentos. Em caso de dúvida sobre esse processo, fale com o administrador pela aba Dúvidas ou Feedbacks.</p>`;
-  } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
-  }
-}
-
->>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
 // ── CONTEÚDO PARA MOTORISTAS (Treinamentos / Política de Valores / Sobre a Empresa) ──
 async function carregarConteudoMotorista(chave, elId, vazio) {
   const el = document.getElementById(elId);
