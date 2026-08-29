@@ -80,6 +80,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
   align-items:center;
   justify-content:center;
   padding:24px;
+  perspective:1200px;
   background:
     linear-gradient(160deg, rgba(0,31,64,.88) 0%, rgba(0,31,64,.72) 45%, rgba(0,20,42,.85) 100%),
     url('/img/login-bg.jpg');
@@ -242,6 +243,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .badge.agendada,.badge.em_andamento,.badge.pendente-b{background:var(--lar-dim);color:#93690A}
 .badge.aberto{background:var(--lar-dim);color:#93690A}
 .badge.em_analise{background:var(--azul-dim);color:#2E6FC2}
+.badge.rascunho{background:rgba(90,107,128,.14);color:var(--txt-muted)}
+.badge.enviado{background:var(--azul-dim);color:#2E6FC2}
+.badge.reprovado,.badge.recusado{background:var(--verm-dim);color:#C23A5C}
+.badge.nao_iniciado{background:rgba(90,107,128,.14);color:var(--txt-muted)}
 .badge.elogio{background:var(--verde-dim);color:#00785E}
 .badge.reclamacao{background:var(--verm-dim);color:#C23A5C}
 .badge.sugestao{background:var(--azul-dim);color:#2E6FC2}
@@ -361,3 +366,85 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .nav-card-titulo{font-size:13px;font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nav-card-sub{font-size:11px;color:var(--txt-sec);margin-top:1px}
 .nav-card-chev{font-size:20px;color:var(--txt-muted);flex-shrink:0}
+
+/* ═══════════════ INTERAÇÕES DINÂMICAS ═══════════════ */
+
+/* Cards / stats: hover mais expressivo (lift + scale sutil) */
+.stat,.nav-card,.card{will-change:transform}
+.stat:hover{transform:translateY(-4px) scale(1.015)}
+.nav-card:hover{transform:translateY(-4px) scale(1.02)}
+.nav-card:active,.stat:active{transform:translateY(-1px) scale(.98);transition:transform .08s ease}
+.card:hover{transform:translateX(3px) scale(1.005)}
+.nav-card-ic{transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.nav-card:hover .nav-card-ic{transform:scale(1.15) rotate(-4deg)}
+.nav-card:hover .nav-card-chev{transform:translateX(3px);color:var(--brand-green)}
+.nav-card-chev{transition:all var(--tr)}
+
+/* Entrada escalonada da grade Acesso Rápido e Stats */
+.acesso-rapido .nav-card,.stats .stat{opacity:0;animation:cardPop .45s cubic-bezier(.22,1,.36,1) forwards}
+.acesso-rapido .nav-card:nth-child(1),.stats .stat:nth-child(1){animation-delay:.03s}
+.acesso-rapido .nav-card:nth-child(2),.stats .stat:nth-child(2){animation-delay:.08s}
+.acesso-rapido .nav-card:nth-child(3),.stats .stat:nth-child(3){animation-delay:.13s}
+.acesso-rapido .nav-card:nth-child(4),.stats .stat:nth-child(4){animation-delay:.18s}
+.acesso-rapido .nav-card:nth-child(5){animation-delay:.23s}
+.acesso-rapido .nav-card:nth-child(6){animation-delay:.28s}
+.acesso-rapido .nav-card:nth-child(7){animation-delay:.33s}
+.acesso-rapido .nav-card:nth-child(8){animation-delay:.38s}
+@keyframes cardPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+
+/* Botões: feedback de toque/clique */
+.btn{transition:transform .12s ease,box-shadow var(--tr),background var(--tr),filter var(--tr)}
+.btn:active{transform:scale(.96)}
+.btn.primario:hover{box-shadow:0 6px 18px rgba(0,170,128,.35);filter:brightness(1.04)}
+.btn.ghost:hover{background:var(--hover)}
+
+/* Sidebar: indicador ativo animado + hover com leve deslocamento */
+.mi{overflow:hidden}
+.mi::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,170,128,.16),transparent);transform:translateX(-100%);transition:transform .3s ease;pointer-events:none}
+.mi:hover::after{transform:translateX(0)}
+.mi:hover{padding-left:22px}
+.mi.ativo{animation:miAtivo .35s ease}
+@keyframes miAtivo{from{border-left-color:transparent}to{border-left-color:var(--brand-green)}}
+.mi span,.mi{transition:all var(--tr)}
+
+/* Logo/avatar: micro-interação já existente reforçada */
+.avatar{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+.perfil-trigger:hover .avatar{transform:scale(1.08) rotate(-4deg)}
+
+/* Toggle de menu (hambúrguer) com animação */
+.btn-menu{transition:transform .2s ease}
+.btn-menu:active{transform:scale(.85) rotate(90deg)}
+
+/* ═══════════════ BOTÃO FLUTUANTE + MENU RADIAL ═══════════════ */
+.fab-wrap{display:none;position:fixed;right:22px;bottom:22px;z-index:500;align-items:center;justify-content:center}
+.fab-wrap.visivel{display:flex}
+.fab-overlay{position:fixed;inset:0;background:rgba(0,20,42,0);backdrop-filter:blur(0px);pointer-events:none;transition:all .3s ease;z-index:-1}
+.fab-wrap.aberto .fab-overlay{background:rgba(0,20,42,.28);backdrop-filter:blur(2px);pointer-events:auto}
+.fab-main{width:58px;height:58px;border-radius:50%;background:linear-gradient(145deg,var(--brand-green),#009070);border:none;box-shadow:0 8px 24px rgba(0,170,128,.45),0 2px 8px rgba(0,0,0,.15);cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
+.fab-main:hover{transform:scale(1.08);box-shadow:0 10px 30px rgba(0,170,128,.55),0 2px 8px rgba(0,0,0,.15)}
+.fab-main:active{transform:scale(.92)}
+.fab-icon{font-size:26px;color:#fff;font-weight:300;line-height:1;transition:transform .35s cubic-bezier(.34,1.56,.64,1);display:block}
+.fab-wrap.aberto .fab-icon{transform:rotate(135deg)}
+.fab-wrap.aberto .fab-main{box-shadow:0 8px 24px rgba(0,31,64,.35)}
+.fab-item{position:absolute;right:0;bottom:0;width:46px;height:46px;border-radius:50%;background:var(--card);border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,31,64,.18);display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer;z-index:1;
+  --tx:0px;--ty:0px;transform:translate(0,0) scale(.3);opacity:0;pointer-events:none;
+  transition:transform .38s cubic-bezier(.34,1.56,.64,1),opacity .25s ease}
+.fab-wrap.aberto .fab-item{transform:translate(var(--tx),var(--ty)) scale(1);opacity:1;pointer-events:auto}
+.fab-item[data-i="0"]{--tx:2px;--ty:-78px}
+.fab-item[data-i="1"]{--tx:-40px;--ty:-68px}
+.fab-item[data-i="2"]{--tx:-68px;--ty:-40px}
+.fab-item[data-i="3"]{--tx:-78px;--ty:2px}
+.fab-wrap.aberto .fab-item[data-i="0"]{transition-delay:.02s}
+.fab-wrap.aberto .fab-item[data-i="1"]{transition-delay:.06s}
+.fab-wrap.aberto .fab-item[data-i="2"]{transition-delay:.10s}
+.fab-wrap.aberto .fab-item[data-i="3"]{transition-delay:.14s}
+.fab-item:hover{transform:translate(var(--tx),var(--ty)) scale(1.14)!important;border-color:var(--brand-green);box-shadow:0 8px 22px rgba(0,170,128,.3)}
+.fab-item:active{transform:translate(var(--tx),var(--ty)) scale(.95)!important}
+.fab-label{position:absolute;right:56px;background:var(--brand-blue);color:#fff;font-size:11px;font-weight:600;padding:5px 10px;border-radius:6px;white-space:nowrap;opacity:0;transform:translateX(6px);transition:all .18s ease;pointer-events:none}
+.fab-item:hover .fab-label{opacity:1;transform:translateX(0)}
+@media(max-width:1023px){.fab-wrap{bottom:26px}}
+@media(min-width:1024px){.fab-wrap{right:32px;bottom:32px}}
+
+/* ═══════════════ LOGIN: interação com o mouse ═══════════════ */
+.login-bg{transition:background-position .15s ease-out}
+.login-card{transition:transform .12s ease-out,box-shadow .3s ease}
