@@ -521,3 +521,69 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 
 /* Bloco de citação (#SOUIN) */
 .quote-block{background:var(--verde-dim);border-left:3px solid var(--brand-green);border-radius:0 var(--rs) var(--rs) 0;padding:16px 18px;font-size:13.5px;color:var(--txt);line-height:1.7;margin:16px 0}
+
+/* ═══════════════ VISUALIZADOR DE SLIDES (PDF em tela cheia) ═══════════════ */
+.slide-viewer-overlay{display:none;position:fixed;inset:0;z-index:900;background:rgba(15,23,42,.94);flex-direction:column;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.slide-viewer-topo{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;color:#fff;flex-shrink:0}
+.slide-viewer-titulo{font-size:15px;font-weight:700;flex:1;text-align:center}
+.slide-viewer-contador{font-size:13px;color:rgba(255,255,255,.6);font-weight:600;min-width:60px;text-align:right}
+.slide-viewer-fechar{background:rgba(255,255,255,.1);border:none;width:36px;height:36px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background var(--tr)}
+.slide-viewer-fechar:hover{background:rgba(255,255,255,.2)}
+.slide-viewer-fechar [data-lucide]{width:18px;height:18px}
+.slide-viewer-img-wrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:0 60px;min-height:0}
+.slide-viewer-img-wrap img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.slide-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.12);border:none;width:44px;height:44px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all var(--tr);backdrop-filter:blur(4px)}
+.slide-nav:hover{background:rgba(255,255,255,.25);transform:translateY(-50%) scale(1.08)}
+.slide-nav:disabled{opacity:.25;cursor:default;pointer-events:none}
+.slide-nav.prev{left:8px}
+.slide-nav.next{right:8px}
+.slide-nav [data-lucide]{width:22px;height:22px}
+.slide-dots{display:flex;justify-content:center;gap:6px;padding:16px;flex-shrink:0;flex-wrap:wrap;max-width:100%}
+.slide-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);cursor:pointer;transition:all var(--tr);border:none;padding:0}
+.slide-dot.ativo{background:var(--brand-green-light);width:22px;border-radius:4px}
+
+/* Cards de módulo (Treinamentos) — foto de capa + overlay */
+.grid-modulos{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+@media(min-width:640px){.grid-modulos{grid-template-columns:1fr 1fr}}
+.modulo-card{position:relative;border-radius:var(--r);overflow:hidden;cursor:pointer;box-shadow:var(--shadow-md);aspect-ratio:16/10;transition:transform var(--tr)}
+.modulo-card:hover{transform:translateY(-3px)}
+.modulo-card img{width:100%;height:100%;object-fit:cover;display:block}
+.modulo-card-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,0) 30%,rgba(15,23,42,.88) 100%);display:flex;flex-direction:column;justify-content:flex-end;padding:16px}
+.modulo-card-num{position:absolute;top:12px;left:12px;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.92);color:var(--brand-blue);font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.modulo-card-titulo{color:#fff;font-size:15px;font-weight:700;line-height:1.3;margin-bottom:2px}
+.modulo-card-sub{color:rgba(255,255,255,.75);font-size:12px;display:flex;align-items:center;gap:5px}
+.modulo-card-sub [data-lucide]{width:13px;height:13px}
+
+/* Botão "ver slides" em destaque */
+.btn-ver-slides{display:inline-flex;align-items:center;gap:8px;background:var(--brand-blue);color:#fff;border:none;border-radius:var(--rs);padding:11px 18px;font-size:13.5px;font-weight:700;cursor:pointer;transition:all var(--tr);box-shadow:var(--shadow-sm)}
+.btn-ver-slides:hover{background:#1E293B;transform:translateY(-1px)}
+.btn-ver-slides [data-lucide]{width:16px;height:16px}
+
+/* ═══════════════ SOBRE A EMPRESA — hero fotográfico estilo squadeasy ═══════════════ */
+.empresa-hero{position:relative;border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow-md);margin-bottom:20px;aspect-ratio:16/9}
+@media(min-width:768px){.empresa-hero{aspect-ratio:21/8}}
+.empresa-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.empresa-hero-overlay{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,23,42,.85) 0%,rgba(15,23,42,.35) 55%,rgba(15,23,42,.05) 100%);display:flex;flex-direction:column;justify-content:center;padding:28px 32px}
+.empresa-hero-eyebrow{color:var(--brand-green-light);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.empresa-hero-titulo{color:#fff;font-size:26px;font-weight:800;line-height:1.15;max-width:480px}
+@media(min-width:768px){.empresa-hero-titulo{font-size:34px}}
+
+.empresa-selos{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px}
+@media(min-width:640px){.empresa-selos{grid-template-columns:repeat(4,1fr)}}
+.empresa-selo{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:14px;text-align:center;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;align-items:center;gap:8px}
+.empresa-selo img{width:56px;height:56px;object-fit:contain;border-radius:10px}
+.empresa-selo-num{font-size:20px;font-weight:800;color:var(--brand-blue)}
+.empresa-selo-txt{font-size:11px;color:var(--txt-sec);font-weight:600;line-height:1.3}
+
+.empresa-galeria{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:20px 0}
+@media(min-width:640px){.empresa-galeria{grid-template-columns:repeat(4,1fr)}}
+.empresa-galeria-item{border-radius:var(--rs);overflow:hidden;aspect-ratio:1;box-shadow:var(--shadow-sm);cursor:pointer;position:relative}
+.empresa-galeria-item img{width:100%;height:100%;object-fit:cover;transition:transform .3s ease}
+.empresa-galeria-item:hover img{transform:scale(1.08)}
+
+/* Lightbox simples pra galeria */
+.lightbox-overlay{display:none;position:fixed;inset:0;z-index:900;background:rgba(15,23,42,.94);align-items:center;justify-content:center;padding:40px;cursor:zoom-out}
+.lightbox-overlay img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.lightbox-fechar{position:absolute;top:20px;right:20px;background:rgba(255,255,255,.12);border:none;width:38px;height:38px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lightbox-fechar [data-lucide]{width:18px;height:18px}

@@ -542,7 +542,11 @@
 
     <!-- TREINAMENTOS (motorista) -->
     <section id="s-treinamentos" class="sec">
-      <h2 class="titulo">🎓 Treinamentos</h2>
+      <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px">Escolha um módulo para ver o passo a passo completo, direto do material oficial.</p>
+      <div class="grid-modulos" id="grid-modulos-treinamento"></div>
+      <hr class="sep">
+      <div class="bloco-titulo">Resumo em texto</div>
       <div class="bloco">
         <div id="treinamentos-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
       </div>
@@ -550,7 +554,13 @@
 
     <!-- POLÍTICA DE VALORES (motorista) -->
     <section id="s-politica-valores" class="sec">
-      <h2 class="titulo">📜 Política de Valores</h2>
+      <h2 class="titulo"><i data-lucide="file-text"></i> Política de Valores</h2>
+      <div class="bloco" style="text-align:center;padding:28px 20px">
+        <img src="/img/slides/brasilia-1.jpg" alt="Política de Valores" style="max-width:260px;width:100%;border-radius:var(--rs);box-shadow:var(--shadow-md);margin-bottom:16px;cursor:pointer" onclick="abrirSlideViewerPolitica()">
+        <div><button class="btn-ver-slides" onclick="abrirSlideViewerPolitica()"><i data-lucide="presentation"></i> Ver material completo (7 slides)</button></div>
+      </div>
+      <hr class="sep">
+      <div class="bloco-titulo">Resumo em texto</div>
       <div class="bloco">
         <div id="politica-valores-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
       </div>
@@ -558,10 +568,26 @@
 
     <!-- SOBRE A EMPRESA (motorista) -->
     <section id="s-sobre-empresa" class="sec">
-      <h2 class="titulo">🏢 Sobre a Empresa</h2>
-      <div class="bloco">
-        <div id="sobre-empresa-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      <h2 class="titulo"><i data-lucide="building-2"></i> Sobre a Empresa</h2>
+
+      <div class="empresa-hero">
+        <img src="/img/empresa/frota-eletrica-ambev.jpg" alt="Frota imediato nexway">
+        <div class="empresa-hero-overlay">
+          <div class="empresa-hero-eyebrow">imediato nexway</div>
+          <div class="empresa-hero-titulo">O que era um sonho,<br>se tornou realidade.</div>
+        </div>
       </div>
+
+      <div class="empresa-selos">
+        <div class="empresa-selo"><img src="/img/empresa/selo-46-anos.jpg" alt="46 anos"><div class="empresa-selo-num">46</div><div class="empresa-selo-txt">Anos de história</div></div>
+        <div class="empresa-selo"><img src="/img/empresa/selo-lugar-incrivel-2025.jpg" alt="Selo Lugar Incrível para Trabalhar 2025"><div class="empresa-selo-num">TOP 3</div><div class="empresa-selo-txt">Lugar incrível pra trabalhar · 2025</div></div>
+        <div class="empresa-selo"><div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px"><i data-lucide="map-pin" style="width:26px;height:26px"></i></div><div class="empresa-selo-num">14</div><div class="empresa-selo-txt">Regiões atendidas · Last</div></div>
+        <div class="empresa-selo"><div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px"><i data-lucide="truck" style="width:26px;height:26px"></i></div><div class="empresa-selo-num">3</div><div class="empresa-selo-txt">Operações · Last, First, XD</div></div>
+      </div>
+
+      <div class="empresa-galeria" id="empresa-galeria"></div>
+
+      <div id="sobre-empresa-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
     </section>
 
     <!-- OPERAÇÕES (admin — gerenciar Last/First/XD e seus CDs) -->
@@ -897,6 +923,27 @@
     <p style="color:var(--txt-sec);font-size:14px;margin-bottom:20px">Você voltará para a tela de login.</p>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-sair')">Cancelar</button><button class="btn vermelho" onclick="confirmarSair()">Sair</button></div>
   </div>
+</div>
+
+<!-- Visualizador de slides (treinamentos / política de valores) -->
+<div class="slide-viewer-overlay" id="slide-viewer-overlay">
+  <div class="slide-viewer-topo">
+    <button class="slide-viewer-fechar" onclick="fecharSlideViewer()"><i data-lucide="x"></i></button>
+    <div class="slide-viewer-titulo" id="sv-titulo"></div>
+    <div class="slide-viewer-contador" id="sv-contador"></div>
+  </div>
+  <div class="slide-viewer-img-wrap">
+    <button class="slide-nav prev" id="sv-prev" onclick="slideAnterior()"><i data-lucide="chevron-left"></i></button>
+    <img id="sv-img" src="" alt="Slide">
+    <button class="slide-nav next" id="sv-next" onclick="slideProximo()"><i data-lucide="chevron-right"></i></button>
+  </div>
+  <div class="slide-dots" id="sv-dots"></div>
+</div>
+
+<!-- Lightbox da galeria de fotos (Sobre a Empresa) -->
+<div class="lightbox-overlay" id="lightbox-overlay" onclick="fecharLightbox()">
+  <button class="lightbox-fechar" onclick="fecharLightbox()"><i data-lucide="x"></i></button>
+  <img id="lightbox-img" src="" alt="Foto">
 </div>
 
 <!-- Botão flutuante com menu radial de atalhos -->

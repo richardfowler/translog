@@ -1955,11 +1955,108 @@ async function carregarConteudoTimeline(chave, elId, vazio) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
   }
 }
-const carregarTreinamentos    = () => carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
+const carregarTreinamentos    = () => { carregarModulosTreinamento(); carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.'); };
 const carregarPoliticaValores = () => carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
+
+// ── VISUALIZADOR DE SLIDES (Treinamentos / Política de Valores) ───
+const MODULOS_TREINAMENTO = [
+  { id: 'inicio',    titulo: 'Início de Operação',          desc: 'Login, entrada no CD e carregamento', slides: 8 },
+  { id: 'epis',      titulo: 'EPIs Obrigatórios',            desc: 'Equipamentos de segurança',           slides: 7 },
+  { id: 'patio',     titulo: 'Pátio Seguro',                 desc: 'Regras de acesso à operação',         slides: 6 },
+  { id: 'pnr',       titulo: 'PNR — Paguei e Não Recebi',    desc: 'Como evitar descontos',                slides: 9 },
+  { id: 'extravios', titulo: 'Extravios e BPP',              desc: 'Potencial extravio de pacotes',       slides: 8 },
+];
+
+function carregarModulosTreinamento() {
+  const grid = document.getElementById('grid-modulos-treinamento');
+  if (!grid) return;
+  grid.innerHTML = MODULOS_TREINAMENTO.map((m, i) => `
+    <div class="modulo-card" onclick="abrirSlideViewerModulo('${m.id}', ${m.slides}, '${esc(m.titulo)}')">
+      <img src="/img/slides/${m.id}-2.jpg" alt="${esc(m.titulo)}" loading="lazy">
+      <div class="modulo-card-num">${i + 1}</div>
+      <div class="modulo-card-overlay">
+        <div class="modulo-card-titulo">${esc(m.titulo)}</div>
+        <div class="modulo-card-sub"><i data-lucide="presentation"></i> ${m.slides} slides · ${esc(m.desc)}</div>
+      </div>
+    </div>`).join('');
+}
+
+let slideState = { imagens: [], atual: 0 };
+
+function abrirSlideViewerModulo(id, total, titulo) {
+  const imagens = [];
+  for (let i = 1; i <= total; i++) imagens.push(`/img/slides/${id}-${i}.jpg`);
+  abrirSlideViewerGenerico(imagens, titulo);
+}
+function abrirSlideViewerPolitica() {
+  const imagens = [];
+  for (let i = 1; i <= 7; i++) imagens.push(`/img/slides/brasilia-${i}.jpg`);
+  abrirSlideViewerGenerico(imagens, 'Política de Valores');
+}
+function abrirSlideViewerGenerico(imagens, titulo) {
+  slideState = { imagens, atual: 0 };
+  document.getElementById('sv-titulo').textContent = titulo;
+  document.getElementById('sv-dots').innerHTML = imagens.map((_, i) =>
+    `<button class="slide-dot" onclick="irParaSlide(${i})" aria-label="Slide ${i + 1}"></button>`).join('');
+  renderSlideAtual();
+  document.getElementById('slide-viewer-overlay').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function renderSlideAtual() {
+  document.getElementById('sv-img').src = slideState.imagens[slideState.atual];
+  document.getElementById('sv-contador').textContent = `${slideState.atual + 1} / ${slideState.imagens.length}`;
+  document.getElementById('sv-prev').disabled = slideState.atual === 0;
+  document.getElementById('sv-next').disabled = slideState.atual === slideState.imagens.length - 1;
+  document.querySelectorAll('#sv-dots .slide-dot').forEach((d, i) => d.classList.toggle('ativo', i === slideState.atual));
+}
+function slideProximo()   { if (slideState.atual < slideState.imagens.length - 1) { slideState.atual++; renderSlideAtual(); } }
+function slideAnterior()  { if (slideState.atual > 0) { slideState.atual--; renderSlideAtual(); } }
+function irParaSlide(i)   { slideState.atual = i; renderSlideAtual(); }
+function fecharSlideViewer() {
+  document.getElementById('slide-viewer-overlay').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+// ── GALERIA DE FOTOS + LIGHTBOX (Sobre a Empresa) ──────────
+const GALERIA_EMPRESA = [
+  { src: 'frota-mercedes',              alt: 'Frota Mercedes-Benz imediato nexway' },
+  { src: 'caminhao-estrada',            alt: 'Caminhão imediato transportes na estrada' },
+  { src: 'frota-imediato-transportes',  alt: 'Frota imediato transportes' },
+  { src: 'centro-distribuicao',         alt: 'Centro de distribuição' },
+  { src: 'equipe-uberlandia',           alt: 'Equipe em Uberlândia' },
+];
+function carregarGaleriaEmpresa() {
+  const grid = document.getElementById('empresa-galeria');
+  if (!grid) return;
+  grid.innerHTML = GALERIA_EMPRESA.map(f => `
+    <div class="empresa-galeria-item" onclick="abrirLightbox('/img/empresa/${f.src}.jpg')">
+      <img src="/img/empresa/${f.src}.jpg" alt="${esc(f.alt)}" loading="lazy">
+    </div>`).join('');
+}
+function abrirLightbox(src) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox-overlay').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+function fecharLightbox() {
+  document.getElementById('lightbox-overlay').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', e => {
+  if (document.getElementById('slide-viewer-overlay')?.style.display === 'flex') {
+    if (e.key === 'ArrowRight') slideProximo();
+    if (e.key === 'ArrowLeft')  slideAnterior();
+    if (e.key === 'Escape')     fecharSlideViewer();
+  }
+  if (document.getElementById('lightbox-overlay')?.style.display === 'flex' && e.key === 'Escape') {
+    fecharLightbox();
+  }
+});
 
 // ── SOBRE A EMPRESA — layout especial (timeline + cards Propósito/Missão/Visão) ──
 async function carregarSobreEmpresa() {
+  carregarGaleriaEmpresa();
   const el = document.getElementById('sobre-empresa-conteudo');
   el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
   try {
