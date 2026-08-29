@@ -376,6 +376,7 @@ async function initSchema() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_fech_itens_fech    ON fechamento_itens(id_fechamento)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_espelhos_mot       ON espelhos_pagamento(id_motorista)`);
 
+<<<<<<< HEAD
     // ── Conteúdo inicial das abas do motorista (só grava se ainda não existir) ──
     const seedConteudo = [
       ['politica_valores', POLITICA_VALORES],
@@ -389,6 +390,8 @@ async function initSchema() {
       );
     }
 
+=======
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     await client.query('COMMIT');
     console.log('✅ Schema PostgreSQL inicializado.');
   } catch (e) {

@@ -146,8 +146,14 @@
       <li><a class="mi admin-only" onclick="ir('operacoes-admin')">🗂️ Operações</a></li>
       <li><a class="mi admin-only" onclick="ir('tabela-valores')">📋 Tabela de Valores</a></li>
       <li><a class="mi" onclick="ir('feedbacks')">💬 Feedbacks</a></li>
+<<<<<<< HEAD
       <li><a class="mi motorista-only" onclick="ir('calculadora')">💵 Valores das Rotas</a></li>
       <li><a class="mi motorista-only" onclick="ir('operacao')">🚛 Minha Operação</a></li>
+=======
+      <li><a class="mi motorista-only" onclick="ir('calculadora')">🧮 Calculadora</a></li>
+      <li><a class="mi motorista-only" onclick="ir('operacao')">🚛 Minha Operação</a></li>
+      <li><a class="mi motorista-only" onclick="ir('pagbem')">💳 Cartão PagBem</a></li>
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
       <li><a class="mi motorista-only" onclick="ir('treinamentos')">🎓 Treinamentos</a></li>
       <li><a class="mi motorista-only" onclick="ir('politica-valores')">📜 Política de Valores</a></li>
       <li><a class="mi motorista-only" onclick="ir('sobre-empresa')">🏢 Sobre a Empresa</a></li>
@@ -189,8 +195,13 @@
         <div class="bloco-titulo" style="margin-bottom:10px">Atalhos para as tarefas mais usadas do dia a dia</div>
         <div class="acesso-rapido">
           <div class="nav-card" onclick="ir('calculadora')">
+<<<<<<< HEAD
             <div class="nav-card-ic nc-verde">💵</div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Valores das Rotas</div><div class="nav-card-sub">Fechamento mensal</div></div>
+=======
+            <div class="nav-card-ic nc-verde">🧮</div>
+            <div class="nav-card-txt"><div class="nav-card-titulo">Calculadora</div><div class="nav-card-sub">Fechamento mensal</div></div>
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('rotas')">
@@ -213,6 +224,14 @@
             <div class="nav-card-txt"><div class="nav-card-titulo">Minha Operação</div><div class="nav-card-sub">Acompanhar</div></div>
             <div class="nav-card-chev">›</div>
           </div>
+<<<<<<< HEAD
+=======
+          <div class="nav-card" onclick="ir('pagbem')">
+            <div class="nav-card-ic nc-roxo">💳</div>
+            <div class="nav-card-txt"><div class="nav-card-titulo">Cartão PagBem</div><div class="nav-card-sub">Status do cadastro</div></div>
+            <div class="nav-card-chev">›</div>
+          </div>
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
           <div class="nav-card" onclick="ir('config-mot')">
             <div class="nav-card-ic nc-cinza">🪪</div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Configurações</div><div class="nav-card-sub">CNH, veículo, endereço</div></div>
@@ -407,6 +426,7 @@
       <h2 class="titulo" id="op-titulo">🚛 Minha Operação</h2>
       <div id="op-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
     </section>
+<<<<<<< HEAD
 
     <!-- CALCULADORA / FECHAMENTO -->
     <section id="s-calculadora" class="sec">
@@ -425,6 +445,14 @@
           <div>💳 Pagamento realizado via <strong style="color:var(--txt)">Cartão PagBem Visa</strong>.</div>
         </div>
         <p style="font-size:12px;color:var(--txt-sec);margin-top:10px">Detalhes completos na aba <strong>Política de Valores</strong>.</p>
+=======
+
+    <!-- CALCULADORA / FECHAMENTO -->
+    <section id="s-calculadora" class="sec">
+      <div class="sec-header">
+        <h2 class="titulo">🧮 Calculadora — Fechamento Mensal</h2>
+        <select id="calc-mes" class="select-f" onchange="carregarFechamentoAtual()"></select>
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
       </div>
 
       <div class="bloco" id="calc-status-bloco">
@@ -535,6 +563,18 @@
       <button class="btn primario" onclick="salvarConfigMot()">💾 Salvar alterações</button>
     </section>
 
+<<<<<<< HEAD
+=======
+    <!-- CARTÃO PAGBEM -->
+    <section id="s-pagbem" class="sec">
+      <h2 class="titulo">💳 Cartão PagBem</h2>
+      <div class="bloco">
+        <div class="bloco-titulo">Status do seu cadastro</div>
+        <div id="pagbem-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+    </section>
+
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     <!-- TREINAMENTOS (motorista) -->
     <section id="s-treinamentos" class="sec">
       <h2 class="titulo">🎓 Treinamentos</h2>
@@ -687,9 +727,26 @@
     <div class="campo" id="mm-status-campo" style="display:none"><label>Status</label>
       <select id="mm-status"><option value="pendente">Pendente</option><option value="aprovado">Aprovado</option><option value="suspenso">Suspenso</option><option value="inativo">Inativo</option></select>
     </div>
+<<<<<<< HEAD
     <div class="campo"><label>Operação</label>
       <select id="mm-operacao"><option value="">— Selecione —</option></select>
     </div>
+=======
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="campo"><label>Operação</label>
+        <select id="mm-operacao"><option value="">— Selecione —</option></select>
+      </div>
+      <div class="campo"><label>Cartão PagBem</label>
+        <select id="mm-pagbem">
+          <option value="nao_iniciado">Não iniciado</option>
+          <option value="em_analise">Em análise</option>
+          <option value="aprovado">Aprovado</option>
+          <option value="recusado">Recusado</option>
+        </select>
+      </div>
+    </div>
+    <div class="campo" id="mm-pagbem-obs-campo" style="display:none"><label>Observação PagBem (o motorista vê isso)</label><input type="text" id="mm-pagbem-obs" placeholder="Opcional"></div>
+>>>>>>> c380fa9320ffd4e4daf3cdb61f1bb04574a1ed41
     <hr class="sep">
     <div class="sub-titulo">📄 Documentação</div>
     <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">

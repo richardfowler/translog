@@ -90,7 +90,7 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
 // POST /api/motoristas
 router.post('/motoristas', autenticar, adminOuOperador, async (req, res) => {
   try {
-    const { nome, cpf, telefone, email, cidade_base, senha } = req.body;
+    const { nome, cpf, telefone, email, cidade_base, senha, id_operacao } = req.body;
     if (!nome || !cpf || !telefone || !cidade_base) {
       return res.status(400).json({ erro: 'Nome, CPF, telefone e cidade base são obrigatórios.' });
     }
@@ -102,9 +102,9 @@ router.post('/motoristas', autenticar, adminOuOperador, async (req, res) => {
     if (senha) senhaHash = await bcrypt.hash(senha, 12);
 
     const m = await one(
-      `INSERT INTO motoristas (nome, cpf, telefone, email, cidade_base, senha_hash)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [nome.trim(), cpfLimpo, telefone.trim(), email?.toLowerCase()||null, cidade_base.trim(), senhaHash]
+      `INSERT INTO motoristas (nome, cpf, telefone, email, cidade_base, senha_hash, id_operacao)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [nome.trim(), cpfLimpo, telefone.trim(), email?.toLowerCase()||null, cidade_base.trim(), senhaHash, id_operacao || null]
     );
     res.status(201).json(m);
   } catch (e) {
@@ -124,7 +124,7 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
     const vals   = [];
     const lista  = req.user.perfil === 'motorista'
       ? ['telefone','email','cidade_base','cep','endereco']
-      : ['nome','telefone','email','cidade_base','cep','endereco','status'];
+      : ['nome','telefone','email','cidade_base','cep','endereco','status','id_operacao'];
 
     lista.forEach(c => {
       if (req.body[c] !== undefined) {
@@ -186,6 +186,41 @@ router.post('/motoristas/:id/documentos', autenticar, async (req, res) => {
       [req.params.id, numero_cnh, categoria_cnh||'C', validade_cnh, validade_toxicologico||null]
     );
     res.status(201).json(d);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/motoristas/:id/pagbem — status do cadastro no cartão PagBem
+router.get('/motoristas/:id/pagbem', autenticar, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (req.user.perfil === 'motorista' && req.user.id !== id) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
+    const m = await one('SELECT status_pagbem, obs_pagbem FROM motoristas WHERE id = $1', [id]);
+    if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    res.json(m);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// PATCH /api/motoristas/:id/pagbem — admin atualiza o status do cartão PagBem
+router.patch('/motoristas/:id/pagbem', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { status_pagbem, obs_pagbem } = req.body;
+    const validos = ['nao_iniciado', 'em_analise', 'aprovado', 'recusado'];
+    if (!validos.includes(status_pagbem)) {
+      return res.status(400).json({ erro: 'Status inválido.' });
+    }
+    const m = await one(
+      `UPDATE motoristas SET status_pagbem=$1, obs_pagbem=$2, atualizado_em=NOW()
+       WHERE id=$3 RETURNING id, status_pagbem, obs_pagbem`,
+      [status_pagbem, obs_pagbem || null, req.params.id]
+    );
+    if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    res.json(m);
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
