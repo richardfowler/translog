@@ -33,9 +33,15 @@ router.get('/veiculos', autenticar, async (req, res) => {
   }
 });
 
-router.post('/veiculos', autenticar, adminOuOperador, async (req, res) => {
+router.post('/veiculos', autenticar, async (req, res) => {
   try {
     const { id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria } = req.body;
+    if (req.user.perfil === 'motorista' && req.user.id !== id_motorista) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
+    if (req.user.perfil !== 'motorista' && !['admin','operador'].includes(req.user.perfil)) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
     if (!id_motorista || !placa || !modelo || !tipo_veiculo || !tipo_carroceria) {
       return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
     }
@@ -59,26 +65,37 @@ router.post('/veiculos', autenticar, adminOuOperador, async (req, res) => {
 // ════════════════════════════════════
 router.get('/rotas/dashboard', autenticar, adminOuOperador, async (req, res) => {
   try {
-    const mes = new Date().toISOString().slice(0,7);
-    const [total, transito, entregues, frete, ativos, docs, ultimas] = await Promise.all([
+    const [total, transito, entregues, ativosPorGrupo, pendentes, inativos, ultimas] = await Promise.all([
       one(`SELECT COUNT(*)::int as v FROM rotas`),
       one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'em_transito'`),
-      one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = $1`, [mes]),
-      one(`SELECT COALESCE(SUM(valor_frete),0)::float as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = $1`, [mes]),
-      one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'aprovado'`),
-      one(`SELECT COUNT(*)::int as v FROM documentos WHERE validade_cnh <= (NOW() + INTERVAL '30 days')::date`),
+      one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = TO_CHAR(NOW(),'YYYY-MM')`),
+      all(`SELECT
+             CASE WHEN o.nome LIKE 'Last%' THEN 'Last' ELSE o.nome END AS grupo,
+             COUNT(*)::int AS v
+           FROM motoristas m
+           LEFT JOIN operacoes o ON o.id = m.id_operacao
+           WHERE m.status = 'aprovado'
+           GROUP BY 1`),
+      one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'pendente'`),
+      one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'inativo'`),
       all(`SELECT r.id, r.origem, r.destino, r.status, r.valor_frete::float, r.data_viagem::text, m.nome as motorista
            FROM rotas r LEFT JOIN motoristas m ON m.id = r.id_motorista
            ORDER BY r.criado_em DESC LIMIT 5`)
     ]);
+
+    const grupos = { Last: 0, First: 0, XD: 0 };
+    ativosPorGrupo.forEach(g => { if (g.grupo in grupos) grupos[g.grupo] = g.v; });
+
     res.json({
       stats: {
-        total_rotas:       total.v       || 0,
-        em_transito:       transito.v    || 0,
-        entregues_mes:     entregues.v   || 0,
-        frete_mes:         frete.v       || 0,
-        motoristas_ativos: ativos.v      || 0,
-        docs_vencendo:     docs.v        || 0,
+        total_rotas:          total.v      || 0,
+        em_transito:          transito.v   || 0,
+        entregues_mes:        entregues.v  || 0,
+        motoristas_last:      grupos.Last,
+        motoristas_first:     grupos.First,
+        motoristas_xd:        grupos.XD,
+        motoristas_pendentes: pendentes.v  || 0,
+        motoristas_inativos:  inativos.v   || 0,
       },
       ultimas_rotas: ultimas
     });
@@ -320,14 +337,22 @@ router.delete('/metas/:id', autenticar, adminOuOperador, async (req, res) => {
 // ════════════════════════════════════
 //  FINANCEIRO
 // ════════════════════════════════════
-router.get('/financeiro', autenticar, adminOuOperador, async (req, res) => {
+router.get('/financeiro', autenticar, async (req, res) => {
   try {
+    if (req.user.perfil !== 'motorista' && !['admin','operador'].includes(req.user.perfil)) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
     const { tipo, status, mes } = req.query;
     const params = [];
     const conds  = [];
-    if (tipo)   { params.push(tipo);   conds.push(`tipo   = $${params.length}`); }
-    if (status) { params.push(status); conds.push(`status = $${params.length}`); }
-    if (mes)    { params.push(mes);    conds.push(`TO_CHAR(data,'YYYY-MM') = $${params.length}`); }
+
+    if (req.user.perfil === 'motorista') {
+      params.push(req.user.id);
+      conds.push(`f.id_motorista = $${params.length}`);
+    }
+    if (tipo)   { params.push(tipo);   conds.push(`f.tipo   = $${params.length}`); }
+    if (status) { params.push(status); conds.push(`f.status = $${params.length}`); }
+    if (mes)    { params.push(mes);    conds.push(`TO_CHAR(f.data,'YYYY-MM') = $${params.length}`); }
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
 
     const [registros, totais] = await Promise.all([
@@ -338,7 +363,7 @@ router.get('/financeiro', autenticar, adminOuOperador, async (req, res) => {
              COALESCE(SUM(CASE WHEN tipo='receita' AND status='pago' THEN valor ELSE 0 END),0)::float as receitas,
              COALESCE(SUM(CASE WHEN tipo='despesa' AND status='pago' THEN valor ELSE 0 END),0)::float as despesas,
              COALESCE(SUM(CASE WHEN status='pendente' THEN valor ELSE 0 END),0)::float as pendentes
-           FROM financeiro ${where}`, params)
+           FROM financeiro f ${where}`, params)
     ]);
 
     totais.lucro = totais.receitas - totais.despesas;

@@ -1,17 +1,131 @@
 /* TransLog v3 — app.js | imediato nexway */
 'use strict';
 
+/* ── Ícones (Lucide, embutidos como SVG inline) ── */
+const ICONS = {
+  "layout-dashboard": `<rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" />`,
+  "users": `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" />`,
+  "truck": `<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2" /><path d="M15 18H9" /><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" />`,
+  "map": `<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /><path d="M15 5.764v15" /><path d="M9 3.236v15" />`,
+  "wallet": `<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />`,
+  "receipt": `<path d="M12 17V7" /><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8" /><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" />`,
+  "folder-kanban": `<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" /><path d="M8 10v4" /><path d="M12 10v2" /><path d="M16 10v6" />`,
+  "clipboard-list": `<rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" />`,
+  "message-square": `<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />`,
+  "dollar-sign": `<line x1="12" x2="12" y1="2" y2="22" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />`,
+  "graduation-cap": `<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />`,
+  "scroll": `<path d="M19 17V5a2 2 0 0 0-2-2H4" /><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" />`,
+  "building-2": `<path d="M10 12h4" /><path d="M10 8h4" /><path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />`,
+  "help-circle": `<circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" />`,
+  "settings": `<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" />`,
+  "user-check": `<path d="m16 11 2 2 4-4" /><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />`,
+  "medal": `<path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15" /><path d="M11 12 5.12 2.2" /><path d="m13 12 5.88-9.8" /><path d="M8 7h8" /><circle cx="12" cy="17" r="5" /><path d="M12 18v-2h-.5" />`,
+  "shuffle": `<path d="m18 14 4 4-4 4" /><path d="m18 2 4 4-4 4" /><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />`,
+  "hourglass": `<path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />`,
+  "user-x": `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="17" x2="22" y1="8" y2="13" /><line x1="22" x2="17" y1="8" y2="13" />`,
+  "bar-chart-3": `<path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" />`,
+  "alert-triangle": `<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />`,
+  "id-card": `<path d="M16 10h2" /><path d="M16 14h2" /><path d="M6.17 15a3 3 0 0 1 5.66 0" /><circle cx="9" cy="11" r="2" /><rect x="2" y="5" width="20" height="14" rx="2" />`,
+  "x": `<path d="M18 6 6 18" /><path d="m6 6 12 12" />`,
+  "eye": `<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" />`,
+  "file-text": `<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />`,
+  "search": `<path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" />`,
+  "save": `<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /><path d="M7 3v4a1 1 0 0 0 1 1h7" />`,
+  "calendar": `<path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" />`,
+  "credit-card": `<rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" />`,
+  "key": `<path d="m2 21 9.6-9.6" /><path d="m7.5 15.5 2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19" /><circle cx="15.5" cy="7.5" r="5.5" />`,
+  "smartphone": `<rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" />`,
+  "send": `<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" />`,
+  "banknote": `<rect width="20" height="12" x="2" y="6" rx="2" /><circle cx="12" cy="12" r="2" /><path d="M6 12h.01M18 12h.01" />`,
+  "map-pin": `<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" />`,
+  "refresh-cw": `<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" />`,
+  "lock": `<rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />`,
+  "thumbs-up": `<path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" /><path d="M7 10v12" />`,
+  "thumbs-down": `<path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" /><path d="M17 14V2" />`,
+  "lightbulb": `<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" />`,
+  "siren": `<path d="M7 18v-6a5 5 0 1 1 10 0v6" /><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" /><path d="M21 12h1" /><path d="M18.5 4.5 18 5" /><path d="M2 12h1" /><path d="M12 2v1" /><path d="m4.929 4.929.707.707" /><path d="M12 12v6" />`,
+  "pencil": `<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />`,
+  "ban": `<circle cx="12" cy="12" r="10" /><path d="M4.929 4.929 19.07 19.071" />`,
+  "ruler": `<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z" /><path d="m14.5 12.5 2-2" /><path d="m11.5 9.5 2-2" /><path d="m8.5 6.5 2-2" /><path d="m17.5 15.5 2-2" />`,
+  "package": `<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /><path d="M12 22V12" /><polyline points="3.29 7 12 12 20.71 7" /><path d="m7.5 4.27 9 5.15" />`,
+  "sunrise": `<path d="M12 2v8" /><path d="m4.93 10.93 1.41 1.41" /><path d="M2 18h2" /><path d="M20 18h2" /><path d="m19.07 10.93-1.41 1.41" /><path d="M22 22H2" /><path d="m8 6 4-4 4 4" /><path d="M16 18a4 4 0 0 0-8 0" />`,
+  "sunset": `<path d="M12 10V2" /><path d="m4.93 10.93 1.41 1.41" /><path d="M2 18h2" /><path d="M20 18h2" /><path d="m19.07 10.93-1.41 1.41" /><path d="M22 22H2" /><path d="m16 6-4 4-4-4" /><path d="M16 18a4 4 0 0 0-8 0" />`,
+  "download": `<path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />`,
+  "trash-2": `<path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />`,
+  "check-circle": `<path d="M21.801 10A10 10 0 1 1 17 3.335" /><path d="m9 11 3 3L22 4" />`,
+  "x-circle": `<circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" />`,
+  "arrow-right": `<path d="M5 12h14" /><path d="m12 5 7 7-7 7" />`,
+  "paperclip": `<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" />`,
+  "plus": `<path d="M5 12h14" /><path d="M12 5v14" />`,
+  "check": `<path d="M20 6 9 17l-5-5" />`,
+  "circle": `<circle cx="12" cy="12" r="10" />`,
+  "mail": `<path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7" /><rect x="2" y="4" width="20" height="16" rx="2" />`,
+  "inbox": `<polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />`,
+  "car": `<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" />`,
+  "chevron-right": `<path d="m9 18 6-6-6-6" />`,
+  "chevron-down": `<path d="m6 9 6 6 6-6" />`,
+  "eye-off": `<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /><path d="m2 2 20 20" />`,
+  "filter": `<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" />`,
+  "upload": `<path d="M12 3v12" /><path d="m17 8-5-5-5 5" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />`,
+  "cloud-upload": `<path d="M12 13v8" /><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /><path d="m8 17 4-4 4 4" />`
+};
+
+// Retorna o SVG inline de um ícone Lucide. Uso: icone('truck') ou icone('truck',20,'#fff')
+function icone(nome, tamanho, cor) {
+  const path = ICONS[nome];
+  if (!path) return '';
+  const s = tamanho || 18;
+  const c = cor ? ` style="color:${cor}"` : '';
+  return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${c}>${path}</svg>`;
+}
+
 // ── Estado ────────────────────────────────────────────────
 const S = {
   user: null,
-  filtroMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '',
+  filtroMot: '', filtroGrupoMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '',
   pagMot: 1, pagRota: 1,
   linkConvite: '',
 };
 const LIMIT = 15;
 
+// ── ÍCONES LUCIDE — cria os SVGs e observa novos elementos dinâmicos ──
+// Nota: o Lucide mantém o atributo data-lucide no <svg> final, então o filtro
+// abaixo ignora mutações causadas pelo próprio Lucide (evita loop infinito).
+if (window.lucide) lucide.createIcons();
+function temIconePendente(node) {
+  if (node.nodeType !== 1) return false;
+  if (node.matches?.('[data-lucide]') && node.tagName.toLowerCase() !== 'svg') return true;
+  return !!node.querySelector?.('[data-lucide]:not(svg)');
+}
+new MutationObserver(mutations => {
+  const novo = mutations.some(m => Array.from(m.addedNodes).some(temIconePendente));
+  if (novo && window.lucide) lucide.createIcons();
+}).observe(document.body, { childList: true, subtree: true });
+
 // ── INIT ──────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  // Dropzones de upload (arrastar-e-soltar)
+  function configurarDropzone(dropId, inputId) {
+    const drop = document.getElementById(dropId);
+    const input = document.getElementById(inputId);
+    if (!drop || !input) return;
+    ['dragover', 'dragenter'].forEach(evt => drop.addEventListener(evt, e => {
+      e.preventDefault(); e.stopPropagation(); drop.classList.add('dragover');
+    }));
+    ['dragleave', 'dragend'].forEach(evt => drop.addEventListener(evt, e => {
+      e.preventDefault(); e.stopPropagation(); drop.classList.remove('dragover');
+    }));
+    drop.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation();
+      drop.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        input.files = e.dataTransfer.files;
+        input.dispatchEvent(new Event('change'));
+      }
+    });
+  }
+  configurarDropzone('drop-ci-comprovante', 'ci-comprovante');
+  configurarDropzone('drop-esp-arquivo', 'esp-arquivo');
   const params   = new URLSearchParams(window.location.search);
   const token    = params.get('token');
   const msToken  = params.get('ms_token');
@@ -418,10 +532,11 @@ async function carregarDash() {
   pStart();
   try {
     const { stats, ultimas_rotas } = await API.dashboard();
-    animN('st-mot',  stats.motoristas_ativos || 0);
-    animN('st-tr',   stats.em_transito       || 0);
-    animN('st-doc',  stats.docs_vencendo     || 0);
-    document.getElementById('st-fr').textContent = moeda(stats.frete_mes || 0);
+    animN('st-last',  stats.motoristas_last      || 0);
+    animN('st-first', stats.motoristas_first     || 0);
+    animN('st-xd',    stats.motoristas_xd        || 0);
+    animN('st-pend',  stats.motoristas_pendentes || 0);
+    animN('st-inat',  stats.motoristas_inativos  || 0);
 
     const lista = document.getElementById('ultimas-rotas');
     if (!ultimas_rotas.length) {
@@ -453,9 +568,20 @@ function animN(id, alvo) {
 // ── MOTORISTAS ────────────────────────────────────────────
 function tabMot(btn, status) {
   S.filtroMot = status;
+  S.filtroGrupoMot = '';
   document.querySelectorAll('#tabs-mot .tab').forEach(t => t.classList.remove('ativo'));
   btn.classList.add('ativo');
   carregarMot(1);
+}
+
+// Usado pelos cards do dashboard — pula direto pra lista já filtrada
+function irMotoristasFiltrado(status, grupo) {
+  S.filtroMot = status || '';
+  S.filtroGrupoMot = grupo || '';
+  ir('motoristas');
+  document.querySelectorAll('#tabs-mot .tab').forEach(t => t.classList.remove('ativo'));
+  const alvo = [...document.querySelectorAll('#tabs-mot .tab')].find(t => t.getAttribute('onclick')?.includes(`'${status}'`));
+  (alvo || document.querySelector('#tabs-mot .tab')).classList.add('ativo');
 }
 
 async function carregarMot(pag = 1) {
@@ -466,8 +592,9 @@ async function carregarMot(pag = 1) {
   pStart();
   try {
     const p = { page: pag, limit: LIMIT };
-    if (S.filtroMot) p.status = S.filtroMot;
-    if (busca)       p.busca  = busca;
+    if (S.filtroMot)      p.status = S.filtroMot;
+    if (S.filtroGrupoMot) p.grupo  = S.filtroGrupoMot;
+    if (busca)            p.busca  = busca;
     const { total, dados } = await API.motoristas(p);
     if (!dados.length) { lista.innerHTML = vazio('👤','Nenhum motorista encontrado.'); renderPag('pag-mot', 0, 0, carregarMot); return; }
 
@@ -777,11 +904,6 @@ async function carregarFin() {
 
     const { totais, registros } = await API.financeiro(p);
 
-    document.getElementById('fin-totais').innerHTML = `
-      <div class="fin-card receita"><div class="fin-label">Receitas</div><div class="fin-valor" style="color:var(--verde)">${moeda(totais.receitas)}</div></div>
-      <div class="fin-card despesa"><div class="fin-label">Despesas</div><div class="fin-valor" style="color:var(--verm)">${moeda(totais.despesas)}</div></div>
-      <div class="fin-card lucro"><div class="fin-label">Lucro</div><div class="fin-valor" style="color:${totais.lucro>=0?'var(--lima)':'var(--verm)'}">${moeda(totais.lucro)}</div></div>`;
-
     if (!registros.length) { lista.innerHTML = vazio('💰','Nenhum lançamento.'); return; }
     lista.innerHTML = registros.map(r => `
       <div class="card" style="border-left-color:${r.tipo==='receita'?'var(--verde)':'var(--verm)'}">
@@ -927,7 +1049,8 @@ function prepararEspelhoPdf(input) {
   const reader = new FileReader();
   reader.onload = () => {
     espelhoPdfAtual = reader.result;
-    document.getElementById('esp-arquivo-nome').textContent = `📎 ${f.name}`;
+    document.getElementById('esp-arquivo-nome').textContent = f.name;
+    document.getElementById('drop-esp-arquivo').classList.add('preenchido');
   };
   reader.readAsDataURL(f);
 }
@@ -1619,7 +1742,8 @@ function prepararComprovante(input) {
   const reader = new FileReader();
   reader.onload = () => {
     comprovanteAtual = reader.result;
-    document.getElementById('ci-comprovante-nome').textContent = `📎 ${f.name}`;
+    document.getElementById('ci-comprovante-nome').textContent = f.name;
+    document.getElementById('drop-ci-comprovante').classList.add('preenchido');
   };
   reader.readAsDataURL(f);
 }
@@ -1739,21 +1863,191 @@ async function enviarFechamentoAtual() {
 }
 
 // ── CONTEÚDO PARA MOTORISTAS (Treinamentos / Política de Valores / Sobre a Empresa) ──
-async function carregarConteudoMotorista(chave, elId, vazio) {
+// ── PARSER: transforma texto puro em blocos de timeline ───
+// Convenção do texto: blocos principais separados por linha dupla em branco (\n\n\n);
+// dentro de cada bloco, "Título\n\nCorpo" ou subseções "Subtítulo\nTexto" separadas por \n\n.
+function renderCorpoSecao(corpoTexto) {
+  const grupos = corpoTexto.split(/\n\n+/).map(g => g.trim()).filter(Boolean);
+  return grupos.map(grupo => {
+    const linhas = grupo.split('\n').map(l => l.trim()).filter(Boolean);
+    const ehMarcador = l => /^([•·]|\d+\.)\s/.test(l);
+    const semMarcador = l => l.replace(/^([•·]|\d+\.)\s*/, '');
+
+    // Caso 1: todas as linhas são itens de lista
+    if (linhas.every(ehMarcador)) {
+      return '<ul>' + linhas.map(l => `<li>${esc(semMarcador(l))}</li>`).join('') + '</ul>';
+    }
+    // Caso 2: texto introdutório seguido só de itens de lista
+    if (linhas.length > 1 && !ehMarcador(linhas[0]) && linhas.slice(1).every(ehMarcador)) {
+      const intro = linhas[0].length < 60 ? `<strong>${esc(linhas[0])}</strong>` : esc(linhas[0]);
+      return `<p>${intro}</p><ul>` +
+        linhas.slice(1).map(l => `<li>${esc(semMarcador(l))}</li>`).join('') + '</ul>';
+    }
+    // Caso 3: subtítulo curto + parágrafo corrido
+    if (linhas.length > 1 && linhas[0].length < 60 && !/[.!?]$/.test(linhas[0])) {
+      return `<p><strong>${esc(linhas[0])}</strong><br>${esc(linhas.slice(1).join(' '))}</p>`;
+    }
+    // Caso 4: parágrafo simples
+    return `<p>${esc(linhas.join(' '))}</p>`;
+  }).join('');
+}
+
+function parseConteudoTimeline(texto) {
+  const blocos = texto.split(/\n\n\n+/).map(b => b.trim()).filter(Boolean);
+  if (!blocos.length) return null;
+
+  const linhasPrimeiro = blocos[0].split('\n').map(l => l.trim()).filter(Boolean);
+  const tituloPagina = linhasPrimeiro[0];
+  const intro = linhasPrimeiro.slice(1).join(' ');
+
+  let itensBrutos = blocos.slice(1);
+  let rodape = null;
+  if (itensBrutos.length > 1) {
+    const linhasUltimo = itensBrutos[itensBrutos.length - 1].split('\n').map(l => l.trim()).filter(Boolean);
+    if (linhasUltimo.length === 1) {
+      rodape = linhasUltimo[0];
+      itensBrutos = itensBrutos.slice(0, -1);
+    }
+  }
+
+  const itens = itensBrutos.map(bloco => {
+    const nl = bloco.indexOf('\n');
+    const titulo = (nl === -1 ? bloco : bloco.slice(0, nl)).trim().replace(/^\d+\.\s*/, '');
+    const corpo = nl === -1 ? '' : bloco.slice(nl).trim();
+    return { titulo, corpoHtml: corpo ? renderCorpoSecao(corpo) : '' };
+  });
+
+  return { tituloPagina, intro, itens, rodape };
+}
+
+function renderTimelineHTML(parsed) {
+  let html = '';
+  if (parsed.intro) {
+    html += `<p style="font-size:13.5px;color:var(--txt-sec);line-height:1.7;margin-bottom:20px">${esc(parsed.intro)}</p>`;
+  }
+  html += '<div class="timeline">';
+  parsed.itens.forEach((item, i) => {
+    html += `
+      <div class="timeline-item marco">
+        <div class="timeline-dot">${i + 1}</div>
+        <div class="timeline-card">
+          <div class="timeline-title">${esc(item.titulo)}</div>
+          <div class="timeline-body">${item.corpoHtml}</div>
+        </div>
+      </div>`;
+  });
+  html += '</div>';
+  if (parsed.rodape) {
+    html += `<p style="font-size:12px;color:var(--txt-muted);margin-top:18px;font-style:italic">${esc(parsed.rodape)}</p>`;
+  }
+  return html;
+}
+
+async function carregarConteudoTimeline(chave, elId, vazio) {
   const el = document.getElementById(elId);
   el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
   try {
     const { valor } = await API.conteudo(chave);
-    el.innerHTML = valor && valor.trim()
-      ? `<div style="font-size:14px;color:var(--txt);white-space:pre-line;line-height:1.6">${esc(valor)}</div>`
-      : `<p style="font-size:13px;color:var(--txt-sec)">${vazio}</p>`;
+    if (!valor || !valor.trim()) { el.innerHTML = `<p style="font-size:13px;color:var(--txt-sec)">${vazio}</p>`; return; }
+    const parsed = parseConteudoTimeline(valor);
+    el.innerHTML = parsed ? renderTimelineHTML(parsed) : `<div style="white-space:pre-line;font-size:13.5px;color:var(--txt-sec);line-height:1.7">${esc(valor)}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
   }
 }
-const carregarTreinamentos     = () => carregarConteudoMotorista('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
-const carregarPoliticaValores  = () => carregarConteudoMotorista('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
-const carregarSobreEmpresa     = () => carregarConteudoMotorista('sobre_empresa', 'sobre-empresa-conteudo', 'Nenhum conteúdo publicado ainda.');
+const carregarTreinamentos    = () => carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
+const carregarPoliticaValores = () => carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
+
+// ── SOBRE A EMPRESA — layout especial (timeline + cards Propósito/Missão/Visão) ──
+async function carregarSobreEmpresa() {
+  const el = document.getElementById('sobre-empresa-conteudo');
+  el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const { valor } = await API.conteudo('sobre_empresa');
+    if (!valor || !valor.trim()) { el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhum conteúdo publicado ainda.</p>'; return; }
+
+    const blocos = valor.split(/\n\n\n+/).map(b => b.trim()).filter(Boolean);
+    // Formato esperado: 0=título, 1=história(intro), 2=história(linha do tempo), 3=Propósito, 4=Missão, 5=Visão, 6=#SOUIN, 7=Valores
+    if (blocos.length < 8) {
+      // Estrutura não reconhecida (texto editado livremente) → cai para o layout de timeline genérico
+      const parsed = parseConteudoTimeline(valor);
+      el.innerHTML = parsed ? renderTimelineHTML(parsed) : `<div style="white-space:pre-line;font-size:13.5px;color:var(--txt-sec);line-height:1.7">${esc(valor)}</div>`;
+      return;
+    }
+
+    const linhaHist = blocos[1].split('\n').filter(l => l.trim());
+    const introHistoria = linhaHist.slice(1).join(' ');
+
+    const marcos = blocos[2].split(/\n\n+/).map(g => g.trim()).filter(Boolean).map(g => {
+      const nl = g.indexOf('\n');
+      const titulo = (nl === -1 ? g : g.slice(0, nl)).trim();
+      const corpo = (nl === -1 ? '' : g.slice(nl)).trim();
+      const md = titulo.match(/^(\d{4}(?:\s*[-–—]\s*\d{4})?)\s*[-–—]?\s*(.*)$/);
+      return md
+        ? { data: md[1], titulo: md[2] || titulo, corpo }
+        : { data: '', titulo, corpo };
+    });
+
+    const extrairCorpo = bloco => bloco.split('\n').slice(2).join(' ').trim();
+    const proposito = extrairCorpo(blocos[3]);
+    const missao     = extrairCorpo(blocos[4]);
+    const visao      = extrairCorpo(blocos[5]);
+    const souin       = extrairCorpo(blocos[6]);
+    const valoresRaw  = blocos[7].split('\n').slice(2).filter(l => l.trim());
+    const valores = valoresRaw.map(l => {
+      const limpo = l.replace(/^•\s*/, '');
+      const [titulo, ...resto] = limpo.split(/\s[-–—]\s/);
+      return { titulo: titulo.trim(), txt: resto.join(' — ').trim() };
+    });
+
+    const iconesValores = ['heart-pulse','users','sparkles','trending-up','scale','feather','lightbulb','shield-check','leaf'];
+
+    el.innerHTML = `
+      <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.7;margin-bottom:8px">${esc(introHistoria)}</p>
+      <div class="timeline">
+        ${marcos.map(m => `
+          <div class="timeline-item marco">
+            <div class="timeline-dot">${m.data ? m.data.slice(2,4) : '•'}</div>
+            <div class="timeline-card">
+              <div class="timeline-title">${m.data ? `<span class="tl-data">${esc(m.data)}</span>` : ''}${esc(m.titulo)}</div>
+              <div class="timeline-body"><p>${esc(m.corpo)}</p></div>
+            </div>
+          </div>`).join('')}
+      </div>
+
+      <div class="grid-destaque">
+        <div class="card-destaque">
+          <div class="card-destaque-ic"><i data-lucide="compass"></i></div>
+          <div class="card-destaque-titulo">Propósito</div>
+          <div class="card-destaque-txt">${esc(proposito)}</div>
+        </div>
+        <div class="card-destaque">
+          <div class="card-destaque-ic"><i data-lucide="target"></i></div>
+          <div class="card-destaque-titulo">Missão</div>
+          <div class="card-destaque-txt">${esc(missao)}</div>
+        </div>
+        <div class="card-destaque">
+          <div class="card-destaque-ic"><i data-lucide="telescope"></i></div>
+          <div class="card-destaque-titulo">Visão</div>
+          <div class="card-destaque-txt">${esc(visao)}</div>
+        </div>
+      </div>
+
+      <div class="bloco-titulo" style="margin-top:8px">#SOUIN — Nossa Identidade</div>
+      <div class="quote-block">${esc(souin)}</div>
+
+      <div class="bloco-titulo">Nossos Valores</div>
+      <div class="grid-valores">
+        ${valores.map((v, i) => `
+          <div class="valor-card">
+            <div class="valor-card-ic"><i data-lucide="${iconesValores[i % iconesValores.length]}"></i></div>
+            <div><div class="valor-card-titulo">${esc(v.titulo)}</div><div class="valor-card-txt">${esc(v.txt)}</div></div>
+          </div>`).join('')}
+      </div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
 
 // ── ESPELHOS DE PAGAMENTO (motorista vê os seus) ───────────
 async function carregarEspelhos() {

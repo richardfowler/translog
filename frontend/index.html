@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-  <meta name="theme-color" content="#001F40">
+  <meta name="theme-color" content="#0F172A">
   <title>imediato nexway – TransLog</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -127,7 +127,7 @@
         <span class="topbar-nome" id="topbar-nome"></span>
         <div class="avatar" id="avatar">A</div>
       </div>
-      <button class="btn-sair" onclick="sair()">↩ Sair</button>
+      <button class="btn-sair" onclick="sair()"><i data-lucide="log-out"></i> Sair</button>
     </div>
   </header>
 
@@ -137,23 +137,23 @@
       <div><div class="sidebar-nome">imediato nexway</div><div class="sidebar-sub">Sistema de Logística</div></div>
     </div>
     <ul class="menu">
-      <li><a class="mi ativo" onclick="ir('dashboard')">📊 Dashboard</a></li>
-      <li><a class="mi admin-only" onclick="ir('motoristas')">👤 Motoristas</a></li>
-      <li><a class="mi admin-only" onclick="ir('veiculos')">🚛 Veículos</a></li>
-      <li><a class="mi" onclick="ir('rotas')">🗺️ Rotas</a></li>
-      <li><a class="mi admin-only" onclick="ir('financeiro')">💰 Financeiro</a></li>
-      <li><a class="mi admin-only" onclick="ir('fechamentos')">🧾 Fechamentos</a></li>
-      <li><a class="mi admin-only" onclick="ir('operacoes-admin')">🗂️ Operações</a></li>
-      <li><a class="mi admin-only" onclick="ir('tabela-valores')">📋 Tabela de Valores</a></li>
-      <li><a class="mi" onclick="ir('feedbacks')">💬 Feedbacks</a></li>
-      <li><a class="mi motorista-only" onclick="ir('calculadora')">💵 Valores das Rotas</a></li>
-      <li><a class="mi motorista-only" onclick="ir('operacao')">🚛 Minha Operação</a></li>
-      <li><a class="mi motorista-only" onclick="ir('treinamentos')">🎓 Treinamentos</a></li>
-      <li><a class="mi motorista-only" onclick="ir('politica-valores')">📜 Política de Valores</a></li>
-      <li><a class="mi motorista-only" onclick="ir('sobre-empresa')">🏢 Sobre a Empresa</a></li>
-      <li><a class="mi motorista-only" onclick="ir('faq')">❓ Dúvidas</a></li>
-      <li><a class="mi motorista-only" onclick="ir('config-mot')">⚙️ Configurações</a></li>
-      <li><a class="mi admin-only" onclick="ir('config')">⚙️ Configurações</a></li>
+      <li><a class="mi ativo" onclick="ir('dashboard')"><i data-lucide="layout-dashboard"></i> Dashboard</a></li>
+      <li><a class="mi admin-only" onclick="ir('motoristas')"><i data-lucide="users"></i> Motoristas</a></li>
+      <li><a class="mi admin-only" onclick="ir('veiculos')"><i data-lucide="truck"></i> Veículos</a></li>
+      <li><a class="mi" onclick="ir('rotas')"><i data-lucide="map"></i> Rotas</a></li>
+      <li><a class="mi admin-only" onclick="ir('financeiro')"><i data-lucide="wallet"></i> Financeiro</a></li>
+      <li><a class="mi admin-only" onclick="ir('fechamentos')"><i data-lucide="receipt"></i> Fechamentos</a></li>
+      <li><a class="mi admin-only" onclick="ir('operacoes-admin')"><i data-lucide="briefcase"></i> Operações</a></li>
+      <li><a class="mi admin-only" onclick="ir('tabela-valores')"><i data-lucide="clipboard-list"></i> Tabela de Valores</a></li>
+      <li><a class="mi" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
+      <li><a class="mi motorista-only" onclick="ir('calculadora')"><i data-lucide="banknote"></i> Valores das Rotas</a></li>
+      <li><a class="mi motorista-only" onclick="ir('operacao')"><i data-lucide="route"></i> Minha Operação</a></li>
+      <li><a class="mi motorista-only" onclick="ir('treinamentos')"><i data-lucide="graduation-cap"></i> Treinamentos</a></li>
+      <li><a class="mi motorista-only" onclick="ir('politica-valores')"><i data-lucide="file-text"></i> Política de Valores</a></li>
+      <li><a class="mi motorista-only" onclick="ir('sobre-empresa')"><i data-lucide="building-2"></i> Sobre a Empresa</a></li>
+      <li><a class="mi motorista-only" onclick="ir('faq')"><i data-lucide="help-circle"></i> Dúvidas</a></li>
+      <li><a class="mi motorista-only" onclick="ir('config-mot')"><i data-lucide="settings"></i> Configurações</a></li>
+      <li><a class="mi admin-only" onclick="ir('config')"><i data-lucide="settings"></i> Configurações</a></li>
     </ul>
     <div class="sidebar-footer">TransLog v3 · imediato nexway</div>
   </nav>
@@ -173,10 +173,11 @@
       <!-- ADMIN/OPERADOR: stats -->
       <div id="dash-admin">
         <div class="stats" id="stats-grid">
-          <div class="stat destaque" onclick="ir('motoristas')"><span class="stat-ic">👤</span><div class="stat-v lima" id="st-mot">–</div><div class="stat-l">Motoristas Ativos</div></div>
-          <div class="stat" onclick="ir('rotas')"><span class="stat-ic">🚛</span><div class="stat-v" id="st-tr">–</div><div class="stat-l">Em Trânsito</div></div>
-          <div class="stat destaque"><span class="stat-ic">💰</span><div class="stat-v lima" id="st-fr">–</div><div class="stat-l">Frete do Mês</div></div>
-          <div class="stat alerta"><span class="stat-ic">⚠️</span><div class="stat-v laranja" id="st-doc">–</div><div class="stat-l">Docs Vencendo</div></div>
+          <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','Last')"><span class="stat-ic"><i data-lucide="users"></i></span><div class="stat-v lima" id="st-last">–</div><div class="stat-l">Ativos · Last</div></div>
+          <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','First')"><span class="stat-ic"><i data-lucide="medal"></i></span><div class="stat-v lima" id="st-first">–</div><div class="stat-l">Ativos · First</div></div>
+          <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','XD')"><span class="stat-ic"><i data-lucide="shuffle"></i></span><div class="stat-v lima" id="st-xd">–</div><div class="stat-l">Ativos · XD</div></div>
+          <div class="stat alerta" onclick="irMotoristasFiltrado('pendente')"><span class="stat-ic"><i data-lucide="hourglass"></i></span><div class="stat-v laranja" id="st-pend">–</div><div class="stat-l">Pendentes</div></div>
+          <div class="stat" onclick="irMotoristasFiltrado('inativo')"><span class="stat-ic"><i data-lucide="ban"></i></span><div class="stat-v" id="st-inat">–</div><div class="stat-l">Inativos</div></div>
         </div>
         <div class="bloco">
           <div class="bloco-titulo">Últimas Rotas</div>
@@ -189,37 +190,37 @@
         <div class="bloco-titulo" style="margin-bottom:10px">Atalhos para as tarefas mais usadas do dia a dia</div>
         <div class="acesso-rapido">
           <div class="nav-card" onclick="ir('calculadora')">
-            <div class="nav-card-ic nc-verde">💵</div>
+            <div class="nav-card-ic nc-verde"><i data-lucide="banknote"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Valores das Rotas</div><div class="nav-card-sub">Fechamento mensal</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('rotas')">
-            <div class="nav-card-ic nc-azul">🗺️</div>
+            <div class="nav-card-ic nc-azul"><i data-lucide="map"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Minhas Rotas</div><div class="nav-card-sub">Acompanhar</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('faturamento')">
-            <div class="nav-card-ic nc-verde">📊</div>
+            <div class="nav-card-ic nc-verde"><i data-lucide="bar-chart-3"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Meu Faturamento</div><div class="nav-card-sub">Espelhos e recebimentos</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('feedbacks')">
-            <div class="nav-card-ic nc-laranja">⚠️</div>
+            <div class="nav-card-ic nc-laranja"><i data-lucide="alert-triangle"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Ocorrências</div><div class="nav-card-sub">Acompanhar</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('operacao')">
-            <div class="nav-card-ic nc-azul2">🚚</div>
+            <div class="nav-card-ic nc-azul2"><i data-lucide="route"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Minha Operação</div><div class="nav-card-sub">Acompanhar</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('config-mot')">
-            <div class="nav-card-ic nc-cinza">🪪</div>
+            <div class="nav-card-ic nc-cinza"><i data-lucide="id-card"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Configurações</div><div class="nav-card-sub">CNH, veículo, endereço</div></div>
             <div class="nav-card-chev">›</div>
           </div>
           <div class="nav-card" onclick="ir('faq')">
-            <div class="nav-card-ic nc-cinza">❓</div>
+            <div class="nav-card-ic nc-cinza"><i data-lucide="help-circle"></i></div>
             <div class="nav-card-txt"><div class="nav-card-titulo">Dúvidas</div><div class="nav-card-sub">Acompanhar</div></div>
             <div class="nav-card-chev">›</div>
           </div>
@@ -256,6 +257,7 @@
         <button class="tab" onclick="tabMot(this,'pendente')">Pendentes</button>
         <button class="tab" onclick="tabMot(this,'aprovado')">Aprovados</button>
         <button class="tab" onclick="tabMot(this,'suspenso')">Suspensos</button>
+        <button class="tab" onclick="tabMot(this,'inativo')">Inativos</button>
       </div>
       <div class="filtros">
         <input type="text" id="busca-mot" placeholder="🔍 Nome, CPF, telefone…" class="busca" oninput="debounce(carregarMot,400)()">
@@ -298,7 +300,7 @@
         <h2 class="titulo">Financeiro</h2>
         <button class="btn primario sm" onclick="abrirFin()">+ Lançamento</button>
       </div>
-      <div id="fin-totais" class="fin-row"></div>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Analise e aprove os valores lançados. Marque como pago quando o pagamento for efetuado.</p>
       <div class="tabs">
         <button class="tab ativo" onclick="tabFin(this,'')">Todos</button>
         <button class="tab" onclick="tabFin(this,'receita')">Receitas</button>
@@ -443,20 +445,23 @@
 
       <div class="bloco" id="calc-form-bloco">
         <div class="bloco-titulo">+ Adicionar rota</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="grid-2">
           <div class="campo"><label>Data da viagem *</label><input type="date" id="ci-data"></div>
           <div class="campo"><label>Valor do frete (R$) *</label><input type="number" id="ci-frete" step="0.01" min="0" placeholder="0,00"></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="grid-2">
           <div class="campo"><label>Origem</label><input type="text" id="ci-origem" placeholder="Cidade de origem"></div>
           <div class="campo"><label>Destino</label><input type="text" id="ci-destino" placeholder="Cidade de destino"></div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="grid-2">
           <div class="campo"><label>Valor do pedágio (R$)</label><input type="number" id="ci-pedagio" step="0.01" min="0" placeholder="0,00"></div>
           <div class="campo">
             <label>Comprovante do pedágio (opcional)</label>
-            <input type="file" id="ci-comprovante" accept="image/*,.pdf" onchange="prepararComprovante(this)">
-            <div id="ci-comprovante-nome" style="font-size:12px;color:var(--txt-sec);margin-top:4px"></div>
+            <div class="upload-drop" id="drop-ci-comprovante" onclick="document.getElementById('ci-comprovante').click()">
+              <input type="file" id="ci-comprovante" accept="image/*,.pdf" onchange="prepararComprovante(this)" style="display:none">
+              <i data-lucide="upload-cloud"></i>
+              <div class="upload-drop-txt" id="ci-comprovante-nome">Clique ou arraste um arquivo aqui</div>
+            </div>
           </div>
         </div>
         <div class="campo"><label>Observações</label><input type="text" id="ci-obs" placeholder="Opcional"></div>
@@ -481,7 +486,7 @@
       <div class="bloco">
         <div class="bloco-titulo">📍 Endereço e Contato</div>
         <div class="campo"><label>CEP</label><input type="text" id="cf-cep" placeholder="00000-000" maxlength="9" oninput="mascaraCep(this)" onblur="autofillCepConfig()"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="grid-2">
           <div class="campo"><label>Cidade base</label><input type="text" id="cf-cidade"></div>
           <div class="campo"><label>Telefone</label><input type="text" id="cf-tel"></div>
         </div>
@@ -491,13 +496,13 @@
 
       <div class="bloco">
         <div class="bloco-titulo">🪪 CNH</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="grid-2">
           <div class="campo"><label>Número da CNH</label><input type="text" id="cf-cnh"></div>
           <div class="campo"><label>Categoria</label>
             <select id="cf-cnh-cat"><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="grid-2">
           <div class="campo"><label>Validade da CNH</label><input type="date" id="cf-cnh-val"></div>
           <div class="campo"><label>Validade do toxicológico</label><input type="date" id="cf-tox"></div>
         </div>
@@ -507,11 +512,11 @@
         <div class="bloco-titulo">🚛 Veículo</div>
         <div id="cf-veiculo-existente"></div>
         <div id="cf-veiculo-form">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="grid-2">
             <div class="campo"><label>Placa</label><input type="text" id="cf-placa" style="text-transform:uppercase"></div>
             <div class="campo"><label>Modelo</label><input type="text" id="cf-modelo"></div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+          <div class="grid-3">
             <div class="campo"><label>Ano</label><input type="number" id="cf-ano" min="1980" max="2030"></div>
             <div class="campo"><label>Tipo</label>
               <select id="cf-tipo-veiculo">
@@ -679,7 +684,7 @@
     <input type="hidden" id="mm-id">
     <div class="campo"><label>Nome *</label><input type="text" id="mm-nome"></div>
     <div class="campo"><label>CPF *</label><input type="text" id="mm-cpf" placeholder="000.000.000-00" maxlength="14" oninput="mascaraCpf(this)" inputmode="numeric"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Telefone *</label><input type="tel" id="mm-tel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTel(this)"></div>
       <div class="campo"><label>Cidade Base *</label><input type="text" id="mm-cidade"></div>
     </div>
@@ -696,7 +701,7 @@
       <div class="campo"><label>Número CNH</label><input type="text" id="mm-cnh"></div>
       <div class="campo"><label>Cat.</label><select id="mm-cat"><option>C</option><option>D</option><option>E</option><option>B</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Validade CNH</label><input type="date" id="mm-cnh-val"></div>
       <div class="campo"><label>Validade Toxicológico</label><input type="date" id="mm-tox"></div>
     </div>
@@ -718,7 +723,7 @@
       <div class="campo"><label>Ano</label><input type="number" id="mv-ano" min="1970" max="2026"></div>
     </div>
     <div class="campo"><label>Modelo *</label><input type="text" id="mv-modelo"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Tipo *</label><select id="mv-tipo"><option value="caminhao">Caminhão</option><option value="carreta">Carreta</option><option value="bitruck">Bitruck</option><option value="van">Van</option><option value="utilitario">Utilitário</option><option value="outros">Outros</option></select></div>
       <div class="campo"><label>Carroceria *</label><select id="mv-car"><option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option><option value="frigorifico">Frigorífico</option><option value="graneleiro">Graneleiro</option><option value="porta_carro">Porta-Carro</option><option value="outros">Outros</option></select></div>
     </div>
@@ -733,15 +738,15 @@
     <div class="modal-h"><h3>Nova <span>Rota</span></h3><button class="btn-x" onclick="fechar('m-rota')">✕</button></div>
     <div class="campo"><label>Motorista *</label><select id="mr-mot" onchange="carregarVeicDoMot()"></select></div>
     <div class="campo"><label>Veículo</label><select id="mr-vei"><option value="">Sem veículo</option></select></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Data *</label><input type="date" id="mr-data"></div>
       <div class="campo"><label>Região</label><input type="text" id="mr-reg" placeholder="Ex: Sudeste"></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Origem *</label><input type="text" id="mr-orig" placeholder="Cidade – UF"></div>
       <div class="campo"><label>Destino *</label><input type="text" id="mr-dest" placeholder="Cidade – UF"></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Distância (km)</label><input type="number" id="mr-km" min="0" step="0.1"></div>
       <div class="campo"><label>Valor Frete (R$) *</label><input type="number" id="mr-frete" min="0" step="0.01" inputmode="decimal"></div>
     </div>
@@ -755,11 +760,11 @@
 <div class="modal-overlay" id="m-fin" style="display:none" onclick="fecharSe(event,'m-fin')">
   <div class="modal">
     <div class="modal-h"><h3>Novo <span>Lançamento</span></h3><button class="btn-x" onclick="fechar('m-fin')">✕</button></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Tipo *</label><select id="mf-tipo"><option value="receita">💚 Receita</option><option value="despesa">🔴 Despesa</option></select></div>
       <div class="campo"><label>Status</label><select id="mf-status"><option value="pendente">Pendente</option><option value="pago">Pago</option></select></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Categoria *</label><input type="text" id="mf-cat" placeholder="Ex: Frete, Combustível"></div>
       <div class="campo"><label>Data *</label><input type="date" id="mf-data"></div>
     </div>
@@ -787,8 +792,11 @@
     <div class="campo"><label>Título *</label><input type="text" id="esp-titulo" placeholder="Ex: Espelho de Pagamento - Agosto/2026"></div>
     <div class="campo">
       <label>Arquivo PDF *</label>
-      <input type="file" id="esp-arquivo" accept="application/pdf" onchange="prepararEspelhoPdf(this)">
-      <div id="esp-arquivo-nome" style="font-size:12px;color:var(--txt-sec);margin-top:4px"></div>
+      <div class="upload-drop" id="drop-esp-arquivo" onclick="document.getElementById('esp-arquivo').click()">
+        <input type="file" id="esp-arquivo" accept="application/pdf" onchange="prepararEspelhoPdf(this)" style="display:none">
+        <i data-lucide="file-up"></i>
+        <div class="upload-drop-txt" id="esp-arquivo-nome">Clique ou arraste o PDF aqui</div>
+      </div>
     </div>
     <div id="esp-erro" class="alerta erro" style="display:none"></div>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-espelho')">Cancelar</button><button class="btn primario" onclick="enviarEspelhoAdmin()">Enviar</button></div>
@@ -801,7 +809,7 @@
     <div class="modal-h"><h3>Editar <span id="opa-titulo">Operação</span></h3><button class="btn-x" onclick="fechar('m-op-admin')">✕</button></div>
     <input type="hidden" id="opa-id">
     <div class="campo"><label>Local de atuação</label><input type="text" id="opa-local" placeholder="Ex: CD de Curitiba"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Horário da manhã</label><input type="text" id="opa-manha" placeholder="Ex: 06h00 · até 110 paradas"></div>
       <div class="campo"><label>Horário da tarde</label><input type="text" id="opa-tarde" placeholder="Ex: 16h00 · até 110 paradas"></div>
     </div>
@@ -823,11 +831,11 @@
   <div class="modal">
     <div class="modal-h"><h3>Novo <span>Valor</span></h3><button class="btn-x" onclick="fechar('m-val')">✕</button></div>
     <div class="campo"><label>Região *</label><input type="text" id="mv2-reg" placeholder="Ex: Sudeste, SP-Capital"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Tipo Veículo *</label><select id="mv2-tipo"><option value="caminhao">Caminhão</option><option value="carreta">Carreta</option><option value="bitruck">Bitruck</option><option value="van">Van</option><option value="utilitario">Utilitário</option><option value="outros">Outros</option></select></div>
       <div class="campo"><label>Carroceria</label><select id="mv2-car"><option value="">Qualquer</option><option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option><option value="frigorifico">Frigorífico</option></select></div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="grid-2">
       <div class="campo"><label>Valor Base (R$) *</label><input type="number" id="mv2-base" min="0" step="0.01" inputmode="decimal"></div>
       <div class="campo"><label>Valor por KM (R$)</label><input type="number" id="mv2-km" min="0" step="0.01" inputmode="decimal"></div>
     </div>
@@ -895,21 +903,22 @@
 <div class="fab-wrap" id="fab-wrap">
   <div class="fab-overlay" onclick="toggleFab(false)"></div>
 
-  <button class="fab-item admin-only" data-i="0" onclick="acaoFab(()=>abrirMot())"><span>👤</span><span class="fab-label">Novo motorista</span></button>
-  <button class="fab-item admin-only" data-i="1" onclick="acaoFab(()=>abrirRota())"><span>🗺️</span><span class="fab-label">Nova rota</span></button>
-  <button class="fab-item admin-only" data-i="2" onclick="acaoFab(()=>abrirFb())"><span>💬</span><span class="fab-label">Novo feedback</span></button>
-  <button class="fab-item admin-only" data-i="3" onclick="acaoFab(()=>ir('fechamentos'))"><span>🧾</span><span class="fab-label">Fechamentos</span></button>
+  <button class="fab-item admin-only" data-i="0" onclick="acaoFab(()=>abrirMot())"><span><i data-lucide="user-plus"></i></span><span class="fab-label">Novo motorista</span></button>
+  <button class="fab-item admin-only" data-i="1" onclick="acaoFab(()=>abrirRota())"><span><i data-lucide="map-plus"></i></span><span class="fab-label">Nova rota</span></button>
+  <button class="fab-item admin-only" data-i="2" onclick="acaoFab(()=>abrirFb())"><span><i data-lucide="message-square-plus"></i></span><span class="fab-label">Novo feedback</span></button>
+  <button class="fab-item admin-only" data-i="3" onclick="acaoFab(()=>ir('fechamentos'))"><span><i data-lucide="receipt"></i></span><span class="fab-label">Fechamentos</span></button>
 
-  <button class="fab-item motorista-only" data-i="0" onclick="acaoFab(()=>ir('calculadora'))"><span>💵</span><span class="fab-label">Valores das Rotas</span></button>
-  <button class="fab-item motorista-only" data-i="1" onclick="acaoFab(()=>abrirFb())"><span>💬</span><span class="fab-label">Novo feedback</span></button>
-  <button class="fab-item motorista-only" data-i="2" onclick="acaoFab(()=>ir('operacao'))"><span>🚚</span><span class="fab-label">Minha operação</span></button>
-  <button class="fab-item motorista-only" data-i="3" onclick="acaoFab(()=>ir('rotas'))"><span>🗺️</span><span class="fab-label">Minhas rotas</span></button>
+  <button class="fab-item motorista-only" data-i="0" onclick="acaoFab(()=>ir('calculadora'))"><span><i data-lucide="banknote"></i></span><span class="fab-label">Valores das Rotas</span></button>
+  <button class="fab-item motorista-only" data-i="1" onclick="acaoFab(()=>abrirFb())"><span><i data-lucide="message-square-plus"></i></span><span class="fab-label">Novo feedback</span></button>
+  <button class="fab-item motorista-only" data-i="2" onclick="acaoFab(()=>ir('operacao'))"><span><i data-lucide="route"></i></span><span class="fab-label">Minha operação</span></button>
+  <button class="fab-item motorista-only" data-i="3" onclick="acaoFab(()=>ir('rotas'))"><span><i data-lucide="map"></i></span><span class="fab-label">Minhas rotas</span></button>
 
   <button class="fab-main" id="fab-main" onclick="toggleFab()" aria-label="Atalhos rápidos">
-    <span class="fab-icon">+</span>
+    <i data-lucide="plus" class="fab-icon-lucide"></i>
   </button>
 </div>
 
+<script src="/js/vendor/lucide.min.js"></script>
 <script src="/js/api.js"></script>
 <script src="/js/app.js"></script>
 </body>

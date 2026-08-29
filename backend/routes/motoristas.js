@@ -18,7 +18,7 @@ router.get('/motoristas', autenticar, async (req, res) => {
       return res.json({ total: 1, pagina: 1, dados: m ? [m] : [] });
     }
 
-    const { busca, status, page = 1, limit = 20 } = req.query;
+    const { busca, status, grupo, page = 1, limit = 20 } = req.query;
     const offset = (parseInt(page) - 1) * parseInt(limit);
     const params = [];
     const conds  = [];
@@ -26,6 +26,13 @@ router.get('/motoristas', autenticar, async (req, res) => {
     if (status) {
       params.push(status);
       conds.push(`m.status = $${params.length}`);
+    }
+    if (grupo) {
+      params.push(grupo === 'Last' ? 'Last%' : grupo);
+      conds.push(grupo === 'Last'
+        ? `EXISTS (SELECT 1 FROM operacoes o WHERE o.id = m.id_operacao AND o.nome LIKE $${params.length})`
+        : `EXISTS (SELECT 1 FROM operacoes o WHERE o.id = m.id_operacao AND o.nome = $${params.length})`
+      );
     }
     if (busca) {
       params.push(`%${busca}%`);
