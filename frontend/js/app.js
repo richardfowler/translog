@@ -2010,10 +2010,55 @@ async function carregarConteudoTimeline(chave, elId, vazio) {
     el.innerHTML = parsed ? renderTimelineHTML(parsed) : `<div style="white-space:pre-line;font-size:13.5px;color:var(--txt-sec);line-height:1.7">${esc(valor)}</div>`;
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  } finally {
+    animarItensTimeline('#' + elId);
   }
 }
-const carregarTreinamentos    = () => { carregarModulosTreinamento(); carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.'); };
-const carregarPoliticaValores = () => carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
+const carregarTreinamentos    = () => { carregarModulosTreinamento(); animarModulosGrid(); carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.'); };
+const carregarPoliticaValores = () => { animarPreviewPolitica(); carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.'); };
+
+// ── ANIMAÇÕES DE SCROLL REUTILIZÁVEIS (GSAP + ScrollTrigger) ──
+let stGenericos = [];
+function animarItensTimeline(containerSelector) {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  requestAnimationFrame(() => {
+    const container = document.querySelector(containerSelector);
+    if (!container) return;
+    container.querySelectorAll('.timeline-item').forEach(item => {
+      gsap.set(item, { opacity: 0, x: -30 });
+      stGenericos.push(ScrollTrigger.create({
+        trigger: item, start: 'top 85%', once: true,
+        onEnter: () => gsap.to(item, { opacity: 1, x: 0, duration: .6, ease: 'power2.out' }),
+      }));
+    });
+    ScrollTrigger.refresh();
+  });
+}
+function animarModulosGrid() {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  requestAnimationFrame(() => {
+    const grid = document.getElementById('grid-modulos-treinamento');
+    if (!grid) return;
+    const cards = grid.querySelectorAll('.modulo-card');
+    if (!cards.length) return;
+    gsap.set(cards, { opacity: 0, y: 28, scale: .96 });
+    stGenericos.push(ScrollTrigger.create({
+      trigger: grid, start: 'top 90%', once: true,
+      onEnter: () => gsap.to(cards, { opacity: 1, y: 0, scale: 1, duration: .55, stagger: .1, ease: 'back.out(1.5)' }),
+    }));
+    ScrollTrigger.refresh();
+  });
+}
+function animarPreviewPolitica() {
+  if (!window.gsap) return;
+  requestAnimationFrame(() => {
+    const bloco = document.querySelector('#s-politica-valores .bloco');
+    if (!bloco) return;
+    gsap.fromTo(bloco, { opacity: 0, y: 24, scale: .97 }, { opacity: 1, y: 0, scale: 1, duration: .6, ease: 'power2.out', delay: .1 });
+  });
+}
 
 // ── VISUALIZADOR DE SLIDES (Treinamentos / Política de Valores) ───
 const MODULOS_TREINAMENTO = [
