@@ -91,7 +91,13 @@ const LIMIT = 15;
 // ── ÍCONES LUCIDE — cria os SVGs e observa novos elementos dinâmicos ──
 // Nota: o Lucide mantém o atributo data-lucide no <svg> final, então o filtro
 // abaixo ignora mutações causadas pelo próprio Lucide (evita loop infinito).
-if (window.lucide) lucide.createIcons();
+// Tenta criar os ícones imediatamente; se a biblioteca ainda não carregou
+// (ex: caiu no CDN de reserva), tenta de novo por alguns segundos.
+(function iniciarIconesComEspera(tentativas) {
+  if (window.lucide) { lucide.createIcons(); return; }
+  if (tentativas <= 0) return;
+  setTimeout(() => iniciarIconesComEspera(tentativas - 1), 200);
+})(25);
 function temIconePendente(node) {
   if (node.nodeType !== 1) return false;
   if (node.matches?.('[data-lucide]') && node.tagName.toLowerCase() !== 'svg') return true;
@@ -1718,12 +1724,63 @@ async function carregarMinhaOperacao() {
         </div>
       </div>
       <div class="bloco">
+        <div class="bloco-titulo">🧮 Calculadora Rápida</div>
+        <p style="font-size:12px;color:var(--txt-sec);margin-bottom:12px">Estimativa rápida do seu ganho. Para lançar suas rotas oficialmente, use a aba <strong>Valores das Rotas</strong>.</p>
+        <div class="grid-2">
+          <div class="campo"><label>Perfil do veículo</label>
+            <select id="calcop-perfil" onchange="atualizarCalcOperacao()">
+              ${(op.valores || []).map(vl => `<option value="${vl.valor_diaria}">${esc(vl.perfil_veiculo)} — ${moeda(vl.valor_diaria)}/dia</option>`).join('') || '<option value="0">Nenhum valor cadastrado</option>'}
+            </select>
+          </div>
+          <div class="campo"><label>Dias trabalhados</label><input type="number" id="calcop-dias" min="0" placeholder="0" oninput="atualizarCalcOperacao()"></div>
+        </div>
+        <div class="grid-2">
+          <div class="campo"><label>Pedágio total no período (R$)</label><input type="number" id="calcop-pedagio" min="0" step="0.01" placeholder="0,00" oninput="atualizarCalcOperacao()"></div>
+          <div class="campo"><label>Você é</label>
+            <select id="calcop-pessoa" onchange="atualizarCalcOperacao()">
+              <option value="pj">Pessoa Jurídica (sem desconto)</option>
+              <option value="pf">Pessoa Física (desconto ~3% SEST/SENAT)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px">
+          <div style="background:var(--surface);border-radius:var(--rs);padding:12px;text-align:center">
+            <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.04em">Bruto</div>
+            <div id="calcop-bruto" style="font-size:17px;font-weight:800;color:var(--txt)">R$ 0,00</div>
+          </div>
+          <div style="background:var(--surface);border-radius:var(--rs);padding:12px;text-align:center">
+            <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.04em">Desconto</div>
+            <div id="calcop-desconto" style="font-size:17px;font-weight:800;color:var(--verm)">R$ 0,00</div>
+          </div>
+          <div style="background:var(--verde-dim);border-radius:var(--rs);padding:12px;text-align:center">
+            <div style="font-size:11px;color:var(--brand-green);text-transform:uppercase;letter-spacing:.04em;font-weight:700">Líquido</div>
+            <div id="calcop-liquido" style="font-size:19px;font-weight:800;color:var(--brand-green)">R$ 0,00</div>
+          </div>
+        </div>
+      </div>
+      <div class="bloco">
         <div class="bloco-titulo">⚠️ Regras Importantes</div>
         <div style="font-size:13px;color:var(--txt-sec);white-space:pre-line">${esc(op.regras || 'Nenhuma regra cadastrada ainda.')}</div>
       </div>`;
+    atualizarCalcOperacao();
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
   }
+}
+
+function atualizarCalcOperacao() {
+  const diaria  = parseFloat(document.getElementById('calcop-perfil')?.value) || 0;
+  const dias    = parseFloat(document.getElementById('calcop-dias')?.value) || 0;
+  const pedagio = parseFloat(document.getElementById('calcop-pedagio')?.value) || 0;
+  const pessoa  = document.getElementById('calcop-pessoa')?.value || 'pj';
+
+  const bruto    = (diaria * dias) + pedagio;
+  const desconto = pessoa === 'pf' ? bruto * 0.03 : 0;
+  const liquido  = bruto - desconto;
+
+  document.getElementById('calcop-bruto').textContent    = moeda(bruto);
+  document.getElementById('calcop-desconto').textContent = moeda(desconto);
+  document.getElementById('calcop-liquido').textContent  = moeda(liquido);
 }
 
 // ── CALCULADORA / FECHAMENTO MENSAL ────────────────────────
@@ -2143,7 +2200,112 @@ async function carregarSobreEmpresa() {
       </div>`;
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  } finally {
+    iniciarAnimacoesSobreEmpresa();
   }
+}
+
+// ── ANIMAÇÕES DE SCROLL (GSAP + ScrollTrigger) — Sobre a Empresa ──
+let stSobreEmpresa = [];
+function iniciarAnimacoesSobreEmpresa() {
+  if (!window.gsap || !window.ScrollTrigger) return; // biblioteca não carregou — página funciona normal, sem animação
+  gsap.registerPlugin(ScrollTrigger);
+
+  stSobreEmpresa.forEach(t => t.kill());
+  stSobreEmpresa = [];
+
+  requestAnimationFrame(() => {
+    const secao = document.getElementById('s-sobre-empresa');
+    if (!secao) return;
+
+    // 1. Hero — entra suave e ganha um efeito sutil de profundidade ao rolar
+    const hero = secao.querySelector('.empresa-hero');
+    if (hero) {
+      gsap.set(hero, { opacity: 0, y: 30 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: hero, start: 'top 85%', once: true,
+        onEnter: () => gsap.to(hero, { opacity: 1, y: 0, duration: .7, ease: 'power2.out' }),
+      }));
+      const img = hero.querySelector('img');
+      if (img) {
+        stSobreEmpresa.push(ScrollTrigger.create({
+          trigger: hero, start: 'top top', end: 'bottom top', scrub: .6,
+          onUpdate: self => gsap.set(img, { yPercent: self.progress * 12 }),
+        }));
+      }
+    }
+
+    // 2. Selos — sobem em cascata e os números contam
+    const selos = secao.querySelectorAll('.empresa-selo');
+    if (selos.length) {
+      gsap.set(selos, { opacity: 0, y: 24, scale: .92 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: '.empresa-selos', start: 'top 88%', once: true,
+        onEnter: () => {
+          gsap.to(selos, { opacity: 1, y: 0, scale: 1, duration: .55, stagger: .1, ease: 'back.out(1.6)' });
+          selos.forEach(s => {
+            const numEl = s.querySelector('.empresa-selo-num');
+            const m = numEl?.textContent.trim().match(/^\d+/);
+            if (!m) return;
+            const alvo = parseInt(m[0]), sufixo = numEl.textContent.trim().slice(m[0].length);
+            const obj = { v: 0 };
+            gsap.to(obj, { v: alvo, duration: 1.1, delay: .15, ease: 'power1.out',
+              onUpdate: () => numEl.textContent = Math.round(obj.v) + sufixo });
+          });
+        }
+      }));
+    }
+
+    // 3. Galeria — cascata
+    const galeria = secao.querySelectorAll('.empresa-galeria-item');
+    if (galeria.length) {
+      gsap.set(galeria, { opacity: 0, y: 24 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: '.empresa-galeria', start: 'top 88%', once: true,
+        onEnter: () => gsap.to(galeria, { opacity: 1, y: 0, duration: .5, stagger: .08, ease: 'power2.out' }),
+      }));
+    }
+
+    // 4. Timeline — cada marco desliza da esquerda ao entrar na tela
+    secao.querySelectorAll('.timeline-item').forEach(item => {
+      gsap.set(item, { opacity: 0, x: -30 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: item, start: 'top 85%', once: true,
+        onEnter: () => gsap.to(item, { opacity: 1, x: 0, duration: .6, ease: 'power2.out' }),
+      }));
+    });
+
+    // 5. Cards Propósito / Missão / Visão — cascata
+    const destaques = secao.querySelectorAll('.card-destaque');
+    if (destaques.length) {
+      gsap.set(destaques, { opacity: 0, y: 30, scale: .94 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: '.grid-destaque', start: 'top 85%', once: true,
+        onEnter: () => gsap.to(destaques, { opacity: 1, y: 0, scale: 1, duration: .6, stagger: .12, ease: 'back.out(1.4)' }),
+      }));
+    }
+
+    // 6. Citação #SOUIN + grade de valores
+    const quote = secao.querySelector('.quote-block');
+    if (quote) {
+      gsap.set(quote, { opacity: 0, y: 20 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: quote, start: 'top 88%', once: true,
+        onEnter: () => gsap.to(quote, { opacity: 1, y: 0, duration: .5 }),
+      }));
+    }
+    const valorCards = secao.querySelectorAll('.valor-card');
+    if (valorCards.length) {
+      gsap.set(valorCards, { opacity: 0, y: 20 });
+      stSobreEmpresa.push(ScrollTrigger.create({
+        trigger: '.grid-valores', start: 'top 90%', once: true,
+        onEnter: () => gsap.to(valorCards, { opacity: 1, y: 0, duration: .45, stagger: .06 }),
+      }));
+    }
+
+    ScrollTrigger.refresh();
+    setTimeout(() => ScrollTrigger.refresh(), 500); // reajusta após as imagens carregarem
+  });
 }
 
 // ── ESPELHOS DE PAGAMENTO (motorista vê os seus) ───────────
