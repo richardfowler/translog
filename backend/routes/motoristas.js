@@ -198,14 +198,14 @@ router.post('/motoristas/:id/documentos', autenticar, async (req, res) => {
   }
 });
 
-// GET /api/motoristas/:id/pagbem — status do cadastro no cartão PagBem
-router.get('/motoristas/:id/pagbem', autenticar, async (req, res) => {
+// GET /api/motoristas/:id/cartao — status do cartão (o motorista só vê o seu)
+router.get('/motoristas/:id/cartao', autenticar, async (req, res) => {
   try {
     const { id } = req.params;
     if (req.user.perfil === 'motorista' && req.user.id !== id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    const m = await one('SELECT status_pagbem, obs_pagbem FROM motoristas WHERE id = $1', [id]);
+    const m = await one('SELECT status_pagbem AS status_cartao, obs_pagbem AS obs_cartao FROM motoristas WHERE id = $1', [id]);
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(m);
   } catch (e) {
@@ -213,21 +213,39 @@ router.get('/motoristas/:id/pagbem', autenticar, async (req, res) => {
   }
 });
 
-// PATCH /api/motoristas/:id/pagbem — admin atualiza o status do cartão PagBem
-router.patch('/motoristas/:id/pagbem', autenticar, adminOuOperador, async (req, res) => {
+// PATCH /api/motoristas/:id/cartao — admin atualiza o status do cartão
+router.patch('/motoristas/:id/cartao', autenticar, adminOuOperador, async (req, res) => {
   try {
-    const { status_pagbem, obs_pagbem } = req.body;
-    const validos = ['nao_iniciado', 'em_analise', 'aprovado', 'recusado'];
-    if (!validos.includes(status_pagbem)) {
+    const { status_cartao, obs_cartao } = req.body;
+    const validos = ['nao_iniciado', 'em_envio', 'em_analise', 'enviado'];
+    if (!validos.includes(status_cartao)) {
       return res.status(400).json({ erro: 'Status inválido.' });
     }
     const m = await one(
       `UPDATE motoristas SET status_pagbem=$1, obs_pagbem=$2, atualizado_em=NOW()
-       WHERE id=$3 RETURNING id, status_pagbem, obs_pagbem`,
-      [status_pagbem, obs_pagbem || null, req.params.id]
+       WHERE id=$3 RETURNING id, status_pagbem AS status_cartao, obs_pagbem AS obs_cartao`,
+      [status_cartao, obs_cartao || null, req.params.id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(m);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/cartoes — admin: lista todos os motoristas com status do cartão (filtro opcional)
+router.get('/cartoes', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { status } = req.query;
+    const params = [];
+    let where = '';
+    if (status) { params.push(status); where = 'WHERE status_pagbem = $1'; }
+    const dados = await all(
+      `SELECT id, nome, cpf, telefone, status_pagbem AS status_cartao, obs_pagbem AS obs_cartao, atualizado_em::text
+       FROM motoristas ${where} ORDER BY nome`,
+      params
+    );
+    res.json(dados);
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }

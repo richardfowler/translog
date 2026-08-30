@@ -82,7 +82,7 @@ function icone(nome, tamanho, cor) {
 // ── Estado ────────────────────────────────────────────────
 const S = {
   user: null,
-  filtroMot: '', filtroGrupoMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '',
+  filtroMot: '', filtroGrupoMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '', filtroCartao: '',
   pagMot: 1, pagRota: 1,
   linkConvite: '',
 };
@@ -482,6 +482,7 @@ function ir(secao) {
     calculadora:'Valores das Rotas', 'config-mot':'Configurações',
     fechamentos:'Fechamentos', treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
     'sobre-empresa':'Sobre a Empresa', 'operacoes-admin':'Operações',
+    'cartao-mot':'Cartões', 'cartoes-admin':'Cartões',
   };
   document.getElementById('topbar-titulo').textContent = titulos[secao] || secao;
 
@@ -504,6 +505,8 @@ function ir(secao) {
     'politica-valores': carregarPoliticaValores,
     'sobre-empresa': carregarSobreEmpresa,
     'operacoes-admin': carregarOperacoesEConteudo,
+    'cartao-mot': carregarCartaoMot,
+    'cartoes-admin': carregarCartoesAdmin,
   };
   if (loaders[secao]) loaders[secao]();
 }
@@ -1278,37 +1281,55 @@ async function carregarOperacoesEConteudo() {
 }
 
 // ── TABELA DE VALORES ─────────────────────────────────────
+// Abre a edição de uma operação a partir de outra tela (garante que os dados estejam carregados)
+async function editarOperacaoDireto(id) {
+  if (!operacoesCache.length) operacoesCache = await API.operacoes();
+  ir('operacoes-admin');
+  abrirOperacaoAdmin(id);
+}
+
+let operacoesTabelaCache = null;
 async function carregarVal() {
   const lista = document.getElementById('lista-val');
-  const busca = document.getElementById('busca-val').value;
+  const busca = (document.getElementById('busca-val').value || '').trim().toLowerCase();
   lista.innerHTML = loading();
   pStart();
   try {
-    const p = {};
-    if (busca) p.regiao = busca;
-    const vs = await API.tabela(p);
-    if (!vs.length) { lista.innerHTML = vazio('📋','Nenhum valor.'); return; }
-    lista.innerHTML = vs.map(r => `
-      <div class="card">
-        <div class="card-h">
-          <div><div class="card-nome">📍 ${esc(r.regiao)}</div><div class="card-sub">${lVei(r.tipo_veiculo)}${r.tipo_carroceria?' · '+lCar(r.tipo_carroceria):''}</div></div>
-          <div style="text-align:right"><div style="font-size:18px;font-weight:800;color:var(--lima)">${moeda(r.valor_base)}</div>${r.valor_por_km?`<div style="font-size:12px;color:var(--txt-sec)">${moeda(r.valor_por_km)}/km</div>`:''}</div>
-        </div>
-        ${r.descricao?`<div class="card-body">${esc(r.descricao)}</div>`:''}
-        <div class="card-acoes"><button class="btn ghost sm" onclick="delVal('${r.id}')">🗑️ Remover</button></div>
-      </div>`).join('');
+    if (!operacoesTabelaCache) operacoesTabelaCache = await API.operacoes();
+    const encontradas = busca
+      ? operacoesTabelaCache.filter(op => op.nome.toLowerCase().includes(busca))
+      : operacoesTabelaCache;
+
+    if (!encontradas.length) { lista.innerHTML = vazio('📋','Nenhuma operação encontrada com esse nome.'); return; }
+
+    lista.innerHTML = encontradas.map(op => {
+      const linhas = (op.valores || []).map(vl => `
+        <tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:8px 10px">🚐 ${esc(vl.perfil_veiculo)}</td>
+          <td style="padding:8px 10px;text-align:right;color:var(--verde);font-weight:700">${vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}</td>
+          <td style="padding:8px 10px;text-align:right">${moeda(vl.valor_diaria)}</td>
+        </tr>`).join('');
+      return `
+        <div class="card">
+          <div class="card-h">
+            <div><div class="card-nome">📍 ${esc(op.nome)}</div><div class="card-sub">${esc(op.local || 'Local não definido')}</div></div>
+            <span class="tag" style="cursor:pointer" onclick="editarOperacaoDireto('${op.id}')">✏️ Editar</span>
+          </div>
+          <div style="overflow-x:auto;margin-top:8px">
+            <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+              <thead><tr style="background:var(--surface);color:var(--lima)">
+                <th style="padding:8px 10px;text-align:left">Veículo</th>
+                <th style="padding:8px 10px;text-align:right">Fixo Mensal</th>
+                <th style="padding:8px 10px;text-align:right">Diária</th>
+              </tr></thead>
+              <tbody>${linhas || '<tr><td colspan="3" style="padding:10px;text-align:center;color:var(--txt-sec)">Sem valores cadastrados.</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }).join('');
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
   finally { pEnd(); }
 }
-function abrirVal() { document.getElementById('mv2-erro').style.display='none'; abrirModal('m-val'); }
-async function salvarVal() {
-  const erroEl = document.getElementById('mv2-erro'); erroEl.style.display='none';
-  try {
-    await API.criarTabela({ regiao: v('mv2-reg').value.trim(), tipo_veiculo: v('mv2-tipo').value, tipo_carroceria: v('mv2-car').value||undefined, valor_base: v('mv2-base').value, valor_por_km: v('mv2-km').value||undefined, descricao: v('mv2-desc').value.trim()||undefined });
-    fecharModal('m-val'); toast('ok','Valor cadastrado!'); carregarVal();
-  } catch (e) { erroEl.textContent=e.message; erroEl.style.display=''; }
-}
-async function delVal(id) { if(!confirm('Remover?')) return; try { await API.delTabela(id); toast('ok','Removido.'); carregarVal(); } catch (e) { toast('erro',e.message); } }
 
 // ── FEEDBACKS ─────────────────────────────────────────────
 function tabFb(btn,status) { S.filtroFb=status; btn.closest('.tabs').querySelectorAll('.tab').forEach(t=>t.classList.remove('ativo')); btn.classList.add('ativo'); carregarFb(); }
@@ -2014,11 +2035,96 @@ async function carregarConteudoTimeline(chave, elId, vazio) {
     animarItensTimeline('#' + elId);
   }
 }
-const carregarTreinamentos    = () => { carregarModulosTreinamento(); animarModulosGrid(); carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.'); };
-const carregarPoliticaValores = () => { animarPreviewPolitica(); carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.'); };
+const carregarTreinamentos    = () => {
+  carregarModulosTreinamento();
+  animarModulosGrid();
+  criarSlideStory('story-treinamentos', MODULOS_TREINAMENTO.map((m, i) => ({
+    imagem: `/img/slides/${m.id}-2.jpg`,
+    numero: `Módulo ${i + 1} de ${MODULOS_TREINAMENTO.length}`,
+    titulo: m.titulo,
+    texto: m.desc,
+  })));
+  carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
+};
+const carregarPoliticaValores = () => {
+  criarSlideStory('story-politica', [
+    { imagem:'/img/slides/brasilia-1.jpg', numero:'1 de 7', titulo:'Política de Valores', texto:'Conheça a proposta de parceria completa da operação Last.' },
+    { imagem:'/img/slides/brasilia-2.jpg', numero:'2 de 7', titulo:'Regras Gerais', texto:'Pedágios pagos à parte, meta de 90% de entregas e o que acontece em caso de falta.' },
+    { imagem:'/img/slides/brasilia-3.jpg', numero:'3 de 7', titulo:'Fluxo de Pagamento', texto:'Fechamento quinzenal, adiantamento de até 80% semanal e pagamento em cartão corporativo.' },
+    { imagem:'/img/slides/brasilia-4.jpg', numero:'4 de 7', titulo:'Guia de Segurança', texto:'Equipamentos obrigatórios e itens proibidos durante a operação.' },
+    { imagem:'/img/slides/brasilia-5.jpg', numero:'5 de 7', titulo:'Documentação para Cadastro', texto:'CNH, CRLV, comprovante de residência e demais documentos necessários.' },
+    { imagem:'/img/slides/brasilia-6.jpg', numero:'6 de 7', titulo:'Aviso Importante — ANTT', texto:'O registro na ANTT (RNTRC) é obrigatório para receber pagamentos.' },
+    { imagem:'/img/slides/brasilia-7.jpg', numero:'7 de 7', titulo:'Vamos juntos', texto:'Conte com o time de Gestão do Imediato Nexway para qualquer dúvida sobre sua operação.' },
+  ]);
+  carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
+};
 
 // ── ANIMAÇÕES DE SCROLL REUTILIZÁVEIS (GSAP + ScrollTrigger) ──
 let stGenericos = [];
+
+// ── SLIDE STORY — imagem+texto fixos na tela, trocando conforme o scroll ──
+// cenas: [{ imagem, numero, titulo, texto }]. Gera o HTML e ancora a animação.
+function criarSlideStory(containerId, cenas) {
+  const container = document.getElementById(containerId);
+  if (!container || !cenas || !cenas.length) return;
+
+  container.innerHTML = `
+    <div class="slide-story-pin">
+      ${cenas.map((c, i) => `
+        <div class="slide-story-cena" data-idx="${i}">
+          <img src="${c.imagem}" alt="${esc(c.titulo)}">
+          <div class="slide-story-overlay">
+            ${c.numero ? `<div class="slide-story-num">${esc(c.numero)}</div>` : ''}
+            <div class="slide-story-titulo">${esc(c.titulo)}</div>
+            <div class="slide-story-texto">${esc(c.texto)}</div>
+          </div>
+        </div>`).join('')}
+    </div>
+    <div class="slide-story-dots">${cenas.map(() => `<div class="slide-story-dot"></div>`).join('')}</div>
+    <div class="slide-story-hint"><i data-lucide="mouse-pointer-2"></i> Continue rolando para ver os próximos</div>`;
+
+  if (window.lucide) lucide.createIcons();
+  if (!window.gsap || !window.ScrollTrigger) {
+    // Sem a biblioteca de animação: mostra a primeira cena de forma estática, sem travar a rolagem.
+    container.querySelector('.slide-story-cena')?.style.setProperty('opacity', '1');
+    container.querySelector('.slide-story-dot')?.classList.add('ativo');
+    return;
+  }
+  gsap.registerPlugin(ScrollTrigger);
+
+  requestAnimationFrame(() => {
+    const cenaEls = container.querySelectorAll('.slide-story-cena');
+    const dotEls  = container.querySelectorAll('.slide-story-dot');
+    const pinEl   = container.querySelector('.slide-story-pin');
+    if (!cenaEls.length) return;
+
+    gsap.set(cenaEls, { opacity: 0 });
+    gsap.set(cenaEls[0], { opacity: 1 });
+    dotEls[0]?.classList.add('ativo');
+
+    const distanciaPorCena = Math.max(320, window.innerHeight * 0.7);
+    let idxAtual = 0;
+
+    stGenericos.push(ScrollTrigger.create({
+      trigger: container,
+      start: 'top top+=' + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topbar')) || 64),
+      end: () => '+=' + (distanciaPorCena * (cenaEls.length - 1)),
+      pin: pinEl,
+      pinSpacing: true,
+      scrub: .6,
+      onUpdate: self => {
+        const idx = Math.min(cenaEls.length - 1, Math.round(self.progress * (cenaEls.length - 1)));
+        if (idx === idxAtual) return;
+        idxAtual = idx;
+        cenaEls.forEach((el, i) => gsap.to(el, { opacity: i === idx ? 1 : 0, duration: .35, overwrite: true }));
+        dotEls.forEach((d, i) => d.classList.toggle('ativo', i === idx));
+      }
+    }));
+
+    ScrollTrigger.refresh();
+  });
+}
+
 function animarItensTimeline(containerSelector) {
   if (!window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger);
@@ -2051,15 +2157,6 @@ function animarModulosGrid() {
     ScrollTrigger.refresh();
   });
 }
-function animarPreviewPolitica() {
-  if (!window.gsap) return;
-  requestAnimationFrame(() => {
-    const bloco = document.querySelector('#s-politica-valores .bloco');
-    if (!bloco) return;
-    gsap.fromTo(bloco, { opacity: 0, y: 24, scale: .97 }, { opacity: 1, y: 0, scale: 1, duration: .6, ease: 'power2.out', delay: .1 });
-  });
-}
-
 // ── VISUALIZADOR DE SLIDES (Treinamentos / Política de Valores) ───
 const MODULOS_TREINAMENTO = [
   { id: 'inicio',    titulo: 'Início de Operação',          desc: 'Login, entrada no CD e carregamento', slides: 8 },
@@ -2203,16 +2300,7 @@ async function carregarSobreEmpresa() {
 
     el.innerHTML = `
       <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.7;margin-bottom:8px">${esc(introHistoria)}</p>
-      <div class="timeline">
-        ${marcos.map(m => `
-          <div class="timeline-item marco">
-            <div class="timeline-dot">${m.data ? m.data.slice(2,4) : '•'}</div>
-            <div class="timeline-card">
-              <div class="timeline-title">${m.data ? `<span class="tl-data">${esc(m.data)}</span>` : ''}${esc(m.titulo)}</div>
-              <div class="timeline-body"><p>${esc(m.corpo)}</p></div>
-            </div>
-          </div>`).join('')}
-      </div>
+      <div class="slide-story" id="story-historia"></div>
 
       <div class="grid-destaque">
         <div class="card-destaque">
@@ -2243,6 +2331,13 @@ async function carregarSobreEmpresa() {
             <div><div class="valor-card-titulo">${esc(v.titulo)}</div><div class="valor-card-txt">${esc(v.txt)}</div></div>
           </div>`).join('')}
       </div>`;
+
+    criarSlideStory('story-historia', marcos.map((m, i) => ({
+      imagem: `/img/empresa/${GALERIA_EMPRESA[i % GALERIA_EMPRESA.length].src}.jpg`,
+      numero: m.data || '',
+      titulo: m.titulo,
+      texto: m.corpo,
+    })));
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
   } finally {
@@ -2351,6 +2446,92 @@ function iniciarAnimacoesSobreEmpresa() {
     ScrollTrigger.refresh();
     setTimeout(() => ScrollTrigger.refresh(), 500); // reajusta após as imagens carregarem
   });
+}
+
+// ── CARTÕES (motorista vê o status do próprio) ─────────────
+const lCartao = s => ({ nao_iniciado:'Não iniciado', em_envio:'Em processo de envio', em_analise:'Em análise', enviado:'Enviado' }[s] || s);
+
+async function carregarCartaoMot() {
+  const el = document.getElementById('cartao-mot-conteudo');
+  el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const { status_cartao, obs_cartao } = await API.meuCartao(S.user.id);
+    const etapas = ['nao_iniciado', 'em_envio', 'em_analise', 'enviado'];
+    const idxAtual = etapas.indexOf(status_cartao);
+
+    const passos = `<div style="display:flex;align-items:center;gap:6px;margin:14px 0 18px">
+        ${etapas.map((et, i) => `
+          <div style="flex:1;text-align:center">
+            <div style="width:30px;height:30px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+              background:${i<=idxAtual?'var(--brand-green)':'var(--surface)'};color:${i<=idxAtual?'#fff':'var(--txt-muted)'};border:1px solid ${i<=idxAtual?'var(--brand-green)':'var(--border)'}">${i<idxAtual?'✓':i+1}</div>
+            <div style="font-size:10.5px;color:${i<=idxAtual?'var(--txt)':'var(--txt-sec)'};font-weight:${i===idxAtual?'700':'400'}">${lCartao(et)}</div>
+          </div>
+          ${i < etapas.length-1 ? `<div style="flex:0 0 20px;height:2px;background:${i<idxAtual?'var(--brand-green)':'var(--border)'};margin-bottom:20px"></div>` : ''}
+        `).join('')}
+      </div>`;
+
+    el.innerHTML = `
+      <span class="badge ${status_cartao}" style="margin-bottom:8px">${lCartao(status_cartao)}</span>
+      ${passos}
+      ${obs_cartao ? `<div class="alerta ok">${esc(obs_cartao)}</div>` : ''}
+      <p style="font-size:12px;color:var(--txt-sec);margin-top:14px">Em caso de dúvida sobre o processo do seu cartão, fale com o administrador pela aba Dúvidas ou Feedbacks.</p>`;
+  } catch (e) {
+    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+  }
+}
+
+// ── CARTÕES (admin — lista e atualiza o status de cada motorista) ──
+async function carregarCartoesAdmin() {
+  const lista = document.getElementById('lista-cartoes-admin');
+  lista.innerHTML = loading();
+  pStart();
+  try {
+    const dados = await API.cartoes(S.filtroCartao ? { status: S.filtroCartao } : {});
+    if (!dados.length) { lista.innerHTML = vazio('💳','Nenhum motorista encontrado.'); return; }
+    lista.innerHTML = dados.map(m => `
+      <div class="card">
+        <div class="card-h">
+          <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}${m.telefone ? ' · '+esc(m.telefone) : ''}</div></div>
+          <span class="badge ${m.status_cartao}">${lCartao(m.status_cartao)}</span>
+        </div>
+        ${m.obs_cartao ? `<div class="card-meta"><span class="tag">${esc(m.obs_cartao)}</span></div>` : ''}
+        <div class="card-meta" style="margin-top:8px">
+          <select onchange="atualizarStatusCartaoAdmin('${m.id}', this.value)" style="font-size:12px;padding:6px 8px;border-radius:var(--rx);border:1px solid var(--border);background:var(--surface)">
+            <option value="">Mudar status…</option>
+            <option value="nao_iniciado" ${m.status_cartao==='nao_iniciado'?'disabled':''}>Não iniciado</option>
+            <option value="em_envio" ${m.status_cartao==='em_envio'?'disabled':''}>Em processo de envio</option>
+            <option value="em_analise" ${m.status_cartao==='em_analise'?'disabled':''}>Em análise</option>
+            <option value="enviado" ${m.status_cartao==='enviado'?'disabled':''}>Enviado</option>
+          </select>
+          <span class="tag" style="cursor:pointer" onclick="abrirObsCartao('${m.id}','${m.status_cartao}','${esc(m.obs_cartao||'')}')">✏️ Observação</span>
+        </div>
+      </div>`).join('');
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  finally { pEnd(); }
+}
+
+function tabCartoes(btn, status) {
+  S.filtroCartao = status;
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  carregarCartoesAdmin();
+}
+
+async function atualizarStatusCartaoAdmin(id, status_cartao) {
+  if (!status_cartao) return;
+  try {
+    await API.atualizarCartao(id, { status_cartao });
+    toast('ok', 'Status atualizado!');
+    carregarCartoesAdmin();
+  } catch (e) { toast('erro', e.message); }
+}
+
+function abrirObsCartao(id, statusAtual, obsAtual) {
+  const obs = prompt('Observação para o motorista (aparece na tela dele):', obsAtual || '');
+  if (obs === null) return;
+  API.atualizarCartao(id, { status_cartao: statusAtual, obs_cartao: obs })
+    .then(() => { toast('ok', 'Observação salva!'); carregarCartoesAdmin(); })
+    .catch(e => toast('erro', e.message));
 }
 
 // ── ESPELHOS DE PAGAMENTO (motorista vê os seus) ───────────

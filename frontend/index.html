@@ -146,8 +146,10 @@
       <li><a class="mi admin-only" onclick="ir('operacoes-admin')"><i data-lucide="briefcase"></i> Operações</a></li>
       <li><a class="mi admin-only" onclick="ir('tabela-valores')"><i data-lucide="clipboard-list"></i> Tabela de Valores</a></li>
       <li><a class="mi" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
+      <li><a class="mi admin-only" onclick="ir('cartoes-admin')"><i data-lucide="credit-card"></i> Cartões</a></li>
       <li><a class="mi motorista-only" onclick="ir('calculadora')"><i data-lucide="banknote"></i> Valores das Rotas</a></li>
       <li><a class="mi motorista-only" onclick="ir('operacao')"><i data-lucide="route"></i> Minha Operação</a></li>
+      <li><a class="mi motorista-only" onclick="ir('cartao-mot')"><i data-lucide="credit-card"></i> Cartões</a></li>
       <li><a class="mi motorista-only" onclick="ir('treinamentos')"><i data-lucide="graduation-cap"></i> Treinamentos</a></li>
       <li><a class="mi motorista-only" onclick="ir('politica-valores')"><i data-lucide="file-text"></i> Política de Valores</a></li>
       <li><a class="mi motorista-only" onclick="ir('sobre-empresa')"><i data-lucide="building-2"></i> Sobre a Empresa</a></li>
@@ -335,10 +337,11 @@
     <section id="s-tabela-valores" class="sec">
       <div class="sec-header">
         <h2 class="titulo">Tabela de Valores</h2>
-        <button class="btn primario sm" onclick="abrirVal()">+ Novo</button>
+        <button class="btn ghost sm" onclick="ir('operacoes-admin')"><i data-lucide="pencil"></i> Editar em Operações</button>
       </div>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:10px">Busca ligada direto às operações — os valores vêm de <strong>Operações</strong>. Digite uma região (ex: Cascavel) para ver os valores daquele CD.</p>
       <div class="filtros">
-        <input type="text" id="busca-val" placeholder="🔍 Região, tipo…" class="busca" oninput="debounce(carregarVal,400)()">
+        <input type="text" id="busca-val" placeholder="🔍 Buscar por região ou operação (ex: Cascavel, First, XD)…" class="busca" oninput="debounce(carregarVal,300)()">
       </div>
       <div id="lista-val" class="cards"></div>
     </section>
@@ -541,9 +544,19 @@
     </section>
 
     <!-- TREINAMENTOS (motorista) -->
+    <!-- CARTÃO (motorista) -->
+    <section id="s-cartao-mot" class="sec">
+      <h2 class="titulo"><i data-lucide="credit-card"></i> Cartões</h2>
+      <div class="bloco">
+        <div class="bloco-titulo">Status do seu cartão</div>
+        <div id="cartao-mot-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+    </section>
+
     <section id="s-treinamentos" class="sec">
       <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px">Escolha um módulo para ver o passo a passo completo, direto do material oficial.</p>
+      <div class="slide-story" id="story-treinamentos"></div>
       <div class="grid-modulos" id="grid-modulos-treinamento"></div>
       <hr class="sep">
       <div class="bloco-titulo">Resumo em texto</div>
@@ -555,9 +568,9 @@
     <!-- POLÍTICA DE VALORES (motorista) -->
     <section id="s-politica-valores" class="sec">
       <h2 class="titulo"><i data-lucide="file-text"></i> Política de Valores</h2>
-      <div class="bloco" style="text-align:center;padding:28px 20px">
-        <img src="/img/slides/brasilia-1.jpg" alt="Política de Valores" style="max-width:260px;width:100%;border-radius:var(--rs);box-shadow:var(--shadow-md);margin-bottom:16px;cursor:pointer" onclick="abrirSlideViewerPolitica()">
-        <div><button class="btn-ver-slides" onclick="abrirSlideViewerPolitica()"><i data-lucide="presentation"></i> Ver material completo (7 slides)</button></div>
+      <div class="slide-story" id="story-politica"></div>
+      <div class="bloco" style="text-align:center;padding:20px">
+        <button class="btn-ver-slides" onclick="abrirSlideViewerPolitica()"><i data-lucide="presentation"></i> Ver material completo (7 slides)</button>
       </div>
       <hr class="sep">
       <div class="bloco-titulo">Resumo em texto</div>
@@ -591,6 +604,20 @@
     </section>
 
     <!-- OPERAÇÕES (admin — gerenciar Last/First/XD e seus CDs) -->
+    <!-- CARTÕES (admin — status de envio/análise por motorista) -->
+    <section id="s-cartoes-admin" class="sec">
+      <h2 class="titulo"><i data-lucide="credit-card"></i> Cartões</h2>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Acompanhe e atualize o status do cartão de cada motorista.</p>
+      <div class="tabs" id="tabs-cartoes">
+        <button class="tab ativo" onclick="tabCartoes(this,'')">Todos</button>
+        <button class="tab" onclick="tabCartoes(this,'nao_iniciado')">Não iniciado</button>
+        <button class="tab" onclick="tabCartoes(this,'em_envio')">Em Envio</button>
+        <button class="tab" onclick="tabCartoes(this,'em_analise')">Em Análise</button>
+        <button class="tab" onclick="tabCartoes(this,'enviado')">Enviado</button>
+      </div>
+      <div id="lista-cartoes-admin" class="cards"></div>
+    </section>
+
     <section id="s-operacoes-admin" class="sec">
       <div class="sec-header">
         <h2 class="titulo">🗂️ Operações</h2>
@@ -849,25 +876,6 @@
 
     <div id="opa-erro" class="alerta erro" style="display:none;margin-top:10px"></div>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-op-admin')">Cancelar</button><button class="btn primario" onclick="salvarOperacaoAdmin()">Salvar</button></div>
-  </div>
-</div>
-
-<!-- Modal Tabela Valores -->
-<div class="modal-overlay" id="m-val" style="display:none" onclick="fecharSe(event,'m-val')">
-  <div class="modal">
-    <div class="modal-h"><h3>Novo <span>Valor</span></h3><button class="btn-x" onclick="fechar('m-val')">✕</button></div>
-    <div class="campo"><label>Região *</label><input type="text" id="mv2-reg" placeholder="Ex: Sudeste, SP-Capital"></div>
-    <div class="grid-2">
-      <div class="campo"><label>Tipo Veículo *</label><select id="mv2-tipo"><option value="caminhao">Caminhão</option><option value="carreta">Carreta</option><option value="bitruck">Bitruck</option><option value="van">Van</option><option value="utilitario">Utilitário</option><option value="outros">Outros</option></select></div>
-      <div class="campo"><label>Carroceria</label><select id="mv2-car"><option value="">Qualquer</option><option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option><option value="frigorifico">Frigorífico</option></select></div>
-    </div>
-    <div class="grid-2">
-      <div class="campo"><label>Valor Base (R$) *</label><input type="number" id="mv2-base" min="0" step="0.01" inputmode="decimal"></div>
-      <div class="campo"><label>Valor por KM (R$)</label><input type="number" id="mv2-km" min="0" step="0.01" inputmode="decimal"></div>
-    </div>
-    <div class="campo"><label>Descrição</label><textarea id="mv2-desc" rows="2"></textarea></div>
-    <div id="mv2-erro" class="alerta erro" style="display:none"></div>
-    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-val')">Cancelar</button><button class="btn primario" onclick="salvarVal()">Salvar</button></div>
   </div>
 </div>
 

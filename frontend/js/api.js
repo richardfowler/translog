@@ -97,6 +97,11 @@ const API = (() => {
     enviarFech:      id         => req('POST',  `/fechamentos/${id}/enviar`),
     statusFech:      (id,b)     => req('PATCH', `/fechamentos/${id}/status`, b),
 
+    // Cartões (status de envio/análise)
+    meuCartao:       id         => req('GET',   `/motoristas/${id}/cartao`),
+    atualizarCartao: (id,b)     => req('PATCH', `/motoristas/${id}/cartao`, b),
+    cartoes:         p          => req('GET',   '/cartoes?' + new URLSearchParams(p||{})),
+
     // Espelhos de pagamento (PDF)
     espelhos:        p          => req('GET',   '/espelhos?' + new URLSearchParams(p||{})),
     espelhoArquivo:  id         => req('GET',   `/espelhos/${id}/arquivo`),
