@@ -59,6 +59,7 @@ const API = (() => {
     feedbacks:       p          => req('GET',   '/feedbacks?'        + new URLSearchParams(p||{})),
     criarFb:         b          => req('POST',  '/feedbacks', b),
     statusFb:        (id, s)    => req('PATCH', `/feedbacks/${id}/status`, { status: s }),
+    responderFb:     (id, resposta) => req('PATCH', `/feedbacks/${id}/resposta`, { resposta }),
     tabela:          p          => req('GET',   '/tabela-valores?'   + new URLSearchParams(p||{})),
     criarTabela:     b          => req('POST',  '/tabela-valores', b),
     delTabela:       id         => req('DELETE',`/tabela-valores/${id}`),

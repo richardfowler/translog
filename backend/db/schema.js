@@ -347,6 +347,8 @@ async function initSchema() {
         criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
+    await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resposta TEXT`);
+    await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS respondido_em TIMESTAMPTZ`);
 
     // Tabela de valores de frete
     await client.query(`
@@ -602,7 +604,9 @@ async function initSchema() {
 
     // ── Conteúdo inicial das abas do motorista (só grava se ainda não existir) ──
     const seedConteudo = [
-      ['politica_valores', POLITICA_VALORES],
+      ['politica_valores_last', POLITICA_VALORES],
+      ['politica_valores_first', ''],
+      ['politica_valores_xd', ''],
       ['treinamentos', TREINAMENTOS],
       ['sobre_empresa', SOBRE_EMPRESA],
     ];
@@ -613,15 +617,23 @@ async function initSchema() {
       );
     }
 
+    // Migração: renomeia a chave antiga "politica_valores" (era só do Last, genérica)
+    // para "politica_valores_last", preservando o conteúdo já editado pelo admin.
+    await client.query(`
+      UPDATE config SET chave = 'politica_valores_last'
+      WHERE chave = 'politica_valores'
+        AND NOT EXISTS (SELECT 1 FROM config WHERE chave = 'politica_valores_last')
+    `);
+
     // Migração pontual: remove a marca "PagBem" do texto já salvo (não sobrescreve
     // o resto do conteúdo — só troca essa frase específica, preservando edições do admin).
     await client.query(
       `UPDATE config SET valor = REPLACE(valor, 'Cartão PagBem Visa', 'cartão corporativo'), atualizado_em = NOW()
-       WHERE chave = 'politica_valores' AND valor LIKE '%PagBem Visa%'`
+       WHERE chave = 'politica_valores_last' AND valor LIKE '%PagBem Visa%'`
     );
     await client.query(
       `UPDATE config SET valor = REPLACE(valor, 'PagBem', 'Cartão'), atualizado_em = NOW()
-       WHERE chave IN ('politica_valores','treinamentos') AND valor LIKE '%PagBem%'`
+       WHERE chave IN ('politica_valores_last','treinamentos') AND valor LIKE '%PagBem%'`
     );
 
     await client.query('COMMIT');

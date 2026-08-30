@@ -142,7 +142,6 @@
       <li><a class="mi admin-only" onclick="ir('veiculos')"><i data-lucide="truck"></i> Veículos</a></li>
       <li><a class="mi" onclick="ir('rotas')"><i data-lucide="map"></i> Rotas</a></li>
       <li><a class="mi admin-only" onclick="ir('financeiro')"><i data-lucide="wallet"></i> Financeiro</a></li>
-      <li><a class="mi admin-only" onclick="ir('fechamentos')"><i data-lucide="receipt"></i> Fechamentos</a></li>
       <li><a class="mi admin-only" onclick="ir('operacoes-admin')"><i data-lucide="briefcase"></i> Operações</a></li>
       <li><a class="mi admin-only" onclick="ir('tabela-valores')"><i data-lucide="clipboard-list"></i> Tabela de Valores</a></li>
       <li><a class="mi" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
@@ -300,37 +299,43 @@
     <section id="s-financeiro" class="sec">
       <div class="sec-header">
         <h2 class="titulo">Financeiro</h2>
-        <button class="btn primario sm" onclick="abrirFin()">+ Lançamento</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost sm" id="fin-btn-espelho" onclick="abrirEnvioEspelho()" style="display:none"><i data-lucide="file-up"></i> Enviar Espelho</button>
+          <button class="btn primario sm" id="fin-btn-lancamento" onclick="abrirFin()">+ Lançamento</button>
+        </div>
       </div>
-      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Analise e aprove os valores lançados. Marque como pago quando o pagamento for efetuado.</p>
       <div class="tabs">
-        <button class="tab ativo" onclick="tabFin(this,'')">Todos</button>
-        <button class="tab" onclick="tabFin(this,'receita')">Receitas</button>
-        <button class="tab" onclick="tabFin(this,'despesa')">Despesas</button>
-        <button class="tab" onclick="tabFin(this,'pendente')">Pendentes</button>
+        <button class="tab ativo" onclick="finSubTab(this,'lancamentos')">Lançamentos</button>
+        <button class="tab" onclick="finSubTab(this,'fechamentos')">Fechamentos</button>
       </div>
-      <div class="filtros">
-        <select id="fin-mes" class="select-f" onchange="carregarFin()">
-          <option value="">Todo período</option>
-        </select>
-      </div>
-      <div id="lista-fin" class="cards"></div>
-    </section>
 
-    <!-- FECHAMENTOS (admin — revisão dos envios dos motoristas) -->
-    <section id="s-fechamentos" class="sec">
-      <div class="sec-header">
-        <h2 class="titulo">Fechamentos</h2>
-        <button class="btn ghost sm" onclick="abrirEnvioEspelho()">📄 Enviar Espelho de Pagamento</button>
+      <div id="fin-view-lancamentos">
+        <p style="font-size:13px;color:var(--txt-sec);margin:14px 0">Analise e aprove os valores lançados. Marque como pago quando o pagamento for efetuado.</p>
+        <div class="tabs">
+          <button class="tab ativo" onclick="tabFin(this,'')">Todos</button>
+          <button class="tab" onclick="tabFin(this,'receita')">Receitas</button>
+          <button class="tab" onclick="tabFin(this,'despesa')">Despesas</button>
+          <button class="tab" onclick="tabFin(this,'pendente')">Pendentes</button>
+        </div>
+        <div class="filtros">
+          <select id="fin-mes" class="select-f" onchange="carregarFin()">
+            <option value="">Todo período</option>
+          </select>
+        </div>
+        <div id="lista-fin" class="cards"></div>
       </div>
-      <div class="tabs" id="tabs-fech">
-        <button class="tab ativo" onclick="tabFech(this,'')">Todos</button>
-        <button class="tab" onclick="tabFech(this,'enviado')">Enviados</button>
-        <button class="tab" onclick="tabFech(this,'em_analise')">Em Análise</button>
-        <button class="tab" onclick="tabFech(this,'aprovado')">Aprovados</button>
-        <button class="tab" onclick="tabFech(this,'reprovado')">Reprovados</button>
+
+      <div id="fin-view-fechamentos" style="display:none">
+        <p style="font-size:13px;color:var(--txt-sec);margin:14px 0">Revise e aprove os fechamentos mensais enviados pelos motoristas.</p>
+        <div class="tabs" id="tabs-fech">
+          <button class="tab ativo" onclick="tabFech(this,'')">Todos</button>
+          <button class="tab" onclick="tabFech(this,'enviado')">Enviados</button>
+          <button class="tab" onclick="tabFech(this,'em_analise')">Em Análise</button>
+          <button class="tab" onclick="tabFech(this,'aprovado')">Aprovados</button>
+          <button class="tab" onclick="tabFech(this,'reprovado')">Reprovados</button>
+        </div>
+        <div id="lista-fech" class="cards"></div>
       </div>
-      <div id="lista-fech" class="cards"></div>
     </section>
 
     <!-- TABELA DE VALORES -->
@@ -568,14 +573,36 @@
     <!-- POLÍTICA DE VALORES (motorista) -->
     <section id="s-politica-valores" class="sec">
       <h2 class="titulo"><i data-lucide="file-text"></i> Política de Valores</h2>
-      <div class="slide-story" id="story-politica"></div>
-      <div class="bloco" style="text-align:center;padding:20px">
-        <button class="btn-ver-slides" onclick="abrirSlideViewerPolitica()"><i data-lucide="presentation"></i> Ver material completo (7 slides)</button>
+
+      <!-- Passo 1: escolher a operação -->
+      <div id="pv-grupos">
+        <p style="font-size:13px;color:var(--txt-sec);margin-bottom:12px">Escolha sua operação para ver a política de valores completa.</p>
+        <div class="grid-modulos">
+          <div class="modulo-card" onclick="abrirPoliticaGrupo('last')" style="aspect-ratio:16/9">
+            <img src="/img/slides/brasilia-1.jpg" alt="Last">
+            <div class="modulo-card-overlay"><div class="modulo-card-titulo">Last</div><div class="modulo-card-sub"><i data-lucide="file-text"></i> Política completa · 7 slides</div></div>
+          </div>
+          <div class="modulo-card" onclick="abrirPoliticaGrupo('first')" style="aspect-ratio:16/9;background:linear-gradient(135deg,var(--brand-blue),#1E293B);display:flex;align-items:center;justify-content:center">
+            <div class="modulo-card-overlay" style="position:static;background:none"><div class="modulo-card-titulo">First</div><div class="modulo-card-sub"><i data-lucide="file-text"></i> Ver política</div></div>
+          </div>
+          <div class="modulo-card" onclick="abrirPoliticaGrupo('xd')" style="aspect-ratio:16/9;background:linear-gradient(135deg,var(--brand-blue),#1E293B);display:flex;align-items:center;justify-content:center">
+            <div class="modulo-card-overlay" style="position:static;background:none"><div class="modulo-card-titulo">XD</div><div class="modulo-card-sub"><i data-lucide="file-text"></i> Ver política</div></div>
+          </div>
+        </div>
       </div>
-      <hr class="sep">
-      <div class="bloco-titulo">Resumo em texto</div>
-      <div class="bloco">
-        <div id="politica-valores-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+
+      <!-- Passo 2: política da operação escolhida -->
+      <div id="pv-detalhe" style="display:none">
+        <button class="btn ghost sm" style="margin-bottom:14px" onclick="fecharPoliticaGrupo()">‹ Voltar</button>
+        <div class="slide-story" id="story-politica"></div>
+        <div class="bloco" id="pv-btn-slides-wrap" style="text-align:center;padding:20px;display:none">
+          <button class="btn-ver-slides" onclick="abrirSlideViewerPolitica()"><i data-lucide="presentation"></i> Ver material completo (7 slides)</button>
+        </div>
+        <hr class="sep">
+        <div class="bloco-titulo">Resumo em texto</div>
+        <div class="bloco">
+          <div id="politica-valores-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+        </div>
       </div>
     </section>
 
@@ -583,13 +610,7 @@
     <section id="s-sobre-empresa" class="sec">
       <h2 class="titulo"><i data-lucide="building-2"></i> Sobre a Empresa</h2>
 
-      <div class="empresa-hero">
-        <img src="/img/empresa/frota-eletrica-ambev.jpg" alt="Frota imediato nexway">
-        <div class="empresa-hero-overlay">
-          <div class="empresa-hero-eyebrow">imediato nexway</div>
-          <div class="empresa-hero-titulo">O que era um sonho,<br>se tornou realidade.</div>
-        </div>
-      </div>
+      <div class="slide-story" id="story-empresa"></div>
 
       <div class="empresa-selos">
         <div class="empresa-selo"><img src="/img/empresa/selo-46-anos.jpg" alt="46 anos"><div class="empresa-selo-num">46</div><div class="empresa-selo-txt">Anos de história</div></div>
@@ -632,7 +653,9 @@
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:10px">Texto exibido nas abas Treinamentos, Política de Valores e Sobre a Empresa (visíveis só para motoristas).</p>
       <div class="tabs" id="tabs-conteudo">
         <button class="tab ativo" onclick="tabConteudo(this,'treinamentos')">Treinamentos</button>
-        <button class="tab" onclick="tabConteudo(this,'politica_valores')">Política de Valores</button>
+        <button class="tab" onclick="tabConteudo(this,'politica_valores_last')">Política · Last</button>
+        <button class="tab" onclick="tabConteudo(this,'politica_valores_first')">Política · First</button>
+        <button class="tab" onclick="tabConteudo(this,'politica_valores_xd')">Política · XD</button>
         <button class="tab" onclick="tabConteudo(this,'sobre_empresa')">Sobre a Empresa</button>
       </div>
       <textarea id="conteudo-texto" rows="14" style="width:100%;font-family:var(--font);font-size:14px;padding:14px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--txt);resize:vertical" placeholder="Deixe em branco ou escreva o conteúdo que os motoristas vão ver…"></textarea>
@@ -856,6 +879,27 @@
   </div>
 </div>
 
+<!-- Modal Responder Feedback -->
+<div class="modal-overlay" id="m-responder-fb" style="display:none" onclick="fecharSe(event,'m-responder-fb')">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-h"><h3>Responder <span>Feedback</span></h3><button class="btn-x" onclick="fechar('m-responder-fb')">✕</button></div>
+    <input type="hidden" id="rfb-id">
+    <div class="campo"><label>Sua resposta (o motorista vê na tela dele)</label><textarea id="rfb-texto" rows="4" placeholder="Escreva a resposta…" style="width:100%;font-family:var(--font);font-size:14px;padding:12px 14px;border-radius:var(--rs);border:1.5px solid var(--border);background:var(--surface);color:var(--txt);resize:vertical"></textarea></div>
+    <div id="rfb-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-responder-fb')">Cancelar</button><button class="btn primario" onclick="salvarRespostaFb()">Enviar resposta</button></div>
+  </div>
+</div>
+
+<!-- Modal Observação do Cartão -->
+<div class="modal-overlay" id="m-obs-cartao" style="display:none" onclick="fecharSe(event,'m-obs-cartao')">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-h"><h3>Observação do <span id="oc-nome-mot">Cartão</span></h3><button class="btn-x" onclick="fechar('m-obs-cartao')">✕</button></div>
+    <input type="hidden" id="oc-id"><input type="hidden" id="oc-status">
+    <div class="campo"><label>Mensagem para o motorista</label><textarea id="oc-texto" rows="3" placeholder="Aparece na tela do motorista, na aba Cartões" style="width:100%;font-family:var(--font);font-size:14px;padding:12px 14px;border-radius:var(--rs);border:1.5px solid var(--border);background:var(--surface);color:var(--txt);resize:vertical"></textarea></div>
+    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-obs-cartao')">Cancelar</button><button class="btn primario" onclick="salvarObsCartao()">Salvar e enviar</button></div>
+  </div>
+</div>
+
 <!-- Modal Editar Operação (admin) -->
 <div class="modal-overlay" id="m-op-admin" style="display:none" onclick="fecharSe(event,'m-op-admin')">
   <div class="modal" style="max-width:560px">
@@ -961,7 +1005,7 @@
   <button class="fab-item admin-only" data-i="0" onclick="acaoFab(()=>abrirMot())"><span><i data-lucide="user-plus"></i></span><span class="fab-label">Novo motorista</span></button>
   <button class="fab-item admin-only" data-i="1" onclick="acaoFab(()=>abrirRota())"><span><i data-lucide="map-plus"></i></span><span class="fab-label">Nova rota</span></button>
   <button class="fab-item admin-only" data-i="2" onclick="acaoFab(()=>abrirFb())"><span><i data-lucide="message-square-plus"></i></span><span class="fab-label">Novo feedback</span></button>
-  <button class="fab-item admin-only" data-i="3" onclick="acaoFab(()=>ir('fechamentos'))"><span><i data-lucide="receipt"></i></span><span class="fab-label">Fechamentos</span></button>
+  <button class="fab-item admin-only" data-i="3" onclick="acaoFab(()=>ir('financeiro'))"><span><i data-lucide="receipt"></i></span><span class="fab-label">Financeiro</span></button>
 
   <button class="fab-item motorista-only" data-i="0" onclick="acaoFab(()=>ir('calculadora'))"><span><i data-lucide="banknote"></i></span><span class="fab-label">Valores das Rotas</span></button>
   <button class="fab-item motorista-only" data-i="1" onclick="acaoFab(()=>abrirFb())"><span><i data-lucide="message-square-plus"></i></span><span class="fab-label">Novo feedback</span></button>

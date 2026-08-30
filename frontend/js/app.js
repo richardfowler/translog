@@ -480,7 +480,7 @@ function ir(secao) {
     feedbacks:'Feedbacks', config:'Configurações',
     operacao:'Minha Operação', faq:'Dúvidas', faturamento:'Meu Faturamento',
     calculadora:'Valores das Rotas', 'config-mot':'Configurações',
-    fechamentos:'Fechamentos', treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
+    treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
     'sobre-empresa':'Sobre a Empresa', 'operacoes-admin':'Operações',
     'cartao-mot':'Cartões', 'cartoes-admin':'Cartões',
   };
@@ -500,7 +500,6 @@ function ir(secao) {
     faturamento: carregarMeuFaturamento,
     calculadora: carregarFechamentoAtual,
     'config-mot': carregarConfigMot,
-    fechamentos: carregarFechamentos,
     treinamentos: carregarTreinamentos,
     'politica-valores': carregarPoliticaValores,
     'sobre-empresa': carregarSobreEmpresa,
@@ -898,6 +897,16 @@ function preencherMeses(id = 'fin-mes') {
     const lbl = d.toLocaleString('pt-BR',{month:'long',year:'numeric'});
     sel.insertAdjacentHTML('beforeend', `<option value="${val}">${lbl.charAt(0).toUpperCase()+lbl.slice(1)}</option>`);
   }
+}
+
+function finSubTab(btn, view) {
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  document.getElementById('fin-view-lancamentos').style.display = view === 'lancamentos' ? '' : 'none';
+  document.getElementById('fin-view-fechamentos').style.display = view === 'fechamentos' ? '' : 'none';
+  document.getElementById('fin-btn-lancamento').style.display = view === 'lancamentos' ? '' : 'none';
+  document.getElementById('fin-btn-espelho').style.display = view === 'fechamentos' ? '' : 'none';
+  if (view === 'fechamentos') carregarFechamentos();
 }
 
 async function carregarFin() {
@@ -1352,7 +1361,17 @@ async function carregarFb() {
         </div>
         <div class="card-body" style="margin-top:8px;padding:10px;background:var(--surface);border-radius:8px">${esc(f.mensagem)}</div>
         <div class="card-meta"><span class="tag">📅 ${fDataH(f.criado_em)}</span></div>
-        ${f.status!=='resolvido'&&S.user?.perfil!=='motorista'?`<div class="card-acoes">${f.status==='aberto'?`<button class="btn ghost sm" onclick="mudaFb('${f.id}','em_analise')">🔍 Analisar</button>`:''}<button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudaFb('${f.id}','resolvido')">✅ Resolver</button></div>`:''}
+        ${f.resposta ? `
+          <div style="margin-top:10px;padding:10px 12px;background:var(--verde-dim);border-left:3px solid var(--brand-green);border-radius:0 8px 8px 0">
+            <div style="font-size:11px;font-weight:700;color:var(--brand-green);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Resposta do administrador</div>
+            <div style="font-size:13px;color:var(--txt)">${esc(f.resposta)}</div>
+          </div>` : ''}
+        ${f.status!=='resolvido'&&S.user?.perfil!=='motorista'?`
+          <div class="card-acoes">
+            ${f.status==='aberto'?`<button class="btn ghost sm" onclick="mudaFb('${f.id}','em_analise')">🔍 Analisar</button>`:''}
+            <button class="btn ghost sm" data-fb-id="${f.id}" data-fb-resposta="${esc(f.resposta||'')}" onclick="abrirResponderFb(this)">💬 ${f.resposta?'Editar resposta':'Responder'}</button>
+            <button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudaFb('${f.id}','resolvido')">✅ Resolver</button>
+          </div>` : ''}
       </div>`).join('');
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
   finally { pEnd(); }
@@ -1373,6 +1392,22 @@ async function salvarFb() {
   catch (e) { erroEl.textContent=e.message; erroEl.style.display=''; }
 }
 async function mudaFb(id,status) { try{await API.statusFb(id,status); carregarFb();}catch(e){toast('erro',e.message);} }
+
+function abrirResponderFb(el) {
+  v('rfb-id').value = el.dataset.fbId;
+  v('rfb-texto').value = el.dataset.fbResposta || '';
+  abrirModal('m-responder-fb');
+}
+async function salvarRespostaFb() {
+  const erroEl = document.getElementById('rfb-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.responderFb(v('rfb-id').value, v('rfb-texto').value.trim());
+    fechar('m-responder-fb');
+    toast('ok', 'Resposta enviada!');
+    carregarFb();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
 
 // ── CONFIG ────────────────────────────────────────────────
 async function carregarConfig() {
@@ -2043,33 +2078,59 @@ const carregarTreinamentos    = () => {
     numero: `Módulo ${i + 1} de ${MODULOS_TREINAMENTO.length}`,
     titulo: m.titulo,
     texto: m.desc,
-  })));
+  })), 'slide');
   carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
 };
-const carregarPoliticaValores = () => {
-  criarSlideStory('story-politica', [
-    { imagem:'/img/slides/brasilia-1.jpg', numero:'1 de 7', titulo:'Política de Valores', texto:'Conheça a proposta de parceria completa da operação Last.' },
-    { imagem:'/img/slides/brasilia-2.jpg', numero:'2 de 7', titulo:'Regras Gerais', texto:'Pedágios pagos à parte, meta de 90% de entregas e o que acontece em caso de falta.' },
-    { imagem:'/img/slides/brasilia-3.jpg', numero:'3 de 7', titulo:'Fluxo de Pagamento', texto:'Fechamento quinzenal, adiantamento de até 80% semanal e pagamento em cartão corporativo.' },
-    { imagem:'/img/slides/brasilia-4.jpg', numero:'4 de 7', titulo:'Guia de Segurança', texto:'Equipamentos obrigatórios e itens proibidos durante a operação.' },
-    { imagem:'/img/slides/brasilia-5.jpg', numero:'5 de 7', titulo:'Documentação para Cadastro', texto:'CNH, CRLV, comprovante de residência e demais documentos necessários.' },
-    { imagem:'/img/slides/brasilia-6.jpg', numero:'6 de 7', titulo:'Aviso Importante — ANTT', texto:'O registro na ANTT (RNTRC) é obrigatório para receber pagamentos.' },
-    { imagem:'/img/slides/brasilia-7.jpg', numero:'7 de 7', titulo:'Vamos juntos', texto:'Conte com o time de Gestão do Imediato Nexway para qualquer dúvida sobre sua operação.' },
-  ]);
-  carregarConteudoTimeline('politica_valores', 'politica-valores-conteudo', 'Nenhuma política publicada ainda.');
-};
+function carregarPoliticaValores() {
+  document.getElementById('pv-grupos').style.display = '';
+  document.getElementById('pv-detalhe').style.display = 'none';
+}
+
+function abrirPoliticaGrupo(grupo) {
+  document.getElementById('pv-grupos').style.display = 'none';
+  document.getElementById('pv-detalhe').style.display = '';
+
+  const btnSlidesWrap = document.getElementById('pv-btn-slides-wrap');
+  const storyEl = document.getElementById('story-politica');
+
+  if (grupo === 'last') {
+    btnSlidesWrap.style.display = '';
+    storyEl.style.display = '';
+    criarSlideStory('story-politica', [
+      { imagem:'/img/slides/brasilia-1.jpg', numero:'1 de 7', titulo:'Política de Valores', texto:'Conheça a proposta de parceria completa da operação Last.' },
+      { imagem:'/img/slides/brasilia-2.jpg', numero:'2 de 7', titulo:'Regras Gerais', texto:'Pedágios pagos à parte, meta de 90% de entregas e o que acontece em caso de falta.' },
+      { imagem:'/img/slides/brasilia-3.jpg', numero:'3 de 7', titulo:'Fluxo de Pagamento', texto:'Fechamento quinzenal, adiantamento de até 80% semanal e pagamento em cartão corporativo.' },
+      { imagem:'/img/slides/brasilia-4.jpg', numero:'4 de 7', titulo:'Guia de Segurança', texto:'Equipamentos obrigatórios e itens proibidos durante a operação.' },
+      { imagem:'/img/slides/brasilia-5.jpg', numero:'5 de 7', titulo:'Documentação para Cadastro', texto:'CNH, CRLV, comprovante de residência e demais documentos necessários.' },
+      { imagem:'/img/slides/brasilia-6.jpg', numero:'6 de 7', titulo:'Aviso Importante — ANTT', texto:'O registro na ANTT (RNTRC) é obrigatório para receber pagamentos.' },
+      { imagem:'/img/slides/brasilia-7.jpg', numero:'7 de 7', titulo:'Vamos juntos', texto:'Conte com o time de Gestão do Imediato Nexway para qualquer dúvida sobre sua operação.' },
+    ], 'slide');
+  } else {
+    btnSlidesWrap.style.display = 'none';
+    storyEl.style.display = 'none';
+    storyEl.innerHTML = '';
+  }
+
+  const nomes = { last: 'Last', first: 'First', xd: 'XD' };
+  carregarConteudoTimeline(`politica_valores_${grupo}`, 'politica-valores-conteudo', `Política de ${nomes[grupo]} ainda não publicada. Fale com o administrador.`);
+}
+
+function fecharPoliticaGrupo() {
+  document.getElementById('pv-grupos').style.display = '';
+  document.getElementById('pv-detalhe').style.display = 'none';
+}
 
 // ── ANIMAÇÕES DE SCROLL REUTILIZÁVEIS (GSAP + ScrollTrigger) ──
 let stGenericos = [];
 
 // ── SLIDE STORY — imagem+texto fixos na tela, trocando conforme o scroll ──
 // cenas: [{ imagem, numero, titulo, texto }]. Gera o HTML e ancora a animação.
-function criarSlideStory(containerId, cenas) {
+function criarSlideStory(containerId, cenas, modo) {
   const container = document.getElementById(containerId);
   if (!container || !cenas || !cenas.length) return;
 
   container.innerHTML = `
-    <div class="slide-story-pin">
+    <div class="slide-story-pin${modo === 'slide' ? ' modo-slide' : ''}">
       ${cenas.map((c, i) => `
         <div class="slide-story-cena" data-idx="${i}">
           <img src="${c.imagem}" alt="${esc(c.titulo)}">
@@ -2299,9 +2360,6 @@ async function carregarSobreEmpresa() {
     const iconesValores = ['heart-pulse','users','sparkles','trending-up','scale','feather','lightbulb','shield-check','leaf'];
 
     el.innerHTML = `
-      <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.7;margin-bottom:8px">${esc(introHistoria)}</p>
-      <div class="slide-story" id="story-historia"></div>
-
       <div class="grid-destaque">
         <div class="card-destaque">
           <div class="card-destaque-ic"><i data-lucide="compass"></i></div>
@@ -2332,12 +2390,17 @@ async function carregarSobreEmpresa() {
           </div>`).join('')}
       </div>`;
 
-    criarSlideStory('story-historia', marcos.map((m, i) => ({
-      imagem: `/img/empresa/${GALERIA_EMPRESA[i % GALERIA_EMPRESA.length].src}.jpg`,
-      numero: m.data || '',
-      titulo: m.titulo,
-      texto: m.corpo,
-    })));
+    // Sequência única: começa com "Quem Somos Nós" e flui pelos marcos da história
+    const cenasEmpresa = [
+      { imagem: '/img/empresa/frota-eletrica-ambev.jpg', numero: 'Quem somos', titulo: 'imediato nexway', texto: introHistoria },
+      ...marcos.map((m, i) => ({
+        imagem: `/img/empresa/${GALERIA_EMPRESA[i % GALERIA_EMPRESA.length].src}.jpg`,
+        numero: m.data || '',
+        titulo: m.titulo,
+        texto: m.corpo,
+      })),
+    ];
+    criarSlideStory('story-empresa', cenasEmpresa);
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
   } finally {
@@ -2503,7 +2566,7 @@ async function carregarCartoesAdmin() {
             <option value="em_analise" ${m.status_cartao==='em_analise'?'disabled':''}>Em análise</option>
             <option value="enviado" ${m.status_cartao==='enviado'?'disabled':''}>Enviado</option>
           </select>
-          <span class="tag" style="cursor:pointer" onclick="abrirObsCartao('${m.id}','${m.status_cartao}','${esc(m.obs_cartao||'')}')">✏️ Observação</span>
+          <span class="tag" style="cursor:pointer" data-id="${m.id}" data-status="${m.status_cartao}" data-nome="${esc(m.nome)}" data-obs="${esc(m.obs_cartao||'')}" onclick="abrirObsCartao(this)">✏️ Observação</span>
         </div>
       </div>`).join('');
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
@@ -2526,12 +2589,21 @@ async function atualizarStatusCartaoAdmin(id, status_cartao) {
   } catch (e) { toast('erro', e.message); }
 }
 
-function abrirObsCartao(id, statusAtual, obsAtual) {
-  const obs = prompt('Observação para o motorista (aparece na tela dele):', obsAtual || '');
-  if (obs === null) return;
-  API.atualizarCartao(id, { status_cartao: statusAtual, obs_cartao: obs })
-    .then(() => { toast('ok', 'Observação salva!'); carregarCartoesAdmin(); })
-    .catch(e => toast('erro', e.message));
+function abrirObsCartao(el) {
+  v('oc-id').value = el.dataset.id;
+  v('oc-status').value = el.dataset.status;
+  v('oc-texto').value = el.dataset.obs || '';
+  document.getElementById('oc-nome-mot').textContent = el.dataset.nome;
+  abrirModal('m-obs-cartao');
+}
+
+async function salvarObsCartao() {
+  try {
+    await API.atualizarCartao(v('oc-id').value, { status_cartao: v('oc-status').value, obs_cartao: v('oc-texto').value.trim() });
+    fechar('m-obs-cartao');
+    toast('ok', 'Observação enviada!');
+    carregarCartoesAdmin();
+  } catch (e) { toast('erro', e.message); }
 }
 
 // ── ESPELHOS DE PAGAMENTO (motorista vê os seus) ───────────

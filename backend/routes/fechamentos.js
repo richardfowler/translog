@@ -416,7 +416,7 @@ router.delete('/espelhos/:id', autenticar, adminOuOperador, async (req, res) => 
 module.exports = router;
 
 // ══════════════════ CONTEÚDO EDITÁVEL (Treinamentos, Política de Valores, Sobre a Empresa) ══════════════════
-const CHAVES_CONTEUDO = ['treinamentos', 'politica_valores', 'sobre_empresa'];
+const CHAVES_CONTEUDO = ['treinamentos', 'sobre_empresa', 'politica_valores_last', 'politica_valores_first', 'politica_valores_xd'];
 
 // GET /api/conteudo/:chave — qualquer usuário autenticado pode ler
 router.get('/conteudo/:chave', autenticar, async (req, res) => {

@@ -234,6 +234,19 @@ router.patch('/feedbacks/:id/status', autenticar, adminOuOperador, async (req, r
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
+router.patch('/feedbacks/:id/resposta', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const { resposta } = req.body;
+    if (!resposta || !resposta.trim()) return res.status(400).json({ erro: 'Escreva uma resposta.' });
+    const f = await one(
+      `UPDATE feedbacks SET resposta=$1, respondido_em=NOW() WHERE id=$2 RETURNING *, respondido_em::text`,
+      [resposta.trim(), req.params.id]
+    );
+    if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
+    res.json(f);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
 // ════════════════════════════════════
 //  TABELA DE VALORES
 // ════════════════════════════════════
