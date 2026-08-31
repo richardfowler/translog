@@ -14,7 +14,7 @@
   --bg:           #F8FAFC;
   --card:         #FFFFFF;
   --surface:      #F8FAFC;
-  --border:       #E2E8F0;
+  --border:       #CBD5E1;
   --hover:        #F1F5F9;
 
   /* Texto */
@@ -618,3 +618,37 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .slide-story-dot.ativo{background:var(--brand-green);width:24px;border-radius:4px}
 .slide-story-hint{text-align:center;font-size:11.5px;color:var(--txt-muted);margin-top:8px;display:flex;align-items:center;justify-content:center;gap:5px}
 .slide-story-hint [data-lucide]{width:13px;height:13px}
+
+/* ═══════════════ MOTION DESIGN — microinterações de hover ═══════════════ */
+.modulo-card{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .35s ease}
+.modulo-card:hover{transform:translateY(-6px) scale(1.02) rotate(-.3deg);box-shadow:var(--shadow-float)}
+.modulo-card img{transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.modulo-card:hover img{transform:scale(1.06)}
+.modulo-card-num{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.modulo-card:hover .modulo-card-num{transform:scale(1.15) rotate(8deg)}
+
+.valor-card{transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .28s ease,border-color .28s ease}
+.valor-card:hover{transform:translateY(-4px) scale(1.015);box-shadow:var(--shadow-md);border-color:var(--brand-green)}
+.valor-card-ic{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.valor-card:hover .valor-card-ic{transform:scale(1.15) rotate(-6deg)}
+
+.empresa-selo{transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
+.empresa-selo:hover{transform:translateY(-5px) scale(1.03);box-shadow:var(--shadow-float)}
+.empresa-selo img{transition:transform .35s ease}
+.empresa-selo:hover img{transform:scale(1.08) rotate(-3deg)}
+
+.empresa-galeria-item{transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease}
+.empresa-galeria-item:hover{transform:translateY(-4px) scale(1.03);box-shadow:var(--shadow-float);z-index:2}
+
+.timeline-card{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.timeline-card:hover{transform:translateX(4px);box-shadow:var(--shadow-md);border-color:var(--brand-green)}
+
+.card-destaque{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.card-destaque:hover{transform:translateY(-8px) scale(1.02)!important}
+
+.slide-dot,.tab{transition:all .25s cubic-bezier(.34,1.56,.64,1)}
+.tab:hover:not(.ativo){transform:translateY(-1px)}
+
+/* ═══════════════ MOTION DESIGN — formas decorativas flutuantes ═══════════════ */
+.decor-blob{position:absolute;border-radius:50%;pointer-events:none;z-index:0;filter:blur(2px);opacity:.5}
+.secao-decorada{position:relative;overflow:visible}

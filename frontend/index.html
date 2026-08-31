@@ -558,7 +558,9 @@
       </div>
     </section>
 
-    <section id="s-treinamentos" class="sec">
+    <section id="s-treinamentos" class="sec secao-decorada">
+      <div class="decor-blob" id="blob-a" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
+      <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px">Escolha um módulo para ver o passo a passo completo, direto do material oficial.</p>
       <div class="slide-story" id="story-treinamentos"></div>
@@ -571,13 +573,15 @@
     </section>
 
     <!-- POLÍTICA DE VALORES (motorista) -->
-    <section id="s-politica-valores" class="sec">
+    <section id="s-politica-valores" class="sec secao-decorada">
+      <div class="decor-blob" id="blob-a" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
+      <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="file-text"></i> Política de Valores</h2>
 
       <!-- Passo 1: escolher a operação -->
       <div id="pv-grupos">
         <p style="font-size:13px;color:var(--txt-sec);margin-bottom:12px">Escolha sua operação para ver a política de valores completa.</p>
-        <div class="grid-modulos">
+        <div class="grid-modulos" id="grid-politica-grupos">
           <div class="modulo-card" onclick="abrirPoliticaGrupo('last')" style="aspect-ratio:16/9">
             <img src="/img/slides/brasilia-1.jpg" alt="Last">
             <div class="modulo-card-overlay"><div class="modulo-card-titulo">Last</div><div class="modulo-card-sub"><i data-lucide="file-text"></i> Política completa · 7 slides</div></div>
@@ -607,7 +611,9 @@
     </section>
 
     <!-- SOBRE A EMPRESA (motorista) -->
-    <section id="s-sobre-empresa" class="sec">
+    <section id="s-sobre-empresa" class="sec secao-decorada">
+      <div class="decor-blob" id="blob-a" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
+      <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="building-2"></i> Sobre a Empresa</h2>
 
       <div class="slide-story" id="story-empresa"></div>
@@ -632,8 +638,8 @@
       <div class="tabs" id="tabs-cartoes">
         <button class="tab ativo" onclick="tabCartoes(this,'')">Todos</button>
         <button class="tab" onclick="tabCartoes(this,'nao_iniciado')">Não iniciado</button>
-        <button class="tab" onclick="tabCartoes(this,'em_envio')">Em Envio</button>
         <button class="tab" onclick="tabCartoes(this,'em_analise')">Em Análise</button>
+        <button class="tab" onclick="tabCartoes(this,'em_envio')">Em Envio</button>
         <button class="tab" onclick="tabCartoes(this,'enviado')">Enviado</button>
       </div>
       <div id="lista-cartoes-admin" class="cards"></div>

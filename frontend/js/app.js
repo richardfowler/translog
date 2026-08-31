@@ -2073,6 +2073,7 @@ async function carregarConteudoTimeline(chave, elId, vazio) {
 const carregarTreinamentos    = () => {
   carregarModulosTreinamento();
   animarModulosGrid();
+  iniciarParalaxeDecorativa('s-treinamentos');
   criarSlideStory('story-treinamentos', MODULOS_TREINAMENTO.map((m, i) => ({
     imagem: `/img/slides/${m.id}-2.jpg`,
     numero: `Módulo ${i + 1} de ${MODULOS_TREINAMENTO.length}`,
@@ -2084,11 +2085,26 @@ const carregarTreinamentos    = () => {
 function carregarPoliticaValores() {
   document.getElementById('pv-grupos').style.display = '';
   document.getElementById('pv-detalhe').style.display = 'none';
+  animarModulosGrid('grid-politica-grupos');
+  iniciarParalaxeDecorativa('s-politica-valores');
+}
+
+// Troca horizontal entre duas telas dentro da mesma seção (fade + translateX)
+function trocarTelaHorizontal(elSai, elEntra, direcao) {
+  const dir = direcao === 'voltar' ? -1 : 1;
+  if (!window.gsap) { elSai.style.display = 'none'; elEntra.style.display = ''; return; }
+  gsap.to(elSai, { opacity: 0, x: -24 * dir, duration: .22, ease: 'power1.in', onComplete: () => {
+    elSai.style.display = 'none';
+    elSai.style.transform = ''; elSai.style.opacity = '';
+    elEntra.style.display = '';
+    gsap.fromTo(elEntra, { opacity: 0, x: 32 * dir }, { opacity: 1, x: 0, duration: .4, ease: 'power2.out' });
+  }});
 }
 
 function abrirPoliticaGrupo(grupo) {
-  document.getElementById('pv-grupos').style.display = 'none';
-  document.getElementById('pv-detalhe').style.display = '';
+  const grupos = document.getElementById('pv-grupos');
+  const detalhe = document.getElementById('pv-detalhe');
+  trocarTelaHorizontal(grupos, detalhe, 'avancar');
 
   const btnSlidesWrap = document.getElementById('pv-btn-slides-wrap');
   const storyEl = document.getElementById('story-politica');
@@ -2116,8 +2132,9 @@ function abrirPoliticaGrupo(grupo) {
 }
 
 function fecharPoliticaGrupo() {
-  document.getElementById('pv-grupos').style.display = '';
-  document.getElementById('pv-detalhe').style.display = 'none';
+  const grupos = document.getElementById('pv-grupos');
+  const detalhe = document.getElementById('pv-detalhe');
+  trocarTelaHorizontal(detalhe, grupos, 'voltar');
 }
 
 // ── ANIMAÇÕES DE SCROLL REUTILIZÁVEIS (GSAP + ScrollTrigger) ──
@@ -2176,8 +2193,19 @@ function criarSlideStory(containerId, cenas, modo) {
       onUpdate: self => {
         const idx = Math.min(cenaEls.length - 1, Math.round(self.progress * (cenaEls.length - 1)));
         if (idx === idxAtual) return;
+        const anterior = idxAtual;
+        const indoParaFrente = idx > anterior;
         idxAtual = idx;
-        cenaEls.forEach((el, i) => gsap.to(el, { opacity: i === idx ? 1 : 0, duration: .35, overwrite: true }));
+        cenaEls.forEach((el, i) => {
+          if (i === idx) {
+            gsap.fromTo(el, { opacity: 0, xPercent: indoParaFrente ? 8 : -8, scale: 1.03 },
+              { opacity: 1, xPercent: 0, scale: 1, duration: .55, ease: 'power2.out', overwrite: true });
+          } else if (i === anterior) {
+            gsap.to(el, { opacity: 0, xPercent: indoParaFrente ? -8 : 8, scale: .97, duration: .4, ease: 'power2.in', overwrite: true });
+          } else {
+            gsap.set(el, { opacity: 0, xPercent: 0, scale: 1 });
+          }
+        });
         dotEls.forEach((d, i) => d.classList.toggle('ativo', i === idx));
       }
     }));
@@ -2202,18 +2230,43 @@ function animarItensTimeline(containerSelector) {
     ScrollTrigger.refresh();
   });
 }
-function animarModulosGrid() {
+function animarModulosGrid(gridId) {
   if (!window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger);
   requestAnimationFrame(() => {
-    const grid = document.getElementById('grid-modulos-treinamento');
+    const grid = document.getElementById(gridId || 'grid-modulos-treinamento');
     if (!grid) return;
     const cards = grid.querySelectorAll('.modulo-card');
     if (!cards.length) return;
-    gsap.set(cards, { opacity: 0, y: 28, scale: .96 });
+
+    cards.forEach(card => {
+      const img = card.querySelector('img');
+      const num = card.querySelector('.modulo-card-num');
+      const titulo = card.querySelector('.modulo-card-titulo');
+      const sub = card.querySelector('.modulo-card-sub');
+      gsap.set(card, { opacity: 0, y: 32 });
+      if (img) gsap.set(img, { scale: 1.18 });
+      if (num) gsap.set(num, { opacity: 0, scale: .3 });
+      if (titulo) gsap.set(titulo, { opacity: 0, y: 14 });
+      if (sub) gsap.set(sub, { opacity: 0, y: 14 });
+    });
+
     stGenericos.push(ScrollTrigger.create({
       trigger: grid, start: 'top 90%', once: true,
-      onEnter: () => gsap.to(cards, { opacity: 1, y: 0, scale: 1, duration: .55, stagger: .1, ease: 'back.out(1.5)' }),
+      onEnter: () => {
+        cards.forEach((card, i) => {
+          const img = card.querySelector('img');
+          const num = card.querySelector('.modulo-card-num');
+          const titulo = card.querySelector('.modulo-card-titulo');
+          const sub = card.querySelector('.modulo-card-sub');
+          const tl = gsap.timeline({ delay: i * .12 });
+          tl.to(card, { opacity: 1, y: 0, duration: .5, ease: 'power2.out' });
+          if (img) tl.to(img, { scale: 1, duration: .7, ease: 'power2.out' }, '<');
+          if (num) tl.to(num, { opacity: 1, scale: 1, duration: .4, ease: 'back.out(2)' }, '-=.3');
+          if (titulo) tl.to(titulo, { opacity: 1, y: 0, duration: .35, ease: 'power2.out' }, '-=.2');
+          if (sub) tl.to(sub, { opacity: 1, y: 0, duration: .35, ease: 'power2.out' }, '-=.2');
+        });
+      },
     }));
     ScrollTrigger.refresh();
   });
@@ -2262,16 +2315,27 @@ function abrirSlideViewerGenerico(imagens, titulo) {
   document.getElementById('slide-viewer-overlay').style.display = 'flex';
   document.body.style.overflow = 'hidden';
 }
-function renderSlideAtual() {
-  document.getElementById('sv-img').src = slideState.imagens[slideState.atual];
-  document.getElementById('sv-contador').textContent = `${slideState.atual + 1} / ${slideState.imagens.length}`;
-  document.getElementById('sv-prev').disabled = slideState.atual === 0;
-  document.getElementById('sv-next').disabled = slideState.atual === slideState.imagens.length - 1;
-  document.querySelectorAll('#sv-dots .slide-dot').forEach((d, i) => d.classList.toggle('ativo', i === slideState.atual));
+function renderSlideAtual(direcao) {
+  const img = document.getElementById('sv-img');
+  const trocar = () => {
+    img.src = slideState.imagens[slideState.atual];
+    document.getElementById('sv-contador').textContent = `${slideState.atual + 1} / ${slideState.imagens.length}`;
+    document.getElementById('sv-prev').disabled = slideState.atual === 0;
+    document.getElementById('sv-next').disabled = slideState.atual === slideState.imagens.length - 1;
+    document.querySelectorAll('#sv-dots .slide-dot').forEach((d, i) => d.classList.toggle('ativo', i === slideState.atual));
+  };
+  if (window.gsap && direcao) {
+    gsap.to(img, { opacity: 0, xPercent: direcao === 'next' ? -6 : 6, duration: .18, ease: 'power1.in', onComplete: () => {
+      trocar();
+      gsap.fromTo(img, { opacity: 0, xPercent: direcao === 'next' ? 6 : -6 }, { opacity: 1, xPercent: 0, duration: .32, ease: 'power2.out' });
+    }});
+  } else {
+    trocar();
+  }
 }
-function slideProximo()   { if (slideState.atual < slideState.imagens.length - 1) { slideState.atual++; renderSlideAtual(); } }
-function slideAnterior()  { if (slideState.atual > 0) { slideState.atual--; renderSlideAtual(); } }
-function irParaSlide(i)   { slideState.atual = i; renderSlideAtual(); }
+function slideProximo()   { if (slideState.atual < slideState.imagens.length - 1) { slideState.atual++; renderSlideAtual('next'); } }
+function slideAnterior()  { if (slideState.atual > 0) { slideState.atual--; renderSlideAtual('prev'); } }
+function irParaSlide(i)   { const dir = i > slideState.atual ? 'next' : 'prev'; slideState.atual = i; renderSlideAtual(dir); }
 function fecharSlideViewer() {
   document.getElementById('slide-viewer-overlay').style.display = 'none';
   document.body.style.overflow = '';
@@ -2292,7 +2356,42 @@ function carregarGaleriaEmpresa() {
     <div class="empresa-galeria-item" onclick="abrirLightbox('/img/empresa/${f.src}.jpg')">
       <img src="/img/empresa/${f.src}.jpg" alt="${esc(f.alt)}" loading="lazy">
     </div>`).join('');
+  iniciarParalaxeImagens('#empresa-galeria img');
 }
+
+// Paralaxe sutil: a imagem se desloca um pouco mais devagar/rápido que o scroll dentro do seu quadro
+function iniciarParalaxeImagens(seletor) {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  requestAnimationFrame(() => {
+    document.querySelectorAll(seletor).forEach(img => {
+      gsap.set(img, { scale: 1.18 });
+      stGenericos.push(ScrollTrigger.create({
+        trigger: img, start: 'top bottom', end: 'bottom top', scrub: .8,
+        onUpdate: self => gsap.set(img, { yPercent: (self.progress - .5) * 14 }),
+      }));
+    });
+    ScrollTrigger.refresh();
+  });
+}
+
+// Paralaxe das formas decorativas de fundo (drift leve ao rolar)
+function iniciarParalaxeDecorativa(secaoId) {
+  if (!window.gsap || !window.ScrollTrigger) return;
+  gsap.registerPlugin(ScrollTrigger);
+  requestAnimationFrame(() => {
+    const secao = document.getElementById(secaoId);
+    if (!secao) return;
+    secao.querySelectorAll('.decor-blob').forEach((blob, i) => {
+      const velocidade = i % 2 === 0 ? .18 : -.14;
+      stGenericos.push(ScrollTrigger.create({
+        trigger: secao, start: 'top bottom', end: 'bottom top', scrub: .8,
+        onUpdate: self => gsap.set(blob, { y: self.progress * 260 * velocidade, rotate: self.progress * 20 * velocidade }),
+      }));
+    });
+  });
+}
+
 function abrirLightbox(src) {
   document.getElementById('lightbox-img').src = src;
   document.getElementById('lightbox-overlay').style.display = 'flex';
@@ -2416,6 +2515,7 @@ function iniciarAnimacoesSobreEmpresa() {
 
   stSobreEmpresa.forEach(t => t.kill());
   stSobreEmpresa = [];
+  iniciarParalaxeDecorativa('s-sobre-empresa');
 
   requestAnimationFrame(() => {
     const secao = document.getElementById('s-sobre-empresa');
@@ -2519,7 +2619,7 @@ async function carregarCartaoMot() {
   el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
   try {
     const { status_cartao, obs_cartao } = await API.meuCartao(S.user.id);
-    const etapas = ['nao_iniciado', 'em_envio', 'em_analise', 'enviado'];
+    const etapas = ['nao_iniciado', 'em_analise', 'em_envio', 'enviado'];
     const idxAtual = etapas.indexOf(status_cartao);
 
     const passos = `<div style="display:flex;align-items:center;gap:6px;margin:14px 0 18px">
@@ -2536,7 +2636,11 @@ async function carregarCartaoMot() {
     el.innerHTML = `
       <span class="badge ${status_cartao}" style="margin-bottom:8px">${lCartao(status_cartao)}</span>
       ${passos}
-      ${obs_cartao ? `<div class="alerta ok">${esc(obs_cartao)}</div>` : ''}
+      <div style="display:flex;gap:10px;align-items:flex-start;background:var(--verde-dim);border-left:3px solid var(--brand-green);border-radius:0 var(--rs) var(--rs) 0;padding:12px 14px;margin-bottom:4px">
+        <i data-lucide="clock" style="width:16px;height:16px;color:var(--brand-green);flex-shrink:0;margin-top:1px"></i>
+        <div style="font-size:12.5px;color:var(--txt);line-height:1.5">O prazo para receber o cartão é de no máximo <strong>10 dias</strong>. Em caso de imprevisto, você será notificado.</div>
+      </div>
+      ${obs_cartao ? `<div class="alerta ok" style="margin-top:10px">${esc(obs_cartao)}</div>` : ''}
       <p style="font-size:12px;color:var(--txt-sec);margin-top:14px">Em caso de dúvida sobre o processo do seu cartão, fale com o administrador pela aba Dúvidas ou Feedbacks.</p>`;
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
@@ -2562,8 +2666,8 @@ async function carregarCartoesAdmin() {
           <select onchange="atualizarStatusCartaoAdmin('${m.id}', this.value)" style="font-size:12px;padding:6px 8px;border-radius:var(--rx);border:1px solid var(--border);background:var(--surface)">
             <option value="">Mudar status…</option>
             <option value="nao_iniciado" ${m.status_cartao==='nao_iniciado'?'disabled':''}>Não iniciado</option>
-            <option value="em_envio" ${m.status_cartao==='em_envio'?'disabled':''}>Em processo de envio</option>
             <option value="em_analise" ${m.status_cartao==='em_analise'?'disabled':''}>Em análise</option>
+            <option value="em_envio" ${m.status_cartao==='em_envio'?'disabled':''}>Em processo de envio</option>
             <option value="enviado" ${m.status_cartao==='enviado'?'disabled':''}>Enviado</option>
           </select>
           <span class="tag" style="cursor:pointer" data-id="${m.id}" data-status="${m.status_cartao}" data-nome="${esc(m.nome)}" data-obs="${esc(m.obs_cartao||'')}" onclick="abrirObsCartao(this)">✏️ Observação</span>
