@@ -476,6 +476,8 @@ async function initSchema() {
 
     // Vincula o motorista a uma das operações + status do cadastro PagBem
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS id_operacao UUID REFERENCES operacoes(id)`);
+    // Carroceria deixou de ser obrigatória no cadastro do veículo
+    await client.query(`ALTER TABLE veiculos ALTER COLUMN tipo_carroceria DROP NOT NULL`);
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS status_pagbem TEXT NOT NULL DEFAULT 'nao_iniciado'`);
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS obs_pagbem TEXT`);
 
@@ -568,6 +570,8 @@ async function initSchema() {
         UNIQUE(id_motorista, mes_ref)
       )
     `);
+    // Liga um lançamento financeiro automático a cada fechamento aprovado (evita duplicar)
+    await client.query(`ALTER TABLE financeiro ADD COLUMN IF NOT EXISTS id_fechamento UUID REFERENCES fechamentos(id)`);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS fechamento_itens (

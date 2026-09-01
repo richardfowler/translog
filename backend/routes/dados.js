@@ -42,7 +42,7 @@ router.post('/veiculos', autenticar, async (req, res) => {
     if (req.user.perfil !== 'motorista' && !['admin','operador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    if (!id_motorista || !placa || !modelo || !tipo_veiculo || !tipo_carroceria) {
+    if (!id_motorista || !placa || !modelo || !tipo_veiculo) {
       return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
     }
     const placaLimpa = placa.toUpperCase().replace(/\s/g,'');
@@ -51,7 +51,7 @@ router.post('/veiculos', autenticar, async (req, res) => {
     const v = await one(
       `INSERT INTO veiculos (id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [id_motorista, placaLimpa, modelo.trim(), ano||null, tipo_veiculo, tipo_carroceria]
+      [id_motorista, placaLimpa, modelo.trim(), ano||null, tipo_veiculo, tipo_carroceria||null]
     );
     res.status(201).json(v);
   } catch (e) {

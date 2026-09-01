@@ -323,6 +323,21 @@ router.patch('/fechamentos/:id/status', autenticar, adminOuOperador, async (req,
       [status, obs_admin || null, req.user.id, req.params.id]
     );
     if (!atualizado) return res.status(404).json({ erro: 'Fechamento não encontrado.' });
+
+    // Aprovado → cria (ou atualiza) o lançamento correspondente em Financeiro, pra aparecer no Meu Faturamento
+    if (status === 'aprovado') {
+      const jaExiste = await one('SELECT id FROM financeiro WHERE id_fechamento = $1', [atualizado.id]);
+      if (jaExiste) {
+        await run('UPDATE financeiro SET valor=$1 WHERE id=$2', [atualizado.valor_total, jaExiste.id]);
+      } else {
+        await run(
+          `INSERT INTO financeiro (tipo, categoria, descricao, valor, data, id_motorista, status, id_fechamento)
+           VALUES ('receita','Fechamento de rotas',$1,$2,CURRENT_DATE,$3,'pendente',$4)`,
+          [`Fechamento ${atualizado.mes_ref}`, atualizado.valor_total, atualizado.id_motorista, atualizado.id]
+        );
+      }
+    }
+
     res.json(atualizado);
   } catch (e) {
     console.error('PATCH /fechamentos/:id/status:', e.message);
