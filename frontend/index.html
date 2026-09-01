@@ -507,7 +507,7 @@
         <div class="grid-2">
           <div class="campo"><label>Número da CNH</label><input type="text" id="cf-cnh"></div>
           <div class="campo"><label>Categoria</label>
-            <select id="cf-cnh-cat"><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option></select>
+            <select id="cf-cnh-cat"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="AB">AB</option><option value="AC">AC</option><option value="AD">AD</option><option value="AE">AE</option></select>
           </div>
         </div>
         <div class="grid-2">
@@ -517,7 +517,7 @@
       </div>
 
       <div class="bloco">
-        <div class="bloco-titulo">🚛 Veículo</div>
+        <div class="bloco-titulo">🚛 Veículos</div>
         <div id="cf-veiculo-existente"></div>
         <div id="cf-veiculo-form">
           <div class="grid-2">
@@ -526,16 +526,10 @@
           </div>
           <div class="grid-3">
             <div class="campo"><label>Ano</label><input type="number" id="cf-ano" min="1980" max="2030"></div>
-            <div class="campo"><label>Tipo</label>
+            <div class="campo" style="grid-column:span 2"><label>Tipo</label>
               <select id="cf-tipo-veiculo">
                 <option value="utilitario">Utilitário</option><option value="van">Van</option>
                 <option value="caminhao">Caminhão</option><option value="bitruck">Bitruck</option><option value="carreta">Carreta</option><option value="outros">Outros</option>
-              </select>
-            </div>
-            <div class="campo"><label>Carroceria</label>
-              <select id="cf-tipo-carroceria">
-                <option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option>
-                <option value="frigorifico">Frigorífico</option><option value="graneleiro">Graneleiro</option><option value="porta_carro">Porta-carro</option><option value="outros">Outros</option>
               </select>
             </div>
           </div>
@@ -781,7 +775,7 @@
     <div class="sub-titulo">📄 Documentação</div>
     <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
       <div class="campo"><label>Número CNH</label><input type="text" id="mm-cnh"></div>
-      <div class="campo"><label>Cat.</label><select id="mm-cat"><option>C</option><option>D</option><option>E</option><option>B</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select></div>
+      <div class="campo"><label>Cat.</label><select id="mm-cat"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select></div>
     </div>
     <div class="grid-2">
       <div class="campo"><label>Validade CNH</label><input type="date" id="mm-cnh-val"></div>
@@ -805,10 +799,7 @@
       <div class="campo"><label>Ano</label><input type="number" id="mv-ano" min="1970" max="2026"></div>
     </div>
     <div class="campo"><label>Modelo *</label><input type="text" id="mv-modelo"></div>
-    <div class="grid-2">
-      <div class="campo"><label>Tipo *</label><select id="mv-tipo"><option value="caminhao">Caminhão</option><option value="carreta">Carreta</option><option value="bitruck">Bitruck</option><option value="van">Van</option><option value="utilitario">Utilitário</option><option value="outros">Outros</option></select></div>
-      <div class="campo"><label>Carroceria *</label><select id="mv-car"><option value="bau">Baú</option><option value="sider">Sider</option><option value="grade_baixa">Grade Baixa</option><option value="frigorifico">Frigorífico</option><option value="graneleiro">Graneleiro</option><option value="porta_carro">Porta-Carro</option><option value="outros">Outros</option></select></div>
-    </div>
+    <div class="campo"><label>Tipo *</label><select id="mv-tipo"><option value="caminhao">Caminhão</option><option value="carreta">Carreta</option><option value="bitruck">Bitruck</option><option value="van">Van</option><option value="utilitario">Utilitário</option><option value="outros">Outros</option></select></div>
     <div id="mv-erro" class="alerta erro" style="display:none"></div>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-vei')">Cancelar</button><button class="btn primario" onclick="salvarVei()">Salvar</button></div>
   </div>
@@ -980,6 +971,16 @@
     <h3 style="font-size:18px;font-weight:800;margin-bottom:8px">Sair do sistema?</h3>
     <p style="color:var(--txt-sec);font-size:14px;margin-bottom:20px">Você voltará para a tela de login.</p>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-sair')">Cancelar</button><button class="btn vermelho" onclick="confirmarSair()">Sair</button></div>
+  </div>
+</div>
+
+<!-- Modal de confirmação genérico (substitui os confirm() nativos do navegador) -->
+<div class="modal-overlay" id="m-confirmar" style="display:none" onclick="fecharSe(event,'m-confirmar')">
+  <div class="modal" style="max-width:380px;text-align:center">
+    <div style="font-size:36px;margin-bottom:10px" id="mc-icone">❓</div>
+    <h3 style="font-size:17px;font-weight:800;margin-bottom:8px" id="mc-titulo">Confirmar ação?</h3>
+    <p style="color:var(--txt-sec);font-size:13.5px;margin-bottom:20px;line-height:1.5" id="mc-texto"></p>
+    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-confirmar')" id="mc-cancelar">Cancelar</button><button class="btn primario" id="mc-ok">Confirmar</button></div>
   </div>
 </div>
 

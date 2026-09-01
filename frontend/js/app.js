@@ -426,6 +426,19 @@ function lPerfil(p) {
 }
 function confirmarSair() { API.remToken(); S.user = null; location.reload(); }
 
+// Modal de confirmação genérico — substitui window.confirm() nativo
+function confirmarAcao({ titulo = 'Confirmar ação?', texto = '', icone = '❓', textoOk = 'Confirmar', perigo = false, aoConfirmar }) {
+  document.getElementById('mc-icone').textContent = icone;
+  document.getElementById('mc-titulo').textContent = titulo;
+  document.getElementById('mc-texto').textContent = texto;
+  const btnOk = document.getElementById('mc-ok');
+  btnOk.textContent = textoOk;
+  btnOk.className = perigo ? 'btn vermelho' : 'btn primario';
+  btnOk.onclick = () => { fechar('m-confirmar'); aoConfirmar(); };
+  abrirModal('m-confirmar');
+}
+
+
 function toggleOlho(id) {
   const el = document.getElementById(id);
   el.type  = el.type === 'password' ? 'text' : 'password';
@@ -749,7 +762,7 @@ async function carregarVei() {
           <div><div class="card-nome">🚛 ${esc(v.placa)} – ${esc(v.modelo)}</div><div class="card-sub">👤 ${esc(v.motorista_nome||'–')}</div></div>
           ${v.ano ? `<span class="tag">${v.ano}</span>` : ''}
         </div>
-        <div class="card-meta"><span class="tag">${lVei(v.tipo_veiculo)}</span><span class="tag">${lCar(v.tipo_carroceria)}</span></div>
+        <div class="card-meta"><span class="tag">${lVei(v.tipo_veiculo)}</span></div>
       </div>`).join('');
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
   finally { pEnd(); }
@@ -775,7 +788,6 @@ async function salvarVei() {
       modelo:          v('mv-modelo').value.trim(),
       ano:             v('mv-ano').value || undefined,
       tipo_veiculo:    v('mv-tipo').value,
-      tipo_carroceria: v('mv-car').value,
     });
     fecharModal('m-vei');
     toast('ok','Veículo cadastrado!');
@@ -952,7 +964,12 @@ async function salvarFin() {
   } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
 }
 async function pagarFin(id) { try { await API.statusFin(id,'pago'); toast('ok','Marcado como pago!'); carregarFin(); } catch (e) { toast('erro',e.message); } }
-async function delFin(id) { if (!confirm('Remover lançamento?')) return; try { await API.delFin(id); toast('ok','Removido.'); carregarFin(); } catch (e) { toast('erro',e.message); } }
+async function delFin(id) {
+  confirmarAcao({
+    titulo: 'Remover lançamento?', texto: 'Essa ação não pode ser desfeita.', icone: '🗑️', textoOk: 'Remover', perigo: true,
+    aoConfirmar: async () => { try { await API.delFin(id); toast('ok','Removido.'); carregarFin(); } catch (e) { toast('erro',e.message); } }
+  });
+}
 
 // ── FECHAMENTOS (admin — revisão dos envios dos motoristas) ──
 async function tabFech(btn, status) {
@@ -1007,8 +1024,11 @@ async function abrirDetalheFechamento(id) {
             ${it.comprovante_pedagio ? `<div class="card-meta"><a href="${it.comprovante_pedagio}" target="_blank" class="tag" style="text-decoration:none">📎 Ver comprovante</a></div>` : ''}
           </div>`).join('') || '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota.</p>'}
       </div>
-      ${f.status === 'reprovado' && f.obs_admin ? `<div class="alerta erro" style="margin-top:14px">Motivo: ${esc(f.obs_admin)}</div>` : ''}
-      <div id="mfe-obs-campo" class="campo" style="margin-top:14px;display:none"><label>Motivo da reprovação</label><input type="text" id="mfe-obs"></div>
+      ${f.obs_admin && (f.status === 'reprovado' || f.status === 'aprovado') ? `
+        <div class="alerta ${f.status === 'reprovado' ? 'erro' : 'ok'}" style="margin-top:14px">
+          ${f.status === 'reprovado' ? 'Motivo da reprovação' : 'Observação'}: ${esc(f.obs_admin)}
+        </div>` : ''}
+      <div id="mfe-obs-campo" class="campo" style="margin-top:14px;display:none"><label id="mfe-obs-label">Observação</label><input type="text" id="mfe-obs"></div>
       <div id="mfe-erro" class="alerta erro" style="display:none;margin-top:10px"></div>`;
 
     const acoes = document.getElementById('mfe-acoes');
@@ -1017,8 +1037,8 @@ async function abrirDetalheFechamento(id) {
         <button class="btn primario" onclick="avancarStatusFechamento('${f.id}','em_analise')">🔍 Colocar em Análise</button>`;
     } else if (f.status === 'em_analise') {
       acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>
-        <button class="btn" style="background:var(--verm);color:#fff" onclick="mostrarCampoObs('${f.id}')">❌ Reprovar</button>
-        <button class="btn primario" onclick="avancarStatusFechamento('${f.id}','aprovado')">✅ Aprovar</button>`;
+        <button class="btn" style="background:var(--verm);color:#fff" onclick="mostrarCampoObs('${f.id}','reprovar')">❌ Reprovar</button>
+        <button class="btn primario" onclick="mostrarCampoObs('${f.id}','aprovar')">✅ Aprovar</button>`;
     } else {
       acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>`;
     }
@@ -1028,24 +1048,34 @@ async function abrirDetalheFechamento(id) {
   finally { pEnd(); }
 }
 
-function mostrarCampoObs(id) {
+function mostrarCampoObs(id, modo) {
   document.getElementById('mfe-obs-campo').style.display = '';
   const acoes = document.getElementById('mfe-acoes');
-  acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Cancelar</button>
-    <button class="btn" style="background:var(--verm);color:#fff" onclick="avancarStatusFechamento('${id}','reprovado')">Confirmar Reprovação</button>`;
+  if (modo === 'reprovar') {
+    document.getElementById('mfe-obs-label').textContent = 'Motivo da reprovação (obrigatório)';
+    v('mfe-obs').placeholder = 'Explique por que o valor não foi aceito…';
+    acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Cancelar</button>
+      <button class="btn" style="background:var(--verm);color:#fff" onclick="avancarStatusFechamento('${id}','reprovado')">Confirmar Reprovação</button>`;
+  } else {
+    document.getElementById('mfe-obs-label').textContent = 'Observação (opcional)';
+    v('mfe-obs').placeholder = 'Algum comentário para o motorista…';
+    acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Cancelar</button>
+      <button class="btn primario" onclick="avancarStatusFechamento('${id}','aprovado')">Confirmar Aprovação</button>`;
+  }
 }
 
 async function avancarStatusFechamento(id, status) {
   const erroEl = document.getElementById('mfe-erro');
   if (erroEl) erroEl.style.display = 'none';
   try {
-    const obs_admin = status === 'reprovado' ? v('mfe-obs').value.trim() : undefined;
+    const campoObs = document.getElementById('mfe-obs');
+    const obs_admin = campoObs ? campoObs.value.trim() : undefined;
     if (status === 'reprovado' && !obs_admin) {
       erroEl.textContent = 'Informe o motivo da reprovação.';
       erroEl.style.display = '';
       return;
     }
-    await API.statusFech(id, { status, obs_admin });
+    await API.statusFech(id, { status, obs_admin: obs_admin || undefined });
     fechar('m-fech-det');
     toast('ok', 'Fechamento atualizado!');
     carregarFechamentos();
@@ -1660,17 +1690,14 @@ async function carregarConfigMot() {
     v('cf-tox').value      = m.validade_toxicologico ? m.validade_toxicologico.split('T')[0] : '';
 
     const veicDiv  = document.getElementById('cf-veiculo-existente');
-    const veicForm = document.getElementById('cf-veiculo-form');
     if (m.veiculos && m.veiculos.length) {
       veicDiv.innerHTML = m.veiculos.map(v2 => `
         <div class="card" style="margin-bottom:10px">
           <div class="card-h"><div class="card-nome">🚛 ${esc(v2.placa)} – ${esc(v2.modelo)}</div></div>
-          <div class="card-meta"><span class="tag">${lVei(v2.tipo_veiculo)}</span><span class="tag">${lCar(v2.tipo_carroceria)}</span></div>
+          <div class="card-meta"><span class="tag">${lVei(v2.tipo_veiculo)}</span>${v2.ano ? `<span class="tag">${v2.ano}</span>` : ''}</div>
         </div>`).join('');
-      veicForm.style.display = 'none';
     } else {
       veicDiv.innerHTML = '<p style="font-size:13px;color:var(--txt-sec);margin-bottom:10px">Nenhum veículo cadastrado ainda.</p>';
-      veicForm.style.display = '';
     }
   } catch (e) {
     document.getElementById('cf-erro').textContent = e.message;
@@ -1718,16 +1745,16 @@ async function salvarVeiculoConfig() {
   const placa = v('cf-placa').value.trim();
   const modelo = v('cf-modelo').value.trim();
   const tipo_veiculo = v('cf-tipo-veiculo').value;
-  const tipo_carroceria = v('cf-tipo-carroceria').value;
-  if (!placa || !modelo || !tipo_veiculo || !tipo_carroceria) {
-    erroEl.textContent = 'Preencha placa, modelo, tipo e carroceria.';
+  if (!placa || !modelo || !tipo_veiculo) {
+    erroEl.textContent = 'Preencha placa, modelo e tipo.';
     erroEl.style.display = '';
     return;
   }
   try {
-    await API.criarVei({ id_motorista: S.user.id, placa, modelo, ano: v('cf-ano').value || undefined, tipo_veiculo, tipo_carroceria });
-    okEl.textContent = '✅ Veículo cadastrado!';
+    await API.criarVei({ id_motorista: S.user.id, placa, modelo, ano: v('cf-ano').value || undefined, tipo_veiculo });
+    okEl.textContent = '✅ Veículo cadastrado! Pode adicionar outro se tiver mais um.';
     okEl.style.display = '';
+    limpar(['cf-placa','cf-modelo','cf-ano']);
     carregarConfigMot();
   } catch (e) {
     erroEl.textContent = e.message;
@@ -1889,8 +1916,9 @@ async function carregarFechamentoAtual() {
     document.getElementById('calc-total').textContent = moeda(fech.valor_total);
 
     const obsEl = document.getElementById('calc-obs-admin');
-    if (fech.status === 'reprovado' && fech.obs_admin) {
-      obsEl.textContent = '❌ Motivo da reprovação: ' + fech.obs_admin;
+    if (fech.obs_admin && (fech.status === 'reprovado' || fech.status === 'aprovado')) {
+      obsEl.className = fech.status === 'reprovado' ? 'alerta erro' : 'alerta ok';
+      obsEl.textContent = (fech.status === 'reprovado' ? '❌ Motivo da reprovação: ' : '✅ Observação do administrador: ') + fech.obs_admin;
       obsEl.style.display = '';
     } else {
       obsEl.style.display = 'none';
@@ -1959,20 +1987,25 @@ async function adicionarItemFechamento() {
 }
 
 async function removerItemFechamento(id) {
-  if (!confirm('Remover esta rota do fechamento?')) return;
-  try {
-    await API.delItemFech(id);
-    carregarFechamentoAtual();
-  } catch (e) { toast('erro', e.message); }
+  confirmarAcao({
+    titulo: 'Remover rota?', texto: 'Essa rota será removida do fechamento.', icone: '🗑️', textoOk: 'Remover', perigo: true,
+    aoConfirmar: async () => { try { await API.delItemFech(id); carregarFechamentoAtual(); } catch (e) { toast('erro', e.message); } }
+  });
 }
 
 async function enviarFechamentoAtual() {
-  if (!confirm('Enviar este fechamento para análise do administrador? Depois de enviado você não poderá mais editar as rotas.')) return;
-  try {
-    await API.enviarFech(fechamentoAtualId);
-    toast('ok', 'Fechamento enviado para análise!');
-    carregarFechamentoAtual();
-  } catch (e) { toast('erro', e.message); }
+  confirmarAcao({
+    titulo: 'Enviar fechamento?',
+    texto: 'Depois de enviado você não poderá mais editar as rotas deste mês.',
+    icone: '📤', textoOk: 'Enviar',
+    aoConfirmar: async () => {
+      try {
+        await API.enviarFech(fechamentoAtualId);
+        toast('ok', 'Fechamento enviado para análise!');
+        carregarFechamentoAtual();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
 }
 
 // ── CONTEÚDO PARA MOTORISTAS (Treinamentos / Política de Valores / Sobre a Empresa) ──
@@ -2142,14 +2175,17 @@ let stGenericos = [];
 
 // ── SLIDE STORY — imagem+texto fixos na tela, trocando conforme o scroll ──
 // cenas: [{ imagem, numero, titulo, texto }]. Gera o HTML e ancora a animação.
+// ── SLIDE STORY — carrossel automático (sem travar o scroll, sem voltar ao subir) ──
+// cenas: [{ imagem, numero, titulo, texto }]. Avança sozinho; pausa ao passar o mouse.
 function criarSlideStory(containerId, cenas, modo) {
   const container = document.getElementById(containerId);
   if (!container || !cenas || !cenas.length) return;
+  if (container._slideStoryInterval) clearInterval(container._slideStoryInterval);
 
   container.innerHTML = `
     <div class="slide-story-pin${modo === 'slide' ? ' modo-slide' : ''}">
       ${cenas.map((c, i) => `
-        <div class="slide-story-cena" data-idx="${i}">
+        <div class="slide-story-cena${i === 0 ? ' ativa' : ''}" data-idx="${i}" style="opacity:${i === 0 ? 1 : 0}">
           <img src="${c.imagem}" alt="${esc(c.titulo)}">
           <div class="slide-story-overlay">
             ${c.numero ? `<div class="slide-story-num">${esc(c.numero)}</div>` : ''}
@@ -2158,60 +2194,34 @@ function criarSlideStory(containerId, cenas, modo) {
           </div>
         </div>`).join('')}
     </div>
-    <div class="slide-story-dots">${cenas.map(() => `<div class="slide-story-dot"></div>`).join('')}</div>
-    <div class="slide-story-hint"><i data-lucide="mouse-pointer-2"></i> Continue rolando para ver os próximos</div>`;
+    <div class="slide-story-dots">${cenas.map((_, i) => `<div class="slide-story-dot${i === 0 ? ' ativo' : ''}" data-i="${i}"></div>`).join('')}</div>`;
 
-  if (window.lucide) lucide.createIcons();
-  if (!window.gsap || !window.ScrollTrigger) {
-    // Sem a biblioteca de animação: mostra a primeira cena de forma estática, sem travar a rolagem.
-    container.querySelector('.slide-story-cena')?.style.setProperty('opacity', '1');
-    container.querySelector('.slide-story-dot')?.classList.add('ativo');
-    return;
+  const cenaEls = container.querySelectorAll('.slide-story-cena');
+  const dotEls  = container.querySelectorAll('.slide-story-dot');
+  if (!cenaEls.length) return;
+
+  let idxAtual = 0;
+  let intervalId = null;
+
+  function irPara(idx) {
+    cenaEls[idxAtual]?.classList.remove('ativa');
+    if (cenaEls[idxAtual]) cenaEls[idxAtual].style.opacity = '0';
+    dotEls[idxAtual]?.classList.remove('ativo');
+    idxAtual = idx;
+    cenaEls[idxAtual]?.classList.add('ativa');
+    if (cenaEls[idxAtual]) cenaEls[idxAtual].style.opacity = '1';
+    dotEls[idxAtual]?.classList.add('ativo');
   }
-  gsap.registerPlugin(ScrollTrigger);
+  function avancar() { irPara((idxAtual + 1) % cenaEls.length); }
+  function iniciarAutoPlay() { if (!intervalId && cenaEls.length > 1) { intervalId = setInterval(avancar, 4000); container._slideStoryInterval = intervalId; } }
+  function pararAutoPlay() { clearInterval(intervalId); intervalId = null; }
 
-  requestAnimationFrame(() => {
-    const cenaEls = container.querySelectorAll('.slide-story-cena');
-    const dotEls  = container.querySelectorAll('.slide-story-dot');
-    const pinEl   = container.querySelector('.slide-story-pin');
-    if (!cenaEls.length) return;
+  dotEls.forEach(d => d.addEventListener('click', () => { pararAutoPlay(); irPara(parseInt(d.dataset.i)); iniciarAutoPlay(); }));
+  container.addEventListener('mouseenter', pararAutoPlay);
+  container.addEventListener('mouseleave', iniciarAutoPlay);
 
-    gsap.set(cenaEls, { opacity: 0 });
-    gsap.set(cenaEls[0], { opacity: 1 });
-    dotEls[0]?.classList.add('ativo');
-
-    const distanciaPorCena = Math.max(320, window.innerHeight * 0.7);
-    let idxAtual = 0;
-
-    stGenericos.push(ScrollTrigger.create({
-      trigger: container,
-      start: 'top top+=' + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topbar')) || 64),
-      end: () => '+=' + (distanciaPorCena * (cenaEls.length - 1)),
-      pin: pinEl,
-      pinSpacing: true,
-      scrub: .6,
-      onUpdate: self => {
-        const idx = Math.min(cenaEls.length - 1, Math.round(self.progress * (cenaEls.length - 1)));
-        if (idx === idxAtual) return;
-        const anterior = idxAtual;
-        const indoParaFrente = idx > anterior;
-        idxAtual = idx;
-        cenaEls.forEach((el, i) => {
-          if (i === idx) {
-            gsap.fromTo(el, { opacity: 0, xPercent: indoParaFrente ? 8 : -8, scale: 1.03 },
-              { opacity: 1, xPercent: 0, scale: 1, duration: .55, ease: 'power2.out', overwrite: true });
-          } else if (i === anterior) {
-            gsap.to(el, { opacity: 0, xPercent: indoParaFrente ? -8 : 8, scale: .97, duration: .4, ease: 'power2.in', overwrite: true });
-          } else {
-            gsap.set(el, { opacity: 0, xPercent: 0, scale: 1 });
-          }
-        });
-        dotEls.forEach((d, i) => d.classList.toggle('ativo', i === idx));
-      }
-    }));
-
-    ScrollTrigger.refresh();
-  });
+  // Passa sozinho, sem depender de detectar scroll/posição na tela
+  iniciarAutoPlay();
 }
 
 function animarItensTimeline(containerSelector) {
