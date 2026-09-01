@@ -5,6 +5,47 @@ const { one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador } = require('../middleware/auth');
 
 // GET /api/motoristas
+// GET /api/motoristas/exportar — admin: baixa a relação de motoristas em CSV (abre direto no Excel)
+router.get('/motoristas/exportar', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const dados = await all(`
+      SELECT m.nome, m.cpf, m.telefone, m.email, m.cidade_base, m.status,
+             m.tipo_motorista, m.preferencia_pagamento,
+             o.nome AS operacao, d.numero_cnh, d.categoria_cnh,
+             d.validade_cnh::text, d.validade_toxicologico::text,
+             m.criado_em::text
+      FROM motoristas m
+      LEFT JOIN operacoes o ON o.id = m.id_operacao
+      LEFT JOIN documentos d ON d.id_motorista = m.id
+      ORDER BY m.nome
+    `);
+
+    const cab = ['Nome','CPF','Telefone','E-mail','Cidade','Status','Tipo','Preferência de Pagamento','Operação','CNH','Categoria CNH','Validade CNH','Validade Toxicológico','Cadastrado em'];
+    const linhaCSV = arr => arr.map(v => {
+      const s = (v === null || v === undefined) ? '' : String(v);
+      return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(';');
+
+    const linhas = [linhaCSV(cab)];
+    dados.forEach(m => linhas.push(linhaCSV([
+      m.nome, m.cpf, m.telefone, m.email || '', m.cidade_base, m.status,
+      m.tipo_motorista, m.preferencia_pagamento, m.operacao || '',
+      m.numero_cnh || '', m.categoria_cnh || '',
+      m.validade_cnh ? m.validade_cnh.slice(0,10) : '',
+      m.validade_toxicologico ? m.validade_toxicologico.slice(0,10) : '',
+      m.criado_em ? m.criado_em.slice(0,10) : '',
+    ])));
+
+    const csv = '\uFEFF' + linhas.join('\r\n'); // BOM garante acentos corretos no Excel
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="motoristas_${new Date().toISOString().slice(0,10)}.csv"`);
+    res.send(csv);
+  } catch (e) {
+    console.error('GET /motoristas/exportar:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
 router.get('/motoristas', autenticar, async (req, res) => {
   try {
     if (req.user.perfil === 'motorista') {
@@ -51,6 +92,7 @@ router.get('/motoristas', autenticar, async (req, res) => {
     params.push(parseInt(limit), offset);
     const dados = await all(
       `SELECT m.id, m.nome, m.cpf, m.telefone, m.email, m.cidade_base, m.status,
+              m.tipo_motorista, m.dias_esporadico,
               m.criado_em::text,
               d.validade_cnh::text, d.validade_toxicologico::text,
               v.placa, v.modelo, v.tipo_veiculo
@@ -130,8 +172,8 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
     const campos = [];
     const vals   = [];
     const lista  = req.user.perfil === 'motorista'
-      ? ['telefone','email','cidade_base','cep','endereco']
-      : ['nome','telefone','email','cidade_base','cep','endereco','status','id_operacao'];
+      ? ['telefone','email','cidade_base','cep','endereco','preferencia_pagamento','tipo_motorista','dias_esporadico','obs_esporadico']
+      : ['nome','telefone','email','cidade_base','cep','endereco','status','id_operacao','preferencia_pagamento','tipo_motorista','dias_esporadico','obs_esporadico','obs_admin_esporadico'];
 
     lista.forEach(c => {
       if (req.body[c] !== undefined) {
@@ -205,7 +247,32 @@ router.get('/motoristas/:id/cartao', autenticar, async (req, res) => {
     if (req.user.perfil === 'motorista' && req.user.id !== id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    const m = await one('SELECT status_pagbem AS status_cartao, obs_pagbem AS obs_cartao FROM motoristas WHERE id = $1', [id]);
+    const m = await one(
+      `SELECT status_pagbem AS status_cartao, obs_pagbem AS obs_cartao,
+              cartao_foto_frente, cartao_confirmado_em::text
+       FROM motoristas WHERE id = $1`, [id]
+    );
+    if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    res.json(m);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// PATCH /api/motoristas/:id/cartao/confirmar — motorista confirma recebimento (com foto obrigatória)
+router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (req.user.perfil === 'motorista' && req.user.id !== id) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
+    const { foto } = req.body;
+    if (!foto) return res.status(400).json({ erro: 'Envie a foto da frente do cartão.' });
+    const m = await one(
+      `UPDATE motoristas SET cartao_foto_frente=$1, cartao_confirmado_em=NOW(), atualizado_em=NOW()
+       WHERE id=$2 RETURNING id, cartao_foto_frente, cartao_confirmado_em::text`,
+      [foto, id]
+    );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(m);
   } catch (e) {
@@ -249,6 +316,68 @@ router.get('/cartoes', autenticar, adminOuOperador, async (req, res) => {
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
+});
+
+// PATCH /api/motoristas/:id/treinamento-logistic — motorista envia foto do treinamento do app Logistic
+router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (req.user.perfil === 'motorista' && req.user.id !== id) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
+    const { foto } = req.body;
+    if (!foto) return res.status(400).json({ erro: 'Envie a foto do treinamento.' });
+    const m = await one(
+      `UPDATE motoristas SET foto_treinamento_logistic=$1, foto_treinamento_enviada_em=NOW(), atualizado_em=NOW()
+       WHERE id=$2 RETURNING id, foto_treinamento_enviada_em::text`,
+      [foto, id]
+    );
+    if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    res.json(m);
+  } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ── TREINAMENTOS: progresso por módulo (motorista marca, admin acompanha) ──
+const MODULOS_VALIDOS = ['inicio', 'epis', 'patio', 'pnr', 'extravios'];
+
+// GET /api/treinamentos/progresso — o próprio motorista vê o que já viu
+router.get('/treinamentos/progresso', autenticar, async (req, res) => {
+  try {
+    const rows = await all('SELECT modulo_id FROM treinamento_progresso WHERE id_motorista = $1', [req.user.id]);
+    res.json({ modulos_vistos: rows.map(r => r.modulo_id), total_modulos: MODULOS_VALIDOS.length });
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// POST /api/treinamentos/progresso — marca um módulo como visto
+router.post('/treinamentos/progresso', autenticar, async (req, res) => {
+  try {
+    const { modulo_id } = req.body;
+    if (!MODULOS_VALIDOS.includes(modulo_id)) return res.status(400).json({ erro: 'Módulo inválido.' });
+    await run(
+      `INSERT INTO treinamento_progresso (id_motorista, modulo_id) VALUES ($1,$2)
+       ON CONFLICT (id_motorista, modulo_id) DO NOTHING`,
+      [req.user.id, modulo_id]
+    );
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// GET /api/treinamentos/progresso-todos — admin: visão geral de todos os motoristas
+router.get('/treinamentos/progresso-todos', autenticar, adminOuOperador, async (req, res) => {
+  try {
+    const rows = await all(`
+      SELECT m.id, m.nome, m.cpf,
+        COALESCE(COUNT(tp.modulo_id) FILTER (WHERE tp.modulo_id IS NOT NULL), 0)::int AS modulos_vistos
+      FROM motoristas m
+      LEFT JOIN treinamento_progresso tp ON tp.id_motorista = m.id
+      WHERE m.status = 'aprovado'
+      GROUP BY m.id, m.nome, m.cpf
+      ORDER BY m.nome
+    `);
+    res.json(rows.map(r => ({ ...r, total_modulos: MODULOS_VALIDOS.length, completo: r.modulos_vistos >= MODULOS_VALIDOS.length })));
+  } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
 module.exports = router;

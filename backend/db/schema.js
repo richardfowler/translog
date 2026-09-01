@@ -486,8 +486,7 @@ async function initSchema() {
     if (opCount.rows[0].n === 0) {
       const seed = await client.query(`
         INSERT INTO operacoes (nome, local, escala, horario_manha, horario_tarde, sla_minimo, regras) VALUES
-        ('First', 'A definir pelo administrador', '6 dias por semana, folgas intercaladas', 'Início às 07h00', 'Início às 13h30', 'Mínimo 90% da rota entregue', 'Pedágios pagos à parte · Adiantamento de até 80% semanal'),
-        ('XD',    'A definir pelo administrador', '6 dias por semana, folgas intercaladas', 'Início às 07h00', 'Início às 13h30', 'Mínimo 90% da rota entregue', 'Pedágios pagos à parte · Adiantamento de até 80% semanal')
+        ('First', 'A definir pelo administrador', '6 dias por semana, folgas intercaladas', 'Início às 07h00', 'Início às 13h30', 'Mínimo 90% da rota entregue', 'Pedágios pagos à parte · Adiantamento de até 80% semanal')
         RETURNING id, nome
       `);
       for (const op of seed.rows) {
@@ -610,7 +609,6 @@ async function initSchema() {
     const seedConteudo = [
       ['politica_valores_last', POLITICA_VALORES],
       ['politica_valores_first', ''],
-      ['politica_valores_xd', ''],
       ['treinamentos', TREINAMENTOS],
       ['sobre_empresa', SOBRE_EMPRESA],
     ];
@@ -639,6 +637,45 @@ async function initSchema() {
       `UPDATE config SET valor = REPLACE(valor, 'PagBem', 'Cartão'), atualizado_em = NOW()
        WHERE chave IN ('politica_valores_last','treinamentos') AND valor LIKE '%PagBem%'`
     );
+
+    // ── Cartão: confirmação de recebimento pelo motorista (com foto obrigatória) ──
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cartao_foto_frente TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cartao_confirmado_em TIMESTAMPTZ`);
+
+    // ── Treinamentos: progresso por módulo, visível pro motorista e pro admin ──
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS treinamento_progresso (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_motorista  UUID NOT NULL REFERENCES motoristas(id) ON DELETE CASCADE,
+        modulo_id     TEXT NOT NULL,
+        visualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE(id_motorista, modulo_id)
+      )
+    `);
+    // Comprovante do treinamento externo (app Logistic) + aviso de bloqueio
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS foto_treinamento_logistic TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS foto_treinamento_enviada_em TIMESTAMPTZ`);
+
+    // ── Preferência de pagamento do motorista (quinzenal ou semanal) ──
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS preferencia_pagamento TEXT NOT NULL DEFAULT 'quinzenal'`);
+
+    // ── Feedback: setor de destino ──
+    await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS setor TEXT NOT NULL DEFAULT 'operacao'`);
+
+    // ── Motorista esporádico (dias avulsos, com observação e resposta do admin) ──
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS tipo_motorista TEXT NOT NULL DEFAULT 'regular'`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS dias_esporadico TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS obs_esporadico TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS obs_admin_esporadico TEXT`);
+
+    // ── Remove a operação XD (mantém o motorista sem operação, admin reatribui) ──
+    const xdR = await client.query("SELECT id FROM operacoes WHERE nome = 'XD'");
+    const xd = xdR.rows[0];
+    if (xd) {
+      await client.query('UPDATE motoristas SET id_operacao = NULL WHERE id_operacao = $1', [xd.id]);
+      await client.query('DELETE FROM operacao_valores WHERE id_operacao = $1', [xd.id]);
+      await client.query('DELETE FROM operacoes WHERE id = $1', [xd.id]);
+    }
 
     await client.query('COMMIT');
     console.log('✅ Schema PostgreSQL inicializado.');

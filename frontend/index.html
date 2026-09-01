@@ -145,6 +145,7 @@
       <li><a class="mi admin-only" onclick="ir('operacoes-admin')"><i data-lucide="briefcase"></i> Operações</a></li>
       <li><a class="mi admin-only" onclick="ir('tabela-valores')"><i data-lucide="clipboard-list"></i> Tabela de Valores</a></li>
       <li><a class="mi" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
+      <li><a class="mi admin-only" onclick="ir('treinamentos-admin')"><i data-lucide="graduation-cap"></i> Treinamentos</a></li>
       <li><a class="mi admin-only" onclick="ir('cartoes-admin')"><i data-lucide="credit-card"></i> Cartões</a></li>
       <li><a class="mi motorista-only" onclick="ir('calculadora')"><i data-lucide="banknote"></i> Valores das Rotas</a></li>
       <li><a class="mi motorista-only" onclick="ir('operacao')"><i data-lucide="route"></i> Minha Operação</a></li>
@@ -176,7 +177,6 @@
         <div class="stats" id="stats-grid">
           <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','Last')"><span class="stat-ic"><i data-lucide="users"></i></span><div class="stat-v lima" id="st-last">–</div><div class="stat-l">Ativos · Last</div></div>
           <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','First')"><span class="stat-ic"><i data-lucide="medal"></i></span><div class="stat-v lima" id="st-first">–</div><div class="stat-l">Ativos · First</div></div>
-          <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','XD')"><span class="stat-ic"><i data-lucide="shuffle"></i></span><div class="stat-v lima" id="st-xd">–</div><div class="stat-l">Ativos · XD</div></div>
           <div class="stat alerta" onclick="irMotoristasFiltrado('pendente')"><span class="stat-ic"><i data-lucide="hourglass"></i></span><div class="stat-v laranja" id="st-pend">–</div><div class="stat-l">Pendentes</div></div>
           <div class="stat" onclick="irMotoristasFiltrado('inativo')"><span class="stat-ic"><i data-lucide="ban"></i></span><div class="stat-v" id="st-inat">–</div><div class="stat-l">Inativos</div></div>
         </div>
@@ -251,7 +251,10 @@
     <section id="s-motoristas" class="sec">
       <div class="sec-header">
         <h2 class="titulo">Motoristas</h2>
-        <button class="btn primario sm" onclick="abrirMot()">+ Novo</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost sm" onclick="exportarMotoristasCSV()"><i data-lucide="download"></i> Exportar</button>
+          <button class="btn primario sm" onclick="abrirMot()">+ Novo</button>
+        </div>
       </div>
       <div class="tabs" id="tabs-mot">
         <button class="tab ativo" onclick="tabMot(this,'')">Todos</button>
@@ -537,6 +540,32 @@
         </div>
       </div>
 
+      <div class="bloco">
+        <div class="bloco-titulo">💳 Preferência de Pagamento</div>
+        <div class="campo">
+          <label>Como você prefere receber?</label>
+          <select id="cf-pref-pgto" onchange="mostrarExplicacaoPgto()">
+            <option value="quinzenal">Quinzenal</option>
+            <option value="semanal">Semanal (adiantamento)</option>
+          </select>
+        </div>
+        <div id="pref-pgto-explicacao" style="font-size:12.5px;color:var(--txt-sec);line-height:1.6;background:var(--surface);border-radius:var(--rs);padding:12px 14px"></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">📅 Motorista Esporádico</div>
+        <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:10px">Se você não roda todos os dias da escala fixa, ative essa opção e informe os dias que pretende rodar.</p>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:12px">
+          <input type="checkbox" id="cf-esporadico" onchange="toggleCampoEsporadico()" style="width:16px;height:16px">
+          <span style="font-size:13.5px;font-weight:600">Sou motorista esporádico</span>
+        </label>
+        <div id="campo-dias-esporadico" style="display:none">
+          <div class="campo"><label>Dias que pretende rodar</label><input type="text" id="cf-dias-esp" placeholder="Ex: sábados e domingos, ou 05/09, 12/09…"></div>
+          <div class="campo"><label>Observação (opcional)</label><textarea id="cf-obs-esp" rows="2" placeholder="Algum detalhe a mais…" style="width:100%;font-family:var(--font);font-size:14px;padding:12px 14px;border-radius:var(--rs);border:1.5px solid var(--border);background:var(--surface);color:var(--txt);resize:vertical"></textarea></div>
+        </div>
+        <div id="resposta-admin-esp" style="display:none;margin-top:10px"></div>
+      </div>
+
       <div id="cf-erro" class="alerta erro" style="display:none"></div>
       <div id="cf-ok" class="alerta ok" style="display:none"></div>
       <button class="btn primario" onclick="salvarConfigMot()">💾 Salvar alterações</button>
@@ -557,7 +586,20 @@
       <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px">Escolha um módulo para ver o passo a passo completo, direto do material oficial.</p>
+
+      <div class="bloco" style="border-left:3px solid var(--verm);background:var(--verm-dim);margin:14px 0">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <i data-lucide="alert-triangle" style="width:22px;height:22px;color:var(--verm);flex-shrink:0;margin-top:2px"></i>
+          <div style="flex:1">
+            <div style="font-weight:700;font-size:14px;color:var(--txt);margin-bottom:4px">Envie o comprovante do treinamento do App Logistic</div>
+            <p style="font-size:12.5px;color:var(--txt-sec);line-height:1.5;margin-bottom:10px">Envie uma foto confirmando que você concluiu o treinamento dentro do aplicativo Logistic. <strong>Se o treinamento não for feito, você não conseguirá mais rodar.</strong></p>
+            <div id="bloco-foto-treino-logistic"></div>
+          </div>
+        </div>
+      </div>
+
       <div class="slide-story" id="story-treinamentos"></div>
+      <div id="treino-progresso-mot"></div>
       <div class="grid-modulos" id="grid-modulos-treinamento"></div>
       <hr class="sep">
       <div class="bloco-titulo">Resumo em texto</div>
@@ -582,9 +624,6 @@
           </div>
           <div class="modulo-card" onclick="abrirPoliticaGrupo('first')" style="aspect-ratio:16/9;background:linear-gradient(135deg,var(--brand-blue),#1E293B);display:flex;align-items:center;justify-content:center">
             <div class="modulo-card-overlay" style="position:static;background:none"><div class="modulo-card-titulo">First</div><div class="modulo-card-sub"><i data-lucide="file-text"></i> Ver política</div></div>
-          </div>
-          <div class="modulo-card" onclick="abrirPoliticaGrupo('xd')" style="aspect-ratio:16/9;background:linear-gradient(135deg,var(--brand-blue),#1E293B);display:flex;align-items:center;justify-content:center">
-            <div class="modulo-card-overlay" style="position:static;background:none"><div class="modulo-card-titulo">XD</div><div class="modulo-card-sub"><i data-lucide="file-text"></i> Ver política</div></div>
           </div>
         </div>
       </div>
@@ -616,7 +655,7 @@
         <div class="empresa-selo"><img src="/img/empresa/selo-46-anos.jpg" alt="46 anos"><div class="empresa-selo-num">46</div><div class="empresa-selo-txt">Anos de história</div></div>
         <div class="empresa-selo"><img src="/img/empresa/selo-lugar-incrivel-2025.jpg" alt="Selo Lugar Incrível para Trabalhar 2025"><div class="empresa-selo-num">TOP 3</div><div class="empresa-selo-txt">Lugar incrível pra trabalhar · 2025</div></div>
         <div class="empresa-selo"><div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px"><i data-lucide="map-pin" style="width:26px;height:26px"></i></div><div class="empresa-selo-num">14</div><div class="empresa-selo-txt">Regiões atendidas · Last</div></div>
-        <div class="empresa-selo"><div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px"><i data-lucide="truck" style="width:26px;height:26px"></i></div><div class="empresa-selo-num">3</div><div class="empresa-selo-txt">Operações · Last, First, XD</div></div>
+        <div class="empresa-selo"><div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px"><i data-lucide="truck" style="width:26px;height:26px"></i></div><div class="empresa-selo-num">2</div><div class="empresa-selo-txt">Operações · Last e First</div></div>
       </div>
 
       <div class="empresa-galeria" id="empresa-galeria"></div>
@@ -639,6 +678,13 @@
       <div id="lista-cartoes-admin" class="cards"></div>
     </section>
 
+    <!-- TREINAMENTOS (admin — progresso de cada motorista) -->
+    <section id="s-treinamentos-admin" class="sec">
+      <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Acompanhe se cada motorista concluiu os 5 módulos de treinamento.</p>
+      <div id="lista-treinamentos-admin" class="cards"></div>
+    </section>
+
     <section id="s-operacoes-admin" class="sec">
       <div class="sec-header">
         <h2 class="titulo">🗂️ Operações</h2>
@@ -655,7 +701,6 @@
         <button class="tab ativo" onclick="tabConteudo(this,'treinamentos')">Treinamentos</button>
         <button class="tab" onclick="tabConteudo(this,'politica_valores_last')">Política · Last</button>
         <button class="tab" onclick="tabConteudo(this,'politica_valores_first')">Política · First</button>
-        <button class="tab" onclick="tabConteudo(this,'politica_valores_xd')">Política · XD</button>
         <button class="tab" onclick="tabConteudo(this,'sobre_empresa')">Sobre a Empresa</button>
       </div>
       <textarea id="conteudo-texto" rows="14" style="width:100%;font-family:var(--font);font-size:14px;padding:14px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--txt);resize:vertical" placeholder="Deixe em branco ou escreva o conteúdo que os motoristas vão ver…"></textarea>
@@ -782,6 +827,12 @@
       <div class="campo"><label>Validade Toxicológico</label><input type="date" id="mm-tox"></div>
     </div>
     <hr class="sep">
+    <div class="sub-titulo" id="mm-esp-titulo" style="display:none">📅 Motorista Esporádico</div>
+    <div id="mm-esp-bloco" style="display:none;background:var(--lar-dim);border-radius:var(--rs);padding:12px 14px;margin-bottom:14px">
+      <div style="font-size:12.5px;color:var(--txt)"><strong>Dias informados:</strong> <span id="mm-esp-dias"></span></div>
+      <div id="mm-esp-obs-mot" style="font-size:12.5px;color:var(--txt-sec);margin-top:4px"></div>
+      <div class="campo" style="margin-top:10px;margin-bottom:0"><label>Sua resposta para o motorista</label><input type="text" id="mm-esp-resposta" placeholder="Ex: Combinado, pode rodar nesses dias."></div>
+    </div>
     <div class="sub-titulo">🔑 Senha de acesso (opcional)</div>
     <div class="campo"><label>Senha</label><input type="password" id="mm-senha" placeholder="Mínimo 8 caracteres"></div>
     <div id="mm-erro" class="alerta erro" style="display:none"></div>
@@ -925,7 +976,10 @@
   <div class="modal">
     <div class="modal-h"><h3>Novo <span>Feedback</span></h3><button class="btn-x" onclick="fechar('m-fb')">✕</button></div>
     <div class="campo admin-only"><label>Motorista *</label><select id="mfb-mot"></select></div>
-    <div class="campo"><label>Tipo *</label><select id="mfb-tipo"><option value="elogio">👍 Elogio</option><option value="reclamacao">👎 Reclamação</option><option value="sugestao">💡 Sugestão</option><option value="ocorrencia">🚨 Ocorrência</option></select></div>
+    <div class="grid-2">
+      <div class="campo"><label>Tipo *</label><select id="mfb-tipo"><option value="elogio">👍 Elogio</option><option value="reclamacao">👎 Reclamação</option><option value="sugestao">💡 Sugestão</option><option value="ocorrencia">🚨 Ocorrência</option></select></div>
+      <div class="campo"><label>Setor *</label><select id="mfb-setor"><option value="operacao">🚚 Operação</option><option value="captacao">🧲 Captação</option><option value="financeiro">💰 Financeiro</option></select></div>
+    </div>
     <div class="campo"><label>Mensagem *</label><textarea id="mfb-msg" rows="4" placeholder="Descreva com detalhes…"></textarea></div>
     <div id="mfb-erro" class="alerta erro" style="display:none"></div>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-fb')">Cancelar</button><button class="btn primario" onclick="salvarFb()">Enviar</button></div>

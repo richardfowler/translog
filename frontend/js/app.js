@@ -109,27 +109,28 @@ new MutationObserver(mutations => {
 }).observe(document.body, { childList: true, subtree: true });
 
 // ── INIT ──────────────────────────────────────────────────
+// Dropzones de upload (arrastar-e-soltar) — função global, reutilizável em qualquer tela
+function configurarDropzone(dropId, inputId) {
+  const drop = document.getElementById(dropId);
+  const input = document.getElementById(inputId);
+  if (!drop || !input) return;
+  ['dragover', 'dragenter'].forEach(evt => drop.addEventListener(evt, e => {
+    e.preventDefault(); e.stopPropagation(); drop.classList.add('dragover');
+  }));
+  ['dragleave', 'dragend'].forEach(evt => drop.addEventListener(evt, e => {
+    e.preventDefault(); e.stopPropagation(); drop.classList.remove('dragover');
+  }));
+  drop.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation();
+    drop.classList.remove('dragover');
+    if (e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event('change'));
+    }
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  // Dropzones de upload (arrastar-e-soltar)
-  function configurarDropzone(dropId, inputId) {
-    const drop = document.getElementById(dropId);
-    const input = document.getElementById(inputId);
-    if (!drop || !input) return;
-    ['dragover', 'dragenter'].forEach(evt => drop.addEventListener(evt, e => {
-      e.preventDefault(); e.stopPropagation(); drop.classList.add('dragover');
-    }));
-    ['dragleave', 'dragend'].forEach(evt => drop.addEventListener(evt, e => {
-      e.preventDefault(); e.stopPropagation(); drop.classList.remove('dragover');
-    }));
-    drop.addEventListener('drop', e => {
-      e.preventDefault(); e.stopPropagation();
-      drop.classList.remove('dragover');
-      if (e.dataTransfer.files.length) {
-        input.files = e.dataTransfer.files;
-        input.dispatchEvent(new Event('change'));
-      }
-    });
-  }
   configurarDropzone('drop-ci-comprovante', 'ci-comprovante');
   configurarDropzone('drop-esp-arquivo', 'esp-arquivo');
   const params   = new URLSearchParams(window.location.search);
@@ -495,7 +496,7 @@ function ir(secao) {
     calculadora:'Valores das Rotas', 'config-mot':'Configurações',
     treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
     'sobre-empresa':'Sobre a Empresa', 'operacoes-admin':'Operações',
-    'cartao-mot':'Cartões', 'cartoes-admin':'Cartões',
+    'cartao-mot':'Cartões', 'cartoes-admin':'Cartões', 'treinamentos-admin':'Treinamentos',
   };
   document.getElementById('topbar-titulo').textContent = titulos[secao] || secao;
 
@@ -519,6 +520,7 @@ function ir(secao) {
     'operacoes-admin': carregarOperacoesEConteudo,
     'cartao-mot': carregarCartaoMot,
     'cartoes-admin': carregarCartoesAdmin,
+    'treinamentos-admin': carregarTreinamentosAdmin,
   };
   if (loaders[secao]) loaders[secao]();
 }
@@ -555,7 +557,6 @@ async function carregarDash() {
     const { stats, ultimas_rotas } = await API.dashboard();
     animN('st-last',  stats.motoristas_last      || 0);
     animN('st-first', stats.motoristas_first     || 0);
-    animN('st-xd',    stats.motoristas_xd        || 0);
     animN('st-pend',  stats.motoristas_pendentes || 0);
     animN('st-inat',  stats.motoristas_inativos  || 0);
 
@@ -605,6 +606,11 @@ function irMotoristasFiltrado(status, grupo) {
   (alvo || document.querySelector('#tabs-mot .tab')).classList.add('ativo');
 }
 
+async function exportarMotoristasCSV() {
+  try { await API.exportarMotoristas(); toast('ok', 'Relação exportada!'); }
+  catch (e) { toast('erro', e.message); }
+}
+
 async function carregarMot(pag = 1) {
   S.pagMot = pag;
   const lista  = document.getElementById('lista-mot');
@@ -628,6 +634,7 @@ async function carregarMot(pag = 1) {
         <div class="card-meta">
           <span class="tag">📍 ${esc(m.cidade_base)}</span>
           ${m.placa ? `<span class="tag">🚛 ${esc(m.placa)}</span>` : ''}
+          ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:#B8791A">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
           ${alertaCnh(m.validade_cnh)}
         </div>
         <div class="card-acoes" onclick="event.stopPropagation()">
@@ -646,6 +653,8 @@ function abrirMot() {
   limpar(['mm-id','mm-nome','mm-cpf','mm-tel','mm-email','mm-cidade','mm-cnh','mm-cnh-val','mm-tox','mm-senha']);
   document.getElementById('mm-cpf').disabled = false;
   document.getElementById('mm-status-campo').style.display = 'none';
+  document.getElementById('mm-esp-titulo').style.display = 'none';
+  document.getElementById('mm-esp-bloco').style.display = 'none';
   document.getElementById('m-mot-titulo').innerHTML = 'Novo <span>Motorista</span>';
   document.getElementById('mm-erro').style.display = 'none';
   preencherSelectOperacoes();
@@ -682,6 +691,20 @@ async function editarMot(id) {
     v('mm-cat').value      = d.categoria_cnh || 'C';
     v('mm-cnh-val').value  = d.validade_cnh ? d.validade_cnh.split('T')[0] : '';
     v('mm-tox').value      = d.validade_toxicologico ? d.validade_toxicologico.split('T')[0] : '';
+
+    const espTitulo = document.getElementById('mm-esp-titulo');
+    const espBloco  = document.getElementById('mm-esp-bloco');
+    if (d.tipo_motorista === 'esporadico') {
+      espTitulo.style.display = '';
+      espBloco.style.display = '';
+      document.getElementById('mm-esp-dias').textContent = d.dias_esporadico || '—';
+      document.getElementById('mm-esp-obs-mot').textContent = d.obs_esporadico ? 'Observação do motorista: ' + d.obs_esporadico : '';
+      v('mm-esp-resposta').value = d.obs_admin_esporadico || '';
+    } else {
+      espTitulo.style.display = 'none';
+      espBloco.style.display = 'none';
+    }
+
     document.getElementById('mm-erro').style.display = 'none';
     abrirModal('m-mot');
   } catch (e) { toast('erro', e.message); }
@@ -705,6 +728,9 @@ async function salvarMot() {
     body.cpf = v('mm-cpf').value.trim();
   }
   body.id_operacao = v('mm-operacao').value || null;
+  if (document.getElementById('mm-esp-bloco').style.display !== 'none') {
+    body.obs_admin_esporadico = v('mm-esp-resposta').value.trim() || undefined;
+  }
 
   const senha = v('mm-senha').value;
   if (senha && senha.length < 8) {
@@ -1383,6 +1409,7 @@ async function carregarFb() {
     const fbs = await API.feedbacks(p);
     if (!fbs.length) { lista.innerHTML = vazio('💬','Nenhum feedback.'); return; }
     const icons = {elogio:'👍',reclamacao:'👎',sugestao:'💡',ocorrencia:'🚨'};
+    const setores = {operacao:'🚚 Operação',captacao:'🧲 Captação',financeiro:'💰 Financeiro'};
     lista.innerHTML = fbs.map(f => `
       <div class="card">
         <div class="card-h">
@@ -1390,7 +1417,7 @@ async function carregarFb() {
           <span class="badge ${f.status}">${lStatus(f.status)}</span>
         </div>
         <div class="card-body" style="margin-top:8px;padding:10px;background:var(--surface);border-radius:8px">${esc(f.mensagem)}</div>
-        <div class="card-meta"><span class="tag">📅 ${fDataH(f.criado_em)}</span></div>
+        <div class="card-meta"><span class="tag">📅 ${fDataH(f.criado_em)}</span><span class="tag">${setores[f.setor]||setores.operacao}</span></div>
         ${f.resposta ? `
           <div style="margin-top:10px;padding:10px 12px;background:var(--verde-dim);border-left:3px solid var(--brand-green);border-radius:0 8px 8px 0">
             <div style="font-size:11px;font-weight:700;color:var(--brand-green);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Resposta do administrador</div>
@@ -1418,7 +1445,7 @@ async function abrirFb() {
 async function salvarFb() {
   const erroEl=document.getElementById('mfb-erro'); erroEl.style.display='none';
   const id_motorista = S.user?.perfil==='motorista' ? S.user.id : v('mfb-mot').value;
-  try { await API.criarFb({id_motorista,tipo:v('mfb-tipo').value,mensagem:v('mfb-msg').value.trim()}); fecharModal('m-fb'); toast('ok','Feedback enviado!'); carregarFb(); }
+  try { await API.criarFb({id_motorista,tipo:v('mfb-tipo').value,setor:v('mfb-setor').value,mensagem:v('mfb-msg').value.trim()}); fecharModal('m-fb'); toast('ok','Feedback enviado!'); carregarFb(); }
   catch (e) { erroEl.textContent=e.message; erroEl.style.display=''; }
 }
 async function mudaFb(id,status) { try{await API.statusFb(id,status); carregarFb();}catch(e){toast('erro',e.message);} }
@@ -1689,6 +1716,21 @@ async function carregarConfigMot() {
     v('cf-cnh-val').value  = m.validade_cnh ? m.validade_cnh.split('T')[0] : '';
     v('cf-tox').value      = m.validade_toxicologico ? m.validade_toxicologico.split('T')[0] : '';
 
+    v('cf-pref-pgto').value = m.preferencia_pagamento || 'quinzenal';
+    mostrarExplicacaoPgto();
+
+    v('cf-esporadico').checked = m.tipo_motorista === 'esporadico';
+    v('cf-dias-esp').value = m.dias_esporadico || '';
+    v('cf-obs-esp').value  = m.obs_esporadico || '';
+    toggleCampoEsporadico();
+    const respAdminEl = document.getElementById('resposta-admin-esp');
+    if (m.obs_admin_esporadico) {
+      respAdminEl.innerHTML = `<div class="alerta ok"><strong>Resposta do administrador:</strong> ${esc(m.obs_admin_esporadico)}</div>`;
+      respAdminEl.style.display = '';
+    } else {
+      respAdminEl.style.display = 'none';
+    }
+
     const veicDiv  = document.getElementById('cf-veiculo-existente');
     if (m.veiculos && m.veiculos.length) {
       veicDiv.innerHTML = m.veiculos.map(v2 => `
@@ -1705,6 +1747,19 @@ async function carregarConfigMot() {
   }
 }
 
+function mostrarExplicacaoPgto() {
+  const el = document.getElementById('pref-pgto-explicacao');
+  if (v('cf-pref-pgto').value === 'semanal') {
+    el.innerHTML = '<strong>Semanal:</strong> você recebe até <strong>80%</strong> do valor da semana trabalhada, sempre numa <strong>quinta ou sexta-feira</strong>. Só precisa solicitar uma vez — depois disso, o adiantamento cai automaticamente toda semana. Os <strong>20%</strong> restantes ficam para o fechamento quinzenal (dia 5 ou 20).';
+  } else {
+    el.innerHTML = '<strong>Quinzenal:</strong> você recebe o valor total nos dias <strong>5 ou 20</strong> do mês seguinte, conforme o período das rotas. Como o ciclo começa a contar a partir do seu primeiro fechamento, o <strong>primeiro pagamento pode demorar até 30 dias</strong>.';
+  }
+}
+
+function toggleCampoEsporadico() {
+  document.getElementById('campo-dias-esporadico').style.display = v('cf-esporadico').checked ? '' : 'none';
+}
+
 async function salvarConfigMot() {
   const erroEl = document.getElementById('cf-erro');
   const okEl   = document.getElementById('cf-ok');
@@ -1717,6 +1772,10 @@ async function salvarConfigMot() {
       cidade_base: v('cf-cidade').value.trim(),
       cep:         v('cf-cep').value.trim()       || undefined,
       endereco:    v('cf-endereco').value.trim()  || undefined,
+      preferencia_pagamento: v('cf-pref-pgto').value,
+      tipo_motorista: v('cf-esporadico').checked ? 'esporadico' : 'regular',
+      dias_esporadico: v('cf-esporadico').checked ? (v('cf-dias-esp').value.trim() || undefined) : '',
+      obs_esporadico:  v('cf-esporadico').checked ? (v('cf-obs-esp').value.trim() || undefined) : '',
     });
     const cnh = v('cf-cnh').value.trim();
     const cnhVal = v('cf-cnh-val').value;
@@ -2104,9 +2163,9 @@ async function carregarConteudoTimeline(chave, elId, vazio) {
   }
 }
 const carregarTreinamentos    = () => {
-  carregarModulosTreinamento();
-  animarModulosGrid();
+  carregarModulosTreinamento().then(animarModulosGrid);
   iniciarParalaxeDecorativa('s-treinamentos');
+  carregarStatusTreinoLogistic();
   criarSlideStory('story-treinamentos', MODULOS_TREINAMENTO.map((m, i) => ({
     imagem: `/img/slides/${m.id}-2.jpg`,
     numero: `Módulo ${i + 1} de ${MODULOS_TREINAMENTO.length}`,
@@ -2160,7 +2219,7 @@ function abrirPoliticaGrupo(grupo) {
     storyEl.innerHTML = '';
   }
 
-  const nomes = { last: 'Last', first: 'First', xd: 'XD' };
+  const nomes = { last: 'Last', first: 'First' };
   carregarConteudoTimeline(`politica_valores_${grupo}`, 'politica-valores-conteudo', `Política de ${nomes[grupo]} ainda não publicada. Fale com o administrador.`);
 }
 
@@ -2290,18 +2349,110 @@ const MODULOS_TREINAMENTO = [
   { id: 'extravios', titulo: 'Extravios e BPP',              desc: 'Potencial extravio de pacotes',       slides: 8 },
 ];
 
-function carregarModulosTreinamento() {
+// ── ALERTA: comprovante do treinamento externo (App Logistic) ──
+async function carregarStatusTreinoLogistic() {
+  const el = document.getElementById('bloco-foto-treino-logistic');
+  if (!el) return;
+  try {
+    const m = await API.motorista(S.user.id);
+    if (m.foto_treinamento_enviada_em) {
+      el.innerHTML = `
+        <div style="display:flex;gap:10px;align-items:center">
+          <i data-lucide="check-circle-2" style="width:18px;height:18px;color:var(--brand-green);flex-shrink:0"></i>
+          <div style="font-size:12.5px;color:var(--txt)">Comprovante enviado em ${fDataH(m.foto_treinamento_enviada_em)}</div>
+          ${m.foto_treinamento_logistic ? `<img src="${m.foto_treinamento_logistic}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${m.foto_treinamento_logistic}')">` : ''}
+        </div>`;
+      if (window.lucide) lucide.createIcons();
+    } else {
+      el.innerHTML = `
+        <div class="upload-drop" id="drop-treino-logistic" onclick="document.getElementById('treino-logistic-input').click()">
+          <input type="file" id="treino-logistic-input" accept="image/*" onchange="prepararFotoTreinoLogistic(this)" style="display:none">
+          <i data-lucide="camera"></i>
+          <div class="upload-drop-txt" id="treino-logistic-nome">Clique ou arraste a foto do comprovante</div>
+        </div>
+        <button class="btn sm" style="background:var(--verm);color:#fff;margin-top:10px" onclick="enviarFotoTreinoLogistic()" id="btn-enviar-treino-logistic" disabled>Enviar comprovante</button>
+        <div id="treino-logistic-erro" class="alerta erro" style="display:none;margin-top:10px"></div>`;
+      configurarDropzone('drop-treino-logistic', 'treino-logistic-input');
+    }
+  } catch (e) { /* segue sem bloquear a tela de treinamentos */ }
+}
+
+let fotoTreinoLogisticAtual = null;
+function prepararFotoTreinoLogistic(input) {
+  const f = input.files[0];
+  if (!f) { fotoTreinoLogisticAtual = null; return; }
+  if (f.size > 5 * 1024 * 1024) {
+    toast('erro', 'Arquivo muito grande (máx. 5MB).');
+    input.value = ''; fotoTreinoLogisticAtual = null;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    fotoTreinoLogisticAtual = reader.result;
+    document.getElementById('treino-logistic-nome').textContent = f.name;
+    document.getElementById('drop-treino-logistic').classList.add('preenchido');
+    document.getElementById('btn-enviar-treino-logistic').disabled = false;
+  };
+  reader.readAsDataURL(f);
+}
+async function enviarFotoTreinoLogistic() {
+  const erroEl = document.getElementById('treino-logistic-erro');
+  erroEl.style.display = 'none';
+  if (!fotoTreinoLogisticAtual) {
+    erroEl.textContent = 'Envie a foto do comprovante.';
+    erroEl.style.display = '';
+    return;
+  }
+  try {
+    await API.enviarFotoTreinamentoLogistic(S.user.id, fotoTreinoLogisticAtual);
+    fotoTreinoLogisticAtual = null;
+    toast('ok', 'Comprovante enviado!');
+    carregarStatusTreinoLogistic();
+  } catch (e) {
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+
+async function carregarModulosTreinamento() {
   const grid = document.getElementById('grid-modulos-treinamento');
+  const progEl = document.getElementById('treino-progresso-mot');
   if (!grid) return;
-  grid.innerHTML = MODULOS_TREINAMENTO.map((m, i) => `
+
+  let vistos = [];
+  try {
+    const p = await API.progressoTreinamento();
+    vistos = p.modulos_vistos || [];
+  } catch (e) { /* segue sem progresso se a chamada falhar */ }
+
+  const pct = Math.round((vistos.length / MODULOS_TREINAMENTO.length) * 100);
+  if (progEl) {
+    progEl.innerHTML = `
+      <div class="treino-progresso-barra">
+        <div class="treino-progresso-topo">
+          <div>
+            <div style="font-weight:700;font-size:14px">${pct === 100 ? '🎉 Treinamento completo!' : 'Seu progresso'}</div>
+            <div style="font-size:12px;color:var(--txt-sec)">${vistos.length} de ${MODULOS_TREINAMENTO.length} módulos vistos</div>
+          </div>
+          <div class="treino-progresso-pct">${pct}%</div>
+        </div>
+        <div class="treino-progresso-trilha"><div class="treino-progresso-preenchido" style="width:${pct}%"></div></div>
+      </div>`;
+  }
+
+  grid.innerHTML = MODULOS_TREINAMENTO.map((m, i) => {
+    const visto = vistos.includes(m.id);
+    return `
     <div class="modulo-card" onclick="abrirSlideViewerModulo('${m.id}', ${m.slides}, '${esc(m.titulo)}')">
+      ${visto ? '<div class="modulo-card-check"><i data-lucide="check"></i></div>' : ''}
       <img src="/img/slides/${m.id}-2.jpg" alt="${esc(m.titulo)}" loading="lazy">
       <div class="modulo-card-num">${i + 1}</div>
       <div class="modulo-card-overlay">
         <div class="modulo-card-titulo">${esc(m.titulo)}</div>
         <div class="modulo-card-sub"><i data-lucide="presentation"></i> ${m.slides} slides · ${esc(m.desc)}</div>
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
 let slideState = { imagens: [], atual: 0 };
@@ -2310,6 +2461,9 @@ function abrirSlideViewerModulo(id, total, titulo) {
   const imagens = [];
   for (let i = 1; i <= total; i++) imagens.push(`/img/slides/${id}-${i}.jpg`);
   abrirSlideViewerGenerico(imagens, titulo);
+  if (S.user?.perfil === 'motorista') {
+    API.marcarModuloVisto(id).then(() => carregarModulosTreinamento()).catch(() => {});
+  }
 }
 function abrirSlideViewerPolitica() {
   const imagens = [];
@@ -2628,7 +2782,7 @@ async function carregarCartaoMot() {
   const el = document.getElementById('cartao-mot-conteudo');
   el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
   try {
-    const { status_cartao, obs_cartao } = await API.meuCartao(S.user.id);
+    const { status_cartao, obs_cartao, cartao_foto_frente, cartao_confirmado_em } = await API.meuCartao(S.user.id);
     const etapas = ['nao_iniciado', 'em_analise', 'em_envio', 'enviado'];
     const idxAtual = etapas.indexOf(status_cartao);
 
@@ -2643,6 +2797,32 @@ async function carregarCartaoMot() {
         `).join('')}
       </div>`;
 
+    let blocoConfirmacao = '';
+    if (status_cartao === 'enviado' && cartao_confirmado_em) {
+      blocoConfirmacao = `
+        <div class="alerta ok" style="display:flex;gap:12px;align-items:center;margin-top:10px">
+          <i data-lucide="check-circle-2" style="width:20px;height:20px;flex-shrink:0"></i>
+          <div>
+            <div style="font-weight:700">Recebimento confirmado!</div>
+            <div style="font-size:12px">Confirmado em ${fDataH(cartao_confirmado_em)}</div>
+          </div>
+          ${cartao_foto_frente ? `<img src="${cartao_foto_frente}" style="width:56px;height:36px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${cartao_foto_frente}')">` : ''}
+        </div>`;
+    } else if (status_cartao === 'enviado' && !cartao_confirmado_em) {
+      blocoConfirmacao = `
+        <div class="bloco" style="margin-top:14px;border-left:3px solid var(--brand-green)">
+          <div class="bloco-titulo">📬 Você recebeu o cartão?</div>
+          <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:10px">Confirme o recebimento enviando uma foto da <strong>frente do cartão</strong>.</p>
+          <div class="upload-drop" id="drop-cartao-foto" onclick="document.getElementById('cartao-foto-input').click()">
+            <input type="file" id="cartao-foto-input" accept="image/*" onchange="prepararFotoCartao(this)" style="display:none">
+            <i data-lucide="camera"></i>
+            <div class="upload-drop-txt" id="cartao-foto-nome">Clique ou arraste a foto da frente do cartão</div>
+          </div>
+          <button class="btn primario sm" style="margin-top:12px" onclick="confirmarRecebimentoCartao()" id="btn-confirmar-cartao" disabled>✅ Confirmar recebimento</button>
+          <div id="cartao-foto-erro" class="alerta erro" style="display:none;margin-top:10px"></div>
+        </div>`;
+    }
+
     el.innerHTML = `
       <span class="badge ${status_cartao}" style="margin-bottom:8px">${lCartao(status_cartao)}</span>
       ${passos}
@@ -2651,10 +2831,79 @@ async function carregarCartaoMot() {
         <div style="font-size:12.5px;color:var(--txt);line-height:1.5">O prazo para receber o cartão é de no máximo <strong>10 dias</strong>. Em caso de imprevisto, você será notificado.</div>
       </div>
       ${obs_cartao ? `<div class="alerta ok" style="margin-top:10px">${esc(obs_cartao)}</div>` : ''}
+      ${blocoConfirmacao}
       <p style="font-size:12px;color:var(--txt-sec);margin-top:14px">Em caso de dúvida sobre o processo do seu cartão, fale com o administrador pela aba Dúvidas ou Feedbacks.</p>`;
+
+    configurarDropzone('drop-cartao-foto', 'cartao-foto-input');
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
   }
+}
+
+let fotoCartaoAtual = null;
+function prepararFotoCartao(input) {
+  const f = input.files[0];
+  if (!f) { fotoCartaoAtual = null; return; }
+  if (f.size > 5 * 1024 * 1024) {
+    toast('erro', 'Arquivo muito grande (máx. 5MB).');
+    input.value = ''; fotoCartaoAtual = null;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    fotoCartaoAtual = reader.result;
+    document.getElementById('cartao-foto-nome').textContent = f.name;
+    document.getElementById('drop-cartao-foto').classList.add('preenchido');
+    document.getElementById('btn-confirmar-cartao').disabled = false;
+  };
+  reader.readAsDataURL(f);
+}
+
+async function confirmarRecebimentoCartao() {
+  const erroEl = document.getElementById('cartao-foto-erro');
+  erroEl.style.display = 'none';
+  if (!fotoCartaoAtual) {
+    erroEl.textContent = 'Envie a foto da frente do cartão para confirmar.';
+    erroEl.style.display = '';
+    return;
+  }
+  try {
+    await API.confirmarCartao(S.user.id, fotoCartaoAtual);
+    fotoCartaoAtual = null;
+    toast('ok', 'Recebimento confirmado!');
+    carregarCartaoMot();
+  } catch (e) {
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+
+// ── TREINAMENTOS (admin — progresso de cada motorista) ─────
+async function carregarTreinamentosAdmin() {
+  const lista = document.getElementById('lista-treinamentos-admin');
+  lista.innerHTML = loading();
+  pStart();
+  try {
+    const dados = await API.progressoTreinamentoTodos();
+    if (!dados.length) { lista.innerHTML = vazio('🎓','Nenhum motorista ativo encontrado.'); return; }
+    lista.innerHTML = dados.map(m => {
+      const pct = Math.round((m.modulos_vistos / m.total_modulos) * 100);
+      return `
+        <div class="card">
+          <div class="card-h">
+            <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}</div></div>
+            <span class="badge ${m.completo ? 'aprovado' : (m.modulos_vistos > 0 ? 'em_analise' : 'nao_iniciado')}">${m.completo ? '✅ Completo' : (m.modulos_vistos > 0 ? '🔶 Em andamento' : '⏳ Não iniciado')}</span>
+          </div>
+          <div style="margin-top:8px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt-sec);margin-bottom:4px">
+              <span>${m.modulos_vistos} de ${m.total_modulos} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
+            </div>
+            <div class="treino-progresso-trilha"><div class="treino-progresso-preenchido" style="width:${pct}%"></div></div>
+          </div>
+        </div>`;
+    }).join('');
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  finally { pEnd(); }
 }
 
 // ── CARTÕES (admin — lista e atualiza o status de cada motorista) ──

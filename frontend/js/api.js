@@ -101,7 +101,24 @@ const API = (() => {
     // Cartões (status de envio/análise)
     meuCartao:       id         => req('GET',   `/motoristas/${id}/cartao`),
     atualizarCartao: (id,b)     => req('PATCH', `/motoristas/${id}/cartao`, b),
+    confirmarCartao: (id,foto)  => req('PATCH', `/motoristas/${id}/cartao/confirmar`, { foto }),
     cartoes:         p          => req('GET',   '/cartoes?' + new URLSearchParams(p||{})),
+    enviarFotoTreinamentoLogistic: (id,foto) => req('PATCH', `/motoristas/${id}/treinamento-logistic`, { foto }),
+    progressoTreinamento:     ()   => req('GET',  '/treinamentos/progresso'),
+    marcarModuloVisto:        (modulo_id) => req('POST', '/treinamentos/progresso', { modulo_id }),
+    progressoTreinamentoTodos: ()  => req('GET',  '/treinamentos/progresso-todos'),
+    exportarMotoristas: async () => {
+      const token = getToken();
+      const res = await fetch(BASE + '/motoristas/exportar', { headers: token ? { 'Authorization': `Bearer ${token}` } : {} });
+      if (!res.ok) throw new Error('Erro ao exportar.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `motoristas_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    },
 
     // Espelhos de pagamento (PDF)
     espelhos:        p          => req('GET',   '/espelhos?' + new URLSearchParams(p||{})),
