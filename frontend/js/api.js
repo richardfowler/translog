@@ -17,7 +17,15 @@ const API = (() => {
     const res  = await fetch(BASE + path, opts);
     const data = await res.json().catch(() => ({}));
 
-    if (res.status === 401) { remToken(); location.reload(); throw new Error('Sessão expirada.'); }
+    if (res.status === 401) {
+      if (token) {
+        // Havia uma sessão ativa e o servidor a rejeitou — aí sim expirou de verdade.
+        remToken(); location.reload();
+        throw new Error('Sessão expirada.');
+      }
+      // Sem token = tentativa de login (ou ação não autenticada). Mostra o erro real, sem recarregar a página.
+      throw new Error(data.erro || 'CPF/e-mail ou senha incorretos.');
+    }
     if (!res.ok) throw new Error(data.erro || 'Erro ao comunicar com o servidor.');
     return data;
   }
@@ -35,8 +43,9 @@ const API = (() => {
     registrar:   b              => req('POST', '/auth/registrar', b),
     esqueciSenha:b              => req('POST', '/auth/esqueci-senha', b),
     convite:     token          => req('GET',  `/auth/convite/${token}`),
-    convidar:    (email, perfil)=> req('POST', '/auth/convidar', { email, perfil }),
+    convidar:    (email, perfil, setor)=> req('POST', '/auth/convidar', { email, perfil, setor }),
     usuarios:    ()             => req('GET',  '/auth/usuarios'),
+    editarUsuario: (id, b)      => req('PATCH', `/auth/usuarios/${id}`, b),
     meuPerfil:   ()             => req('GET',  '/auth/me'),
     trocarSenha: b              => req('PATCH','/auth/me/senha', b),
     msStatus:    ()             => req('GET',  '/auth/microsoft/status'),

@@ -2,7 +2,7 @@
 const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const { one, all, run } = require('../db/index');
-const { autenticar, adminOuOperador } = require('../middleware/auth');
+const { autenticar, adminOuOperador, suporteMotorista } = require('../middleware/auth');
 
 // GET /api/motoristas
 // GET /api/motoristas/exportar — admin: baixa a relação de motoristas em CSV (abre direto no Excel)
@@ -137,7 +137,7 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
 });
 
 // POST /api/motoristas
-router.post('/motoristas', autenticar, adminOuOperador, async (req, res) => {
+router.post('/motoristas', autenticar, suporteMotorista, async (req, res) => {
   try {
     const { nome, cpf, telefone, email, cidade_base, senha, id_operacao } = req.body;
     if (!nome || !cpf || !telefone || !cidade_base) {
@@ -199,7 +199,7 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
 router.patch('/motoristas/:id/senha', autenticar, async (req, res) => {
   try {
     const { id } = req.params;
-    if (req.user.id !== id && !['admin','operador'].includes(req.user.perfil)) {
+    if (req.user.id !== id && !['admin','operador','colaborador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
     const { senha } = req.body;
@@ -281,7 +281,7 @@ router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) =>
 });
 
 // PATCH /api/motoristas/:id/cartao — admin atualiza o status do cartão
-router.patch('/motoristas/:id/cartao', autenticar, adminOuOperador, async (req, res) => {
+router.patch('/motoristas/:id/cartao', autenticar, suporteMotorista, async (req, res) => {
   try {
     const { status_cartao, obs_cartao } = req.body;
     const validos = ['nao_iniciado', 'em_envio', 'em_analise', 'enviado'];
@@ -301,7 +301,7 @@ router.patch('/motoristas/:id/cartao', autenticar, adminOuOperador, async (req, 
 });
 
 // GET /api/cartoes — admin: lista todos os motoristas com status do cartão (filtro opcional)
-router.get('/cartoes', autenticar, adminOuOperador, async (req, res) => {
+router.get('/cartoes', autenticar, suporteMotorista, async (req, res) => {
   try {
     const { status } = req.query;
     const params = [];
@@ -365,7 +365,7 @@ router.post('/treinamentos/progresso', autenticar, async (req, res) => {
 });
 
 // GET /api/treinamentos/progresso-todos — admin: visão geral de todos os motoristas
-router.get('/treinamentos/progresso-todos', autenticar, adminOuOperador, async (req, res) => {
+router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async (req, res) => {
   try {
     const rows = await all(`
       SELECT m.id, m.nome, m.cpf,

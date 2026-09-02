@@ -233,19 +233,22 @@ router.post('/fechamentos/:id/itens', autenticar, async (req, res) => {
       return res.status(400).json({ erro: 'Este fechamento já foi enviado e não pode mais ser editado.' });
     }
 
-    const { data_viagem, origem, destino, valor_frete, valor_pedagio, comprovante_pedagio, observacoes } = req.body;
+    const { data_viagem, tipo_solicitacao, valor_frete, valor_pedagio, comprovante_pedagio, observacoes } = req.body;
     if (!data_viagem || valor_frete == null) {
       return res.status(400).json({ erro: 'Data e valor do frete são obrigatórios.' });
+    }
+    if (!['semanal', 'quinzenal'].includes(tipo_solicitacao)) {
+      return res.status(400).json({ erro: 'Informe o tipo de solicitação: semanal ou quinzenal.' });
     }
     if (comprovante_pedagio && comprovante_pedagio.length > MAX_ANEXO_CHARS) {
       return res.status(400).json({ erro: 'Comprovante muito grande (máx. ~5MB).' });
     }
 
     const item = await one(
-      `INSERT INTO fechamento_itens (id_fechamento, data_viagem, origem, destino, valor_frete, valor_pedagio, comprovante_pedagio, observacoes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      `INSERT INTO fechamento_itens (id_fechamento, data_viagem, tipo_solicitacao, valor_frete, valor_pedagio, comprovante_pedagio, observacoes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
        RETURNING *, valor_frete::float, valor_pedagio::float`,
-      [id, data_viagem, origem || null, destino || null, valor_frete, valor_pedagio || 0, comprovante_pedagio || null, observacoes || null]
+      [id, data_viagem, tipo_solicitacao, valor_frete, valor_pedagio || 0, comprovante_pedagio || null, observacoes || null]
     );
 
     await recalcularTotal(id);

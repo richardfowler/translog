@@ -104,6 +104,9 @@
       </div>
       <input type="hidden" id="reg-token">
       <div class="campo"><label>Nome *</label><input type="text" id="reg-nome" placeholder="Seu nome completo"></div>
+      <div class="campo" id="reg-setor-campo" style="display:none"><label>Setor *</label>
+        <select id="reg-setor"><option value="operacao">Operação</option><option value="captacao">Captação</option><option value="financeiro">Financeiro</option></select>
+      </div>
       <div class="campo"><label>Senha * (mín. 8 chars)</label>
         <div class="input-icon">
           <input type="password" id="reg-senha" placeholder="Mínimo 8 caracteres">
@@ -392,14 +395,18 @@
         <div id="cfg-res" class="alerta" style="display:none;margin-top:10px"></div>
       </div>
 
-      <div class="bloco">
+      <div class="bloco somente-admin">
         <div class="bloco-titulo">👥 Convidar Usuário</div>
         <div class="campo"><label>E-mail do convidado</label><input type="email" id="conv-email" placeholder="usuario@empresa.com"></div>
         <div class="campo"><label>Perfil</label>
-          <select id="conv-perfil">
+          <select id="conv-perfil" onchange="toggleSetorConvite()">
             <option value="operador">Operador</option>
+            <option value="colaborador">Colaborador</option>
             <option value="admin">Admin</option>
           </select>
+        </div>
+        <div class="campo" id="conv-setor-campo" style="display:none"><label>Setor</label>
+          <select id="conv-setor"><option value="operacao">Operação</option><option value="captacao">Captação</option><option value="financeiro">Financeiro</option></select>
         </div>
         <button class="btn primario sm" onclick="gerarConvite()">Gerar Link de Convite</button>
         <div id="conv-link" style="display:none;margin-top:12px">
@@ -408,7 +415,7 @@
         </div>
       </div>
 
-      <div class="bloco">
+      <div class="bloco somente-admin">
         <div class="bloco-titulo">👤 Usuários do Sistema</div>
         <div id="lista-usuarios" class="cards"></div>
       </div>
@@ -461,18 +468,20 @@
           <div class="campo"><label>Valor do frete (R$) *</label><input type="number" id="ci-frete" step="0.01" min="0" placeholder="0,00"></div>
         </div>
         <div class="grid-2">
-          <div class="campo"><label>Origem</label><input type="text" id="ci-origem" placeholder="Cidade de origem"></div>
-          <div class="campo"><label>Destino</label><input type="text" id="ci-destino" placeholder="Cidade de destino"></div>
-        </div>
-        <div class="grid-2">
+          <div class="campo"><label>Tipo de solicitação *</label>
+            <select id="ci-tipo-solicitacao">
+              <option value="semanal">Semanal (adiantamento)</option>
+              <option value="quinzenal">Quinzenal</option>
+            </select>
+          </div>
           <div class="campo"><label>Valor do pedágio (R$)</label><input type="number" id="ci-pedagio" step="0.01" min="0" placeholder="0,00"></div>
-          <div class="campo">
-            <label>Comprovante do pedágio (opcional)</label>
-            <div class="upload-drop" id="drop-ci-comprovante" onclick="document.getElementById('ci-comprovante').click()">
-              <input type="file" id="ci-comprovante" accept="image/*,.pdf" onchange="prepararComprovante(this)" style="display:none">
-              <i data-lucide="upload-cloud"></i>
-              <div class="upload-drop-txt" id="ci-comprovante-nome">Clique ou arraste um arquivo aqui</div>
-            </div>
+        </div>
+        <div class="campo">
+          <label>Comprovante do pedágio (opcional)</label>
+          <div class="upload-drop" id="drop-ci-comprovante" onclick="document.getElementById('ci-comprovante').click()">
+            <input type="file" id="ci-comprovante" accept="image/*,.pdf" onchange="prepararComprovante(this)" style="display:none">
+            <i data-lucide="upload-cloud"></i>
+            <div class="upload-drop-txt" id="ci-comprovante-nome">Clique ou arraste um arquivo aqui</div>
           </div>
         </div>
         <div class="campo"><label>Observações</label><input type="text" id="ci-obs" placeholder="Opcional"></div>
@@ -682,6 +691,9 @@
     <section id="s-treinamentos-admin" class="sec">
       <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Acompanhe se cada motorista concluiu os 5 módulos de treinamento.</p>
+      <div class="filtros">
+        <input type="text" id="busca-treino-admin" placeholder="🔍 Buscar motorista pelo nome…" class="busca" oninput="debounce(filtrarTreinamentosAdmin,250)()">
+      </div>
       <div id="lista-treinamentos-admin" class="cards"></div>
     </section>
 
@@ -935,6 +947,29 @@
     <div class="campo"><label>Sua resposta (o motorista vê na tela dele)</label><textarea id="rfb-texto" rows="4" placeholder="Escreva a resposta…" style="width:100%;font-family:var(--font);font-size:14px;padding:12px 14px;border-radius:var(--rs);border:1.5px solid var(--border);background:var(--surface);color:var(--txt);resize:vertical"></textarea></div>
     <div id="rfb-erro" class="alerta erro" style="display:none"></div>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-responder-fb')">Cancelar</button><button class="btn primario" onclick="salvarRespostaFb()">Enviar resposta</button></div>
+  </div>
+</div>
+
+<!-- Modal Editar Usuário -->
+<div class="modal-overlay" id="m-editar-usuario" style="display:none" onclick="fecharSe(event,'m-editar-usuario')">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-h"><h3>Editar <span id="eu-nome">Usuário</span></h3><button class="btn-x" onclick="fechar('m-editar-usuario')">✕</button></div>
+    <input type="hidden" id="eu-id">
+    <div class="campo"><label>Perfil</label>
+      <select id="eu-perfil" onchange="toggleSetorEdicaoUsuario()">
+        <option value="colaborador">Colaborador</option>
+        <option value="operador">Operador</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="campo" id="eu-setor-campo"><label>Setor</label>
+      <select id="eu-setor"><option value="operacao">Operação</option><option value="captacao">Captação</option><option value="financeiro">Financeiro</option></select>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px">
+      <input type="checkbox" id="eu-ativo" style="width:16px;height:16px"><span style="font-size:13.5px;font-weight:600">Conta ativa</span>
+    </label>
+    <div id="eu-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-editar-usuario')">Cancelar</button><button class="btn primario" onclick="salvarEdicaoUsuario()">Salvar</button></div>
   </div>
 </div>
 

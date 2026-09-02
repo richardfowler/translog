@@ -586,6 +586,7 @@ async function initSchema() {
         criado_em             TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS tipo_solicitacao TEXT`);
 
     // ── Espelhos de pagamento (PDF enviado pelo admin ao motorista) ──
     await client.query(`
@@ -676,6 +677,23 @@ async function initSchema() {
       await client.query('DELETE FROM operacao_valores WHERE id_operacao = $1', [xd.id]);
       await client.query('DELETE FROM operacoes WHERE id = $1', [xd.id]);
     }
+
+    // ── Novo perfil "colaborador" (mesmo acesso do admin, exceto convidar) ──
+    await client.query(`
+      DO $$
+      DECLARE nome_constraint text;
+      BEGIN
+        SELECT con.conname INTO nome_constraint
+        FROM pg_constraint con JOIN pg_class rel ON rel.oid = con.conrelid
+        WHERE rel.relname = 'usuarios' AND con.contype = 'c' AND pg_get_constraintdef(con.oid) LIKE '%perfil%';
+        IF nome_constraint IS NOT NULL THEN
+          EXECUTE 'ALTER TABLE usuarios DROP CONSTRAINT ' || nome_constraint;
+        END IF;
+      END $$;
+    `);
+    await client.query(`ALTER TABLE usuarios ADD CONSTRAINT usuarios_perfil_check CHECK(perfil IN ('admin','operador','colaborador'))`);
+    await client.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS setor TEXT`);
+    await client.query(`ALTER TABLE convites ADD COLUMN IF NOT EXISTS setor TEXT`);
 
     await client.query('COMMIT');
     console.log('✅ Schema PostgreSQL inicializado.');

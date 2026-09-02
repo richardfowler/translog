@@ -1,7 +1,7 @@
 // backend/routes/dados.js
 const router = require('express').Router();
 const { one, all, run } = require('../db/index');
-const { autenticar, adminOuOperador, soAdmin } = require('../middleware/auth');
+const { autenticar, adminOuOperador, soAdmin, suporteMotorista } = require('../middleware/auth');
 
 // ════════════════════════════════════
 //  VEÍCULOS
@@ -39,7 +39,7 @@ router.post('/veiculos', autenticar, async (req, res) => {
     if (req.user.perfil === 'motorista' && req.user.id !== id_motorista) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    if (req.user.perfil !== 'motorista' && !['admin','operador'].includes(req.user.perfil)) {
+    if (req.user.perfil !== 'motorista' && !['admin','operador','colaborador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
     if (!id_motorista || !placa || !modelo || !tipo_veiculo) {
@@ -63,7 +63,7 @@ router.post('/veiculos', autenticar, async (req, res) => {
 // ════════════════════════════════════
 //  ROTAS
 // ════════════════════════════════════
-router.get('/rotas/dashboard', autenticar, adminOuOperador, async (req, res) => {
+router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) => {
   try {
     const [total, transito, entregues, ativosPorGrupo, pendentes, inativos, ultimas] = await Promise.all([
       one(`SELECT COUNT(*)::int as v FROM rotas`),
@@ -83,7 +83,7 @@ router.get('/rotas/dashboard', autenticar, adminOuOperador, async (req, res) => 
            ORDER BY r.criado_em DESC LIMIT 5`)
     ]);
 
-    const grupos = { Last: 0, First: 0, XD: 0 };
+    const grupos = { Last: 0, First: 0 };
     ativosPorGrupo.forEach(g => { if (g.grupo in grupos) grupos[g.grupo] = g.v; });
 
     res.json({
@@ -93,7 +93,6 @@ router.get('/rotas/dashboard', autenticar, adminOuOperador, async (req, res) => 
         entregues_mes:        entregues.v  || 0,
         motoristas_last:      grupos.Last,
         motoristas_first:     grupos.First,
-        motoristas_xd:        grupos.XD,
         motoristas_pendentes: pendentes.v  || 0,
         motoristas_inativos:  inativos.v   || 0,
       },
@@ -147,7 +146,7 @@ router.get('/rotas', autenticar, async (req, res) => {
   }
 });
 
-router.post('/rotas', autenticar, adminOuOperador, async (req, res) => {
+router.post('/rotas', autenticar, suporteMotorista, async (req, res) => {
   try {
     const { id_motorista, id_veiculo, data_viagem, origem, destino, regiao, distancia_km, valor_frete, observacoes } = req.body;
     if (!id_motorista || !data_viagem || !origem || !destino) {
@@ -169,7 +168,7 @@ router.post('/rotas', autenticar, adminOuOperador, async (req, res) => {
   }
 });
 
-router.patch('/rotas/:id/status', autenticar, adminOuOperador, async (req, res) => {
+router.patch('/rotas/:id/status', autenticar, suporteMotorista, async (req, res) => {
   try {
     const validos = ['agendada','em_transito','entregue','cancelada'];
     if (!validos.includes(req.body.status)) return res.status(400).json({ erro: 'Status inválido.' });
@@ -213,12 +212,14 @@ router.get('/feedbacks', autenticar, async (req, res) => {
 router.post('/feedbacks', autenticar, async (req, res) => {
   try {
     const id_motorista = req.user.perfil === 'motorista' ? req.user.id : req.body.id_motorista;
-    const { tipo, mensagem } = req.body;
+    const { tipo, mensagem, setor } = req.body;
     if (!id_motorista || !tipo || !mensagem) return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
     if (mensagem.length < 10) return res.status(400).json({ erro: 'Mensagem muito curta.' });
+    const setoresValidos = ['operacao', 'captacao', 'financeiro'];
+    const setorFinal = setoresValidos.includes(setor) ? setor : 'operacao';
     const f = await one(
-      'INSERT INTO feedbacks (id_motorista, tipo, mensagem) VALUES ($1,$2,$3) RETURNING *, criado_em::text',
-      [id_motorista, tipo, mensagem.trim()]
+      'INSERT INTO feedbacks (id_motorista, tipo, mensagem, setor) VALUES ($1,$2,$3,$4) RETURNING *, criado_em::text',
+      [id_motorista, tipo, mensagem.trim(), setorFinal]
     );
     res.status(201).json(f);
   } catch (e) {
@@ -226,7 +227,7 @@ router.post('/feedbacks', autenticar, async (req, res) => {
   }
 });
 
-router.patch('/feedbacks/:id/status', autenticar, adminOuOperador, async (req, res) => {
+router.patch('/feedbacks/:id/status', autenticar, suporteMotorista, async (req, res) => {
   try {
     const f = await one('UPDATE feedbacks SET status=$1 WHERE id=$2 RETURNING *', [req.body.status, req.params.id]);
     if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
@@ -234,7 +235,7 @@ router.patch('/feedbacks/:id/status', autenticar, adminOuOperador, async (req, r
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
-router.patch('/feedbacks/:id/resposta', autenticar, adminOuOperador, async (req, res) => {
+router.patch('/feedbacks/:id/resposta', autenticar, suporteMotorista, async (req, res) => {
   try {
     const { resposta } = req.body;
     if (!resposta || !resposta.trim()) return res.status(400).json({ erro: 'Escreva uma resposta.' });
@@ -352,7 +353,7 @@ router.delete('/metas/:id', autenticar, adminOuOperador, async (req, res) => {
 // ════════════════════════════════════
 router.get('/financeiro', autenticar, async (req, res) => {
   try {
-    if (req.user.perfil !== 'motorista' && !['admin','operador'].includes(req.user.perfil)) {
+    if (req.user.perfil !== 'motorista' && !['admin','operador','colaborador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
     const { tipo, status, mes } = req.query;
@@ -415,7 +416,7 @@ router.delete('/financeiro/:id', autenticar, adminOuOperador, async (req, res) =
 // ════════════════════════════════════
 //  CONFIG
 // ════════════════════════════════════
-router.get('/config', autenticar, soAdmin, async (req, res) => {
+router.get('/config', autenticar, adminOuOperador, async (req, res) => {
   try {
     const rows = await all(`SELECT chave, valor FROM config`);
     const cfg = {};
@@ -427,7 +428,7 @@ router.get('/config', autenticar, soAdmin, async (req, res) => {
   }
 });
 
-router.post('/config', autenticar, soAdmin, async (req, res) => {
+router.post('/config', autenticar, adminOuOperador, async (req, res) => {
   try {
     const campos = ['zapi_instance','zapi_token','zapi_client_token','numero_admin'];
     for (const c of campos) {
@@ -443,7 +444,7 @@ router.post('/config', autenticar, soAdmin, async (req, res) => {
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
-router.post('/config/testar-whatsapp', autenticar, soAdmin, async (req, res) => {
+router.post('/config/testar-whatsapp', autenticar, adminOuOperador, async (req, res) => {
   try {
     const rows = await all(`SELECT chave, valor FROM config`);
     const cfg = {};

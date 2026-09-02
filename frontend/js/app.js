@@ -352,6 +352,9 @@ function mostrarApp() {
     document.querySelectorAll('.motorista-only').forEach(el => el.style.display = 'none');
     document.getElementById('dash-admin').style.display    = '';
     document.getElementById('dash-motorista').style.display = 'none';
+    if (u?.perfil !== 'admin') {
+      document.querySelectorAll('.somente-admin').forEach(el => el.style.display = 'none');
+    }
   }
 
   preencherMeses('fin-mes');
@@ -453,6 +456,10 @@ async function iniciarRegistro(token) {
   try {
     const c = await API.convite(token);
     document.getElementById('reg-sub').textContent = `Convite para: ${c.email}`;
+    if (c.perfil === 'colaborador') {
+      document.getElementById('reg-setor-campo').style.display = '';
+      if (c.setor) v('reg-setor').value = c.setor;
+    }
   } catch {
     document.getElementById('reg-sub').textContent = 'Convite inválido ou expirado.';
   }
@@ -462,10 +469,11 @@ async function fazerRegistro() {
   const token = document.getElementById('reg-token').value;
   const nome  = document.getElementById('reg-nome').value.trim();
   const senha = document.getElementById('reg-senha').value;
+  const setor = document.getElementById('reg-setor-campo').style.display !== 'none' ? v('reg-setor').value : undefined;
   const erroEl = document.getElementById('reg-erro');
   erroEl.style.display = 'none';
   try {
-    const { token: jwt, usuario } = await API.registrar({ token, nome, senha });
+    const { token: jwt, usuario } = await API.registrar({ token, nome, senha, setor });
     API.setToken(jwt);
     API.setUser(usuario);
     S.user = usuario;
@@ -1044,7 +1052,7 @@ async function abrirDetalheFechamento(id) {
         ${f.itens.map(it => `
           <div class="card" style="margin:0">
             <div class="card-h">
-              <div><div class="card-nome">📍 ${esc(it.origem||'—')} → ${esc(it.destino||'—')}</div><div class="card-sub">${fData(it.data_viagem)}${it.observacoes?' · '+esc(it.observacoes):''}</div></div>
+              <div><div class="card-nome">${it.tipo_solicitacao === 'semanal' ? '📆 Solicitação Semanal' : '🗓️ Solicitação Quinzenal'}</div><div class="card-sub">${fData(it.data_viagem)}${it.observacoes?' · '+esc(it.observacoes):''}</div></div>
               <div style="text-align:right"><div style="font-weight:700;color:var(--verde)">${moeda(it.valor_frete)}</div>${it.valor_pedagio>0?`<div style="font-size:12px;color:var(--txt-sec)">+ ${moeda(it.valor_pedagio)} pedágio</div>`:''}</div>
             </div>
             ${it.comprovante_pedagio ? `<div class="card-meta"><a href="${it.comprovante_pedagio}" target="_blank" class="tag" style="text-decoration:none">📎 Ver comprovante</a></div>` : ''}
@@ -1488,18 +1496,60 @@ async function testarWpp() {
   try { const r=await API.testarWpp(document.getElementById('cfg-num').value); res.className=r.ok?'alerta ok':'alerta erro'; res.textContent=r.ok?'✅ Mensagem enviada!':'❌ Falha: '+JSON.stringify(r); }
   catch(e){ res.className='alerta erro'; res.textContent='❌ '+e.message; }
 }
+let usuariosCache = [];
 async function carregarUsuarios() {
   const lista=document.getElementById('lista-usuarios');
+  const nomesPerfil = { admin:'Admin', operador:'Operador', colaborador:'Colaborador' };
+  const nomesSetor = { operacao:'Operação', captacao:'Captação', financeiro:'Financeiro' };
   try {
     const us=await API.usuarios();
-    lista.innerHTML=us.map(u=>`<div class="card"><div class="card-h"><div><div class="card-nome">👤 ${esc(u.nome)}</div><div class="card-sub">${esc(u.email)}</div></div><span class="badge ${u.ativo?'aprovado':'inativo'}">${u.perfil}</span></div></div>`).join('');
+    usuariosCache = us;
+    lista.innerHTML=us.map(u=>`<div class="card" style="cursor:pointer" onclick="abrirEdicaoUsuario('${u.id}')"><div class="card-h"><div><div class="card-nome">👤 ${esc(u.nome)}</div><div class="card-sub">${esc(u.email)}${u.setor ? ' · '+esc(nomesSetor[u.setor]||u.setor) : ''}</div></div><span class="badge ${u.ativo?'aprovado':'inativo'}">${nomesPerfil[u.perfil]||u.perfil}</span></div></div>`).join('');
   } catch{}
 }
+
+function toggleSetorEdicaoUsuario() {
+  document.getElementById('eu-setor-campo').style.display = v('eu-perfil').value === 'colaborador' ? '' : 'none';
+}
+function abrirEdicaoUsuario(id) {
+  const u = usuariosCache.find(x => x.id === id);
+  if (!u) return;
+  v('eu-id').value = u.id;
+  document.getElementById('eu-nome').textContent = u.nome;
+  v('eu-perfil').value = u.perfil;
+  v('eu-setor').value = u.setor || 'operacao';
+  v('eu-ativo').checked = u.ativo;
+  toggleSetorEdicaoUsuario();
+  document.getElementById('eu-erro').style.display = 'none';
+  abrirModal('m-editar-usuario');
+}
+async function salvarEdicaoUsuario() {
+  const erroEl = document.getElementById('eu-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.editarUsuario(v('eu-id').value, {
+      perfil: v('eu-perfil').value,
+      setor: v('eu-perfil').value === 'colaborador' ? v('eu-setor').value : undefined,
+      ativo: v('eu-ativo').checked,
+    });
+    fechar('m-editar-usuario');
+    toast('ok', 'Usuário atualizado!');
+    carregarUsuarios();
+  } catch (e) {
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+function toggleSetorConvite() {
+  document.getElementById('conv-setor-campo').style.display = v('conv-perfil').value === 'colaborador' ? '' : 'none';
+}
+
 async function gerarConvite() {
   const email=document.getElementById('conv-email').value; const perfil=document.getElementById('conv-perfil').value;
   if(!email){ toast('aviso','Informe o e-mail.'); return; }
+  const setor = perfil === 'colaborador' ? v('conv-setor').value : undefined;
   try {
-    const r=await API.convidar(email,perfil);
+    const r=await API.convidar(email,perfil,setor);
     S.linkConvite=r.link;
     document.getElementById('conv-res').textContent=`Link: ${r.link}`;
     document.getElementById('conv-link').style.display='';
@@ -1994,7 +2044,7 @@ async function carregarFechamentoAtual() {
         <div class="card">
           <div class="card-h">
             <div>
-              <div class="card-nome">📍 ${esc(it.origem||'—')} → ${esc(it.destino||'—')}</div>
+              <div class="card-nome">${it.tipo_solicitacao === 'semanal' ? '📆 Solicitação Semanal' : '🗓️ Solicitação Quinzenal'}</div>
               <div class="card-sub">${fData(it.data_viagem)}${it.observacoes ? ' · ' + esc(it.observacoes) : ''}</div>
             </div>
             <div style="text-align:right">
@@ -2026,15 +2076,14 @@ async function adicionarItemFechamento() {
   try {
     await API.addItemFech(fechamentoAtualId, {
       data_viagem,
-      origem: v('ci-origem').value.trim() || undefined,
-      destino: v('ci-destino').value.trim() || undefined,
+      tipo_solicitacao: v('ci-tipo-solicitacao').value,
       valor_frete,
       valor_pedagio: parseFloat(v('ci-pedagio').value) || 0,
       comprovante_pedagio: comprovanteAtual || undefined,
       observacoes: v('ci-obs').value.trim() || undefined,
     });
-    v('ci-data').value = ''; v('ci-frete').value = ''; v('ci-origem').value = '';
-    v('ci-destino').value = ''; v('ci-pedagio').value = ''; v('ci-obs').value = '';
+    v('ci-data').value = ''; v('ci-frete').value = '';
+    v('ci-pedagio').value = ''; v('ci-obs').value = '';
     v('ci-comprovante').value = ''; document.getElementById('ci-comprovante-nome').textContent = '';
     comprovanteAtual = null;
     toast('ok', 'Rota adicionada!');
@@ -2879,31 +2928,44 @@ async function confirmarRecebimentoCartao() {
 }
 
 // ── TREINAMENTOS (admin — progresso de cada motorista) ─────
+let treinamentosAdminCache = [];
 async function carregarTreinamentosAdmin() {
   const lista = document.getElementById('lista-treinamentos-admin');
   lista.innerHTML = loading();
   pStart();
   try {
-    const dados = await API.progressoTreinamentoTodos();
-    if (!dados.length) { lista.innerHTML = vazio('🎓','Nenhum motorista ativo encontrado.'); return; }
-    lista.innerHTML = dados.map(m => {
-      const pct = Math.round((m.modulos_vistos / m.total_modulos) * 100);
-      return `
-        <div class="card">
-          <div class="card-h">
-            <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}</div></div>
-            <span class="badge ${m.completo ? 'aprovado' : (m.modulos_vistos > 0 ? 'em_analise' : 'nao_iniciado')}">${m.completo ? '✅ Completo' : (m.modulos_vistos > 0 ? '🔶 Em andamento' : '⏳ Não iniciado')}</span>
-          </div>
-          <div style="margin-top:8px">
-            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt-sec);margin-bottom:4px">
-              <span>${m.modulos_vistos} de ${m.total_modulos} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
-            </div>
-            <div class="treino-progresso-trilha"><div class="treino-progresso-preenchido" style="width:${pct}%"></div></div>
-          </div>
-        </div>`;
-    }).join('');
+    treinamentosAdminCache = await API.progressoTreinamentoTodos();
+    document.getElementById('busca-treino-admin').value = '';
+    renderTreinamentosAdmin(treinamentosAdminCache);
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
   finally { pEnd(); }
+}
+function filtrarTreinamentosAdmin() {
+  const termo = v('busca-treino-admin').value.trim().toLowerCase();
+  const filtrados = termo
+    ? treinamentosAdminCache.filter(m => m.nome.toLowerCase().includes(termo))
+    : treinamentosAdminCache;
+  renderTreinamentosAdmin(filtrados);
+}
+function renderTreinamentosAdmin(dados) {
+  const lista = document.getElementById('lista-treinamentos-admin');
+  if (!dados.length) { lista.innerHTML = vazio('🎓','Nenhum motorista encontrado.'); return; }
+  lista.innerHTML = dados.map(m => {
+    const pct = Math.round((m.modulos_vistos / m.total_modulos) * 100);
+    return `
+      <div class="card">
+        <div class="card-h">
+          <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}</div></div>
+          <span class="badge ${m.completo ? 'aprovado' : (m.modulos_vistos > 0 ? 'em_analise' : 'nao_iniciado')}">${m.completo ? '✅ Completo' : (m.modulos_vistos > 0 ? '🔶 Em andamento' : '⏳ Não iniciado')}</span>
+        </div>
+        <div style="margin-top:8px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt-sec);margin-bottom:4px">
+            <span>${m.modulos_vistos} de ${m.total_modulos} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
+          </div>
+          <div class="treino-progresso-trilha"><div class="treino-progresso-preenchido" style="width:${pct}%"></div></div>
+        </div>
+      </div>`;
+  }).join('');
 }
 
 // ── CARTÕES (admin — lista e atualiza o status de cada motorista) ──

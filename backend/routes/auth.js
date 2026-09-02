@@ -150,7 +150,7 @@ router.get('/microsoft/callback', async (req, res) => {
       const hash = await bcrypt.hash(senhaAleatoria, 12);
       user = await one(
         `INSERT INTO usuarios (nome, email, senha_hash, perfil, ativo)
-         VALUES ($1,$2,$3,'operador', true) RETURNING *`,
+         VALUES ($1,$2,$3,'colaborador', true) RETURNING *`,
         [nome, email, hash]
       );
     }
@@ -215,9 +215,35 @@ router.patch('/me/senha', autenticar, async (req, res) => {
 router.get('/usuarios', autenticar, soAdmin, async (req, res) => {
   try {
     const usuarios = await all(
-      'SELECT id, nome, email, perfil, ativo, criado_em::text, ultimo_login::text FROM usuarios ORDER BY criado_em DESC'
+      'SELECT id, nome, email, perfil, setor, ativo, criado_em::text, ultimo_login::text FROM usuarios ORDER BY criado_em DESC'
     );
     res.json(usuarios);
+  } catch (e) {
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// PATCH /api/auth/usuarios/:id — admin edita perfil/setor/ativo de um usuário (ex: colaborador que entrou pela Microsoft)
+router.patch('/usuarios/:id', autenticar, soAdmin, async (req, res) => {
+  try {
+    const { perfil, setor, ativo } = req.body;
+    if (perfil && !['admin','operador','colaborador'].includes(perfil)) {
+      return res.status(400).json({ erro: 'Perfil inválido.' });
+    }
+    if (req.params.id === req.user.id && (perfil === 'colaborador' || perfil === 'operador' || ativo === false)) {
+      return res.status(400).json({ erro: 'Você não pode remover seu próprio acesso de admin.' });
+    }
+    const usuario = await one(
+      `UPDATE usuarios SET
+         perfil = COALESCE($1, perfil),
+         setor  = CASE WHEN $1 = 'colaborador' THEN COALESCE($2, setor) ELSE setor END,
+         ativo  = COALESCE($3, ativo)
+       WHERE id = $4
+       RETURNING id, nome, email, perfil, setor, ativo`,
+      [perfil || null, setor || null, ativo === undefined ? null : ativo, req.params.id]
+    );
+    if (!usuario) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    res.json(usuario);
   } catch (e) {
     res.status(500).json({ erro: 'Erro interno.' });
   }
@@ -226,19 +252,22 @@ router.get('/usuarios', autenticar, soAdmin, async (req, res) => {
 // ── POST /api/auth/convidar ───────────────────────────────
 router.post('/convidar', autenticar, soAdmin, async (req, res) => {
   try {
-    const { email, perfil = 'operador' } = req.body;
+    const { email, perfil = 'operador', setor } = req.body;
     if (!email) return res.status(400).json({ erro: 'E-mail obrigatório.' });
+    if (!['admin','operador','colaborador'].includes(perfil)) {
+      return res.status(400).json({ erro: 'Perfil inválido.' });
+    }
 
     const token   = crypto.randomBytes(32).toString('hex');
     const expira  = new Date(Date.now() + 72 * 3600 * 1000);
 
     await run('DELETE FROM convites WHERE email = $1 AND usado = false', [email.toLowerCase()]);
     await run(
-      'INSERT INTO convites (email, token, perfil, expira_em) VALUES ($1, $2, $3, $4)',
-      [email.toLowerCase(), token, perfil, expira]
+      'INSERT INTO convites (email, token, perfil, setor, expira_em) VALUES ($1, $2, $3, $4, $5)',
+      [email.toLowerCase(), token, perfil, perfil === 'colaborador' ? (setor || null) : null, expira]
     );
 
-    const link = `${process.env.APP_URL || 'http://localhost:3000'}/registro?token=${token}`;
+    const link = `${req.protocol}://${req.get('host')}/registro?token=${token}`;
     res.json({ mensagem: 'Convite gerado.', link, token });
   } catch (e) {
     console.error(e);
@@ -254,7 +283,7 @@ router.get('/convite/:token', async (req, res) => {
       [req.params.token]
     );
     if (!convite) return res.status(404).json({ erro: 'Convite inválido ou expirado.' });
-    res.json({ email: convite.email, perfil: convite.perfil });
+    res.json({ email: convite.email, perfil: convite.perfil, setor: convite.setor });
   } catch (e) {
     res.status(500).json({ erro: 'Erro interno.' });
   }
@@ -263,7 +292,7 @@ router.get('/convite/:token', async (req, res) => {
 // ── POST /api/auth/registrar ──────────────────────────────
 router.post('/registrar', async (req, res) => {
   try {
-    const { token, nome, senha } = req.body;
+    const { token, nome, senha, setor } = req.body;
     if (!token || !nome || !senha) {
       return res.status(400).json({ erro: 'Dados incompletos.' });
     }
@@ -276,14 +305,17 @@ router.post('/registrar', async (req, res) => {
       [token]
     );
     if (!convite) return res.status(400).json({ erro: 'Convite inválido ou expirado.' });
+    if (convite.perfil === 'colaborador' && !setor && !convite.setor) {
+      return res.status(400).json({ erro: 'Informe o setor em que você trabalha.' });
+    }
 
     const existente = await one('SELECT id FROM usuarios WHERE email = $1', [convite.email]);
     if (existente) return res.status(409).json({ erro: 'E-mail já cadastrado.' });
 
     const hash = await bcrypt.hash(senha, 12);
     const novo = await one(
-      'INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ($1, $2, $3, $4) RETURNING id, nome, email, perfil',
-      [nome.trim(), convite.email, hash, convite.perfil]
+      'INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES ($1, $2, $3, $4, $5) RETURNING id, nome, email, perfil, setor',
+      [nome.trim(), convite.email, hash, convite.perfil, convite.perfil === 'colaborador' ? (setor || convite.setor) : null]
     );
 
     await run('UPDATE convites SET usado = true WHERE token = $1', [token]);
