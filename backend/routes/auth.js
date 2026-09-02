@@ -223,6 +223,85 @@ router.get('/usuarios', autenticar, soAdmin, async (req, res) => {
   }
 });
 
+// ── POST /api/auth/usuarios — admin cria o usuário direto, já com senha ──
+// Caminho mais curto que o convite: o admin cadastra a pessoa e passa o login
+// e a senha inicial. Continua existindo o convite por link para quem preferir.
+const PERFIS_VALIDOS = ['admin', 'operador', 'colaborador'];
+const SETORES_VALIDOS = ['operacao', 'captacao', 'financeiro'];
+const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+router.post('/usuarios', autenticar, soAdmin, async (req, res) => {
+  try {
+    const { nome, email, senha, perfil = 'operador', setor } = req.body;
+
+    if (!nome || !nome.trim()) return res.status(400).json({ erro: 'Informe o nome.' });
+    if (!email || !RE_EMAIL.test(email.trim())) return res.status(400).json({ erro: 'E-mail inválido.' });
+    if (!senha || senha.length < 8) return res.status(400).json({ erro: 'A senha inicial precisa de no mínimo 8 caracteres.' });
+    if (!PERFIS_VALIDOS.includes(perfil)) return res.status(400).json({ erro: 'Perfil inválido.' });
+
+    const setorFinal = perfil === 'colaborador' ? (setor || 'operacao') : null;
+    if (setorFinal && !SETORES_VALIDOS.includes(setorFinal)) {
+      return res.status(400).json({ erro: 'Setor inválido.' });
+    }
+
+    const emailLimpo = email.trim().toLowerCase();
+    const existente = await one('SELECT id FROM usuarios WHERE email = $1', [emailLimpo]);
+    if (existente) return res.status(409).json({ erro: 'Já existe um usuário com esse e-mail.' });
+
+    const hash = await bcrypt.hash(senha, 12);
+    const novo = await one(
+      `INSERT INTO usuarios (nome, email, senha_hash, perfil, setor)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, nome, email, perfil, setor, ativo, criado_em::text`,
+      [nome.trim(), emailLimpo, hash, perfil, setorFinal]
+    );
+
+    // Se havia convite pendente para esse e-mail, ele perde a razão de existir.
+    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [emailLimpo]);
+
+    res.status(201).json(novo);
+  } catch (e) {
+    console.error('POST /auth/usuarios:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// ── PATCH /api/auth/usuarios/:id/senha — admin redefine a senha de um usuário ──
+router.patch('/usuarios/:id/senha', autenticar, soAdmin, async (req, res) => {
+  try {
+    const { senha_nova } = req.body;
+    if (!senha_nova || senha_nova.length < 8) {
+      return res.status(400).json({ erro: 'A nova senha precisa de no mínimo 8 caracteres.' });
+    }
+    const hash = await bcrypt.hash(senha_nova, 12);
+    const u = await one(
+      'UPDATE usuarios SET senha_hash = $1 WHERE id = $2 RETURNING id, nome, email',
+      [hash, req.params.id]
+    );
+    if (!u) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    res.json({ mensagem: `Senha de ${u.nome} redefinida.` });
+  } catch (e) {
+    console.error('PATCH /auth/usuarios/:id/senha:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// ── DELETE /api/auth/usuarios/:id — admin remove um usuário ──
+router.delete('/usuarios/:id', autenticar, soAdmin, async (req, res) => {
+  try {
+    if (req.params.id === req.user.id) {
+      return res.status(400).json({ erro: 'Você não pode excluir a própria conta.' });
+    }
+    const u = await one('DELETE FROM usuarios WHERE id = $1 RETURNING nome', [req.params.id]);
+    if (!u) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    res.json({ mensagem: `${u.nome} foi removido.` });
+  } catch (e) {
+    // Um usuário referenciado em fechamentos/espelhos não pode ser apagado — desativar resolve.
+    console.error('DELETE /auth/usuarios/:id:', e.message);
+    res.status(409).json({ erro: 'Esse usuário já tem registros no sistema. Desative a conta em vez de excluir.' });
+  }
+});
+
 // PATCH /api/auth/usuarios/:id — admin edita perfil/setor/ativo de um usuário (ex: colaborador que entrou pela Microsoft)
 router.patch('/usuarios/:id', autenticar, soAdmin, async (req, res) => {
   try {
@@ -253,22 +332,32 @@ router.patch('/usuarios/:id', autenticar, soAdmin, async (req, res) => {
 router.post('/convidar', autenticar, soAdmin, async (req, res) => {
   try {
     const { email, perfil = 'operador', setor } = req.body;
-    if (!email) return res.status(400).json({ erro: 'E-mail obrigatório.' });
-    if (!['admin','operador','colaborador'].includes(perfil)) {
+    if (!email || !RE_EMAIL.test(String(email).trim())) {
+      return res.status(400).json({ erro: 'E-mail inválido.' });
+    }
+    if (!PERFIS_VALIDOS.includes(perfil)) {
       return res.status(400).json({ erro: 'Perfil inválido.' });
     }
+
+    const emailLimpo = email.trim().toLowerCase();
+    const jaExiste = await one('SELECT id FROM usuarios WHERE email = $1', [emailLimpo]);
+    if (jaExiste) return res.status(409).json({ erro: 'Esse e-mail já tem conta no sistema.' });
 
     const token   = crypto.randomBytes(32).toString('hex');
     const expira  = new Date(Date.now() + 72 * 3600 * 1000);
 
-    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [email.toLowerCase()]);
+    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [emailLimpo]);
     await run(
       'INSERT INTO convites (email, token, perfil, setor, expira_em) VALUES ($1, $2, $3, $4, $5)',
-      [email.toLowerCase(), token, perfil, perfil === 'colaborador' ? (setor || null) : null, expira]
+      [emailLimpo, token, perfil, perfil === 'colaborador' ? (setor || null) : null, expira]
     );
 
-    const link = `${req.protocol}://${req.get('host')}/registro?token=${token}`;
-    res.json({ mensagem: 'Convite gerado.', link, token });
+    // APP_URL manda quando existir; senão monta a partir do request já com o
+    // protocolo correto (o app roda atrás de proxy — ver trust proxy no server.js).
+    const host = req.get('x-forwarded-host') || req.get('host');
+    const base = (process.env.APP_URL || `${req.protocol}://${host}`).replace(/\/+$/, '');
+    const link = `${base}/registro?token=${token}`;
+    res.json({ mensagem: 'Convite gerado.', link, token, expira_em: expira.toISOString() });
   } catch (e) {
     console.error(e);
     res.status(500).json({ erro: 'Erro interno.' });

@@ -562,30 +562,71 @@ async function carregarDash() {
 
   pStart();
   try {
-    const { stats, ultimas_rotas } = await API.dashboard();
+    const { stats, motoristas_por_operacao } = await API.dashboard();
     animN('st-last',  stats.motoristas_last      || 0);
     animN('st-first', stats.motoristas_first     || 0);
     animN('st-pend',  stats.motoristas_pendentes || 0);
     animN('st-inat',  stats.motoristas_inativos  || 0);
 
-    const lista = document.getElementById('ultimas-rotas');
-    if (!ultimas_rotas.length) {
-      lista.innerHTML = '<div class="vazio"><div class="vazio-ic">🗺️</div><p>Nenhuma rota ainda.</p></div>';
-    } else {
-      lista.innerHTML = ultimas_rotas.map(r => `
-        <div class="card ${r.status}">
-          <div class="card-h">
-            <div><div class="card-nome">📍 ${esc(r.origem)} → ${esc(r.destino)}</div><div class="card-sub">👤 ${esc(r.motorista||'–')}</div></div>
-            <span class="badge ${r.status}">${lStatus(r.status)}</span>
-          </div>
-          <div class="card-meta">
-            <span class="tag">📅 ${fData(r.data_viagem)}</span>
-            <span class="tag lima">💰 ${moeda(r.valor_frete)}</span>
-          </div>
-        </div>`).join('');
-    }
+    dashMotoristas = motoristas_por_operacao || { Last: [], First: [], sem_operacao: [] };
+    document.getElementById('tab-cont-last').textContent  = (dashMotoristas.Last  || []).length;
+    document.getElementById('tab-cont-first').textContent = (dashMotoristas.First || []).length;
+
+    // A aba "Sem operação" só aparece quando existe alguém sem vínculo — é uma
+    // pendência de cadastro que o admin precisa resolver, não uma aba fixa.
+    const semOp = dashMotoristas.sem_operacao || [];
+    const tabSem = document.getElementById('tab-dash-sem');
+    tabSem.style.display = semOp.length ? '' : 'none';
+    document.getElementById('tab-cont-sem').textContent = semOp.length;
+
+    renderDashMotoristas();
   } catch (e) { toast('erro', 'Erro no dashboard: ' + e.message); }
   finally { pEnd(); }
+}
+
+// ── Motoristas do dashboard (Last / First) ────────────────
+let dashMotoristas = { Last: [], First: [], sem_operacao: [] };
+let dashOpAtiva    = 'Last';
+
+function tabDashOp(btn, grupo) {
+  dashOpAtiva = grupo;
+  document.querySelectorAll('#tabs-dash-op .tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  renderDashMotoristas();
+}
+
+function filtrarDashMotoristas() { renderDashMotoristas(); }
+
+function renderDashMotoristas() {
+  const lista = document.getElementById('lista-dash-mot');
+  if (!lista) return;
+  const termo = normalizar(v('busca-dash-mot').value);
+  let dados = dashMotoristas[dashOpAtiva] || [];
+  if (termo) dados = dados.filter(m => casaBusca(m, termo));
+
+  if (!dados.length) {
+    lista.innerHTML = termo
+      ? vazio('🔍', 'Nenhum motorista com esse nome.')
+      : vazio('👤', 'Nenhum motorista nessa operação ainda.');
+    return;
+  }
+
+  lista.innerHTML = dados.map(m => `
+    <div class="card aprovado" onclick="editarMot('${m.id}')" style="cursor:pointer">
+      <div class="card-h">
+        <div>
+          <div class="card-nome">${esc(m.nome)}</div>
+          <div class="card-sub">CPF ${fCpf(m.cpf)} · ${esc(m.telefone || '–')}</div>
+        </div>
+        <span class="badge ${m.operacao ? 'aprovado' : 'pendente'}">${esc(m.operacao || 'Sem operação')}</span>
+      </div>
+      <div class="card-meta">
+        ${m.cidade_base ? `<span class="tag">📍 ${esc(m.cidade_base)}</span>` : ''}
+        ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:#B8791A">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
+        ${alertaCnh(m.validade_cnh)}
+        ${tagsPendencias(m)}
+      </div>
+    </div>`).join('');
 }
 
 function animN(id, alvo) {
@@ -641,9 +682,11 @@ async function carregarMot(pag = 1) {
         </div>
         <div class="card-meta">
           <span class="tag">📍 ${esc(m.cidade_base)}</span>
+          ${m.operacao ? `<span class="tag">🏷️ ${esc(m.operacao)}</span>` : ''}
           ${m.placa ? `<span class="tag">🚛 ${esc(m.placa)}</span>` : ''}
           ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:#B8791A">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
           ${alertaCnh(m.validade_cnh)}
+          ${tagsPendencias(m)}
         </div>
         <div class="card-acoes" onclick="event.stopPropagation()">
           <button class="btn ghost sm" onclick="editarMot('${m.id}')">✏️ Editar</button>
@@ -1497,16 +1540,99 @@ async function testarWpp() {
   catch(e){ res.className='alerta erro'; res.textContent='❌ '+e.message; }
 }
 let usuariosCache = [];
+const NOMES_PERFIL = { admin:'Admin', operador:'Operador', colaborador:'Colaborador' };
+const NOMES_SETOR  = { operacao:'Operação', captacao:'Captação', financeiro:'Financeiro' };
+
 async function carregarUsuarios() {
-  const lista=document.getElementById('lista-usuarios');
-  const nomesPerfil = { admin:'Admin', operador:'Operador', colaborador:'Colaborador' };
-  const nomesSetor = { operacao:'Operação', captacao:'Captação', financeiro:'Financeiro' };
+  const lista = document.getElementById('lista-usuarios');
   try {
-    const us=await API.usuarios();
-    usuariosCache = us;
-    lista.innerHTML=us.map(u=>`<div class="card" style="cursor:pointer" onclick="abrirEdicaoUsuario('${u.id}')"><div class="card-h"><div><div class="card-nome">👤 ${esc(u.nome)}</div><div class="card-sub">${esc(u.email)}${u.setor ? ' · '+esc(nomesSetor[u.setor]||u.setor) : ''}</div></div><span class="badge ${u.ativo?'aprovado':'inativo'}">${nomesPerfil[u.perfil]||u.perfil}</span></div></div>`).join('');
-  } catch{}
+    usuariosCache = await API.usuarios();
+    renderUsuarios(usuariosCache);
+  } catch (e) {
+    lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
 }
+
+function filtrarUsuarios() {
+  const termo = normalizar(v('busca-usuarios').value);
+  if (!termo) return renderUsuarios(usuariosCache);
+  renderUsuarios(usuariosCache.filter(u =>
+    normalizar(u.nome).includes(termo) ||
+    normalizar(u.email).includes(termo) ||
+    normalizar(NOMES_PERFIL[u.perfil] || u.perfil).includes(termo) ||
+    normalizar(NOMES_SETOR[u.setor] || u.setor || '').includes(termo)
+  ));
+}
+
+function renderUsuarios(us) {
+  const lista = document.getElementById('lista-usuarios');
+  if (!lista) return;
+  if (!us.length) { lista.innerHTML = vazio('👤', 'Nenhum usuário encontrado.'); return; }
+  lista.innerHTML = us.map(u => `
+    <div class="card ${u.ativo ? '' : 'inativo'}" style="cursor:pointer" onclick="abrirEdicaoUsuario('${u.id}')">
+      <div class="card-h">
+        <div>
+          <div class="card-nome">👤 ${esc(u.nome)}</div>
+          <div class="card-sub">${esc(u.email)}${u.setor ? ' · ' + esc(NOMES_SETOR[u.setor] || u.setor) : ''}</div>
+        </div>
+        <span class="badge ${u.ativo ? 'aprovado' : 'inativo'}">${esc(NOMES_PERFIL[u.perfil] || u.perfil)}</span>
+      </div>
+      <div class="card-meta">
+        ${u.ativo ? '' : '<span class="tag verm">🚫 Conta desativada</span>'}
+        <span class="tag">${u.ultimo_login ? '🕘 Último acesso: ' + fDataH(u.ultimo_login) : '⏳ Nunca acessou'}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ── Cadastro direto de usuário (sem link de convite) ──────
+function aoTrocarPerfilNovoUsuario() {
+  document.getElementById('nu-setor-campo').style.display = v('nu-perfil').value === 'colaborador' ? '' : 'none';
+}
+function gerarSenhaNovoUsuario() { v('nu-senha').value = senhaAleatoria(); }
+function gerarSenhaEdicaoUsuario() { v('eu-senha').value = senhaAleatoria(); }
+
+let ultimoAcessoCriado = '';
+async function criarUsuarioDireto() {
+  const erroEl = document.getElementById('nu-erro');
+  erroEl.style.display = 'none';
+
+  const perfil = v('nu-perfil').value;
+  const corpo = {
+    nome:  v('nu-nome').value.trim(),
+    email: v('nu-email').value.trim(),
+    senha: v('nu-senha').value,
+    perfil,
+    setor: perfil === 'colaborador' ? v('nu-setor').value : undefined,
+  };
+
+  if (!corpo.nome)  return mostrarErroNovoUsuario('Informe o nome completo.');
+  if (!corpo.email) return mostrarErroNovoUsuario('Informe o e-mail de login.');
+  if (!corpo.senha || corpo.senha.length < 8) {
+    return mostrarErroNovoUsuario('A senha inicial precisa de no mínimo 8 caracteres — clique no 🎲 para gerar uma.');
+  }
+
+  try {
+    const u = await API.criarUsuario(corpo);
+    ultimoAcessoCriado =
+      `Acesso ao TransLog — imediato nexway\n` +
+      `${location.origin}\n\n` +
+      `Login: ${u.email}\n` +
+      `Senha: ${corpo.senha}\n\n` +
+      `Troque a senha no primeiro acesso, em Configurações.`;
+
+    document.getElementById('nu-res-txt').textContent =
+      `✅ ${u.nome} cadastrado como ${NOMES_PERFIL[u.perfil] || u.perfil}.\n\nLogin: ${u.email}\nSenha: ${corpo.senha}`;
+    document.getElementById('nu-resultado').style.display = '';
+    limpar(['nu-nome','nu-email','nu-senha']);
+    toast('ok', 'Usuário criado! Copie os dados de acesso.');
+    carregarUsuarios();
+  } catch (e) { mostrarErroNovoUsuario(e.message); }
+}
+function mostrarErroNovoUsuario(msg) {
+  const el = document.getElementById('nu-erro');
+  el.textContent = msg; el.style.display = '';
+}
+function copiarAcesso() { copiarTexto(ultimoAcessoCriado, 'Dados de acesso copiados!'); }
 
 function toggleSetorEdicaoUsuario() {
   document.getElementById('eu-setor-campo').style.display = v('eu-perfil').value === 'colaborador' ? '' : 'none';
@@ -1519,44 +1645,95 @@ function abrirEdicaoUsuario(id) {
   v('eu-perfil').value = u.perfil;
   v('eu-setor').value = u.setor || 'operacao';
   v('eu-ativo').checked = u.ativo;
+  v('eu-senha').value = '';
   toggleSetorEdicaoUsuario();
   document.getElementById('eu-erro').style.display = 'none';
+  document.getElementById('eu-ok').style.display = 'none';
   abrirModal('m-editar-usuario');
 }
 async function salvarEdicaoUsuario() {
   const erroEl = document.getElementById('eu-erro');
-  erroEl.style.display = 'none';
+  const okEl   = document.getElementById('eu-ok');
+  erroEl.style.display = 'none'; okEl.style.display = 'none';
+
+  const id = v('eu-id').value;
+  const senhaNova = v('eu-senha').value.trim();
+  if (senhaNova && senhaNova.length < 8) {
+    erroEl.textContent = 'A nova senha precisa de no mínimo 8 caracteres.';
+    erroEl.style.display = '';
+    return;
+  }
+
   try {
-    await API.editarUsuario(v('eu-id').value, {
+    await API.editarUsuario(id, {
       perfil: v('eu-perfil').value,
       setor: v('eu-perfil').value === 'colaborador' ? v('eu-setor').value : undefined,
       ativo: v('eu-ativo').checked,
     });
+    if (senhaNova) {
+      await API.senhaUsuario(id, senhaNova);
+      await copiarTexto(`Login: ${(usuariosCache.find(x => x.id === id) || {}).email}\nSenha: ${senhaNova}`, 'Novos dados de acesso copiados!');
+    }
     fechar('m-editar-usuario');
-    toast('ok', 'Usuário atualizado!');
+    toast('ok', senhaNova ? 'Usuário atualizado e senha redefinida!' : 'Usuário atualizado!');
     carregarUsuarios();
   } catch (e) {
     erroEl.textContent = e.message;
     erroEl.style.display = '';
   }
 }
+function excluirUsuario() {
+  const id = v('eu-id').value;
+  const u  = usuariosCache.find(x => x.id === id);
+  if (!u) return;
+  confirmarAcao({
+    titulo: `Excluir ${u.nome}?`,
+    texto: 'A conta some do sistema. Se a pessoa só saiu da empresa, prefira desmarcar "Conta ativa" — o histórico dela continua preservado.',
+    icone: '🗑', textoOk: 'Excluir', perigo: true,
+    aoConfirmar: async () => {
+      try {
+        await API.excluirUsuario(id);
+        fechar('m-editar-usuario');
+        toast('ok', 'Usuário removido.');
+        carregarUsuarios();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
+}
 function toggleSetorConvite() {
   document.getElementById('conv-setor-campo').style.display = v('conv-perfil').value === 'colaborador' ? '' : 'none';
 }
 
+function toggleConvite() {
+  const bloco = document.getElementById('bloco-convite');
+  bloco.style.display = bloco.style.display === 'none' ? '' : 'none';
+}
+
 async function gerarConvite() {
-  const email=document.getElementById('conv-email').value; const perfil=document.getElementById('conv-perfil').value;
-  if(!email){ toast('aviso','Informe o e-mail.'); return; }
+  const email  = v('conv-email').value.trim();
+  const perfil = v('conv-perfil').value;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    toast('aviso', 'Informe um e-mail válido.');
+    return;
+  }
   const setor = perfil === 'colaborador' ? v('conv-setor').value : undefined;
   try {
-    const r=await API.convidar(email,perfil,setor);
-    S.linkConvite=r.link;
-    document.getElementById('conv-res').textContent=`Link: ${r.link}`;
-    document.getElementById('conv-link').style.display='';
-    toast('ok','Convite gerado! Copie e envie para o usuário.');
-  } catch(e){ toast('erro',e.message); }
+    const r = await API.convidar(email, perfil, setor);
+    S.linkConvite = r.link;
+    document.getElementById('conv-res').innerHTML =
+      `<strong>Link de convite (válido por 72h):</strong><br>${esc(r.link)}`;
+    document.getElementById('conv-link').style.display = '';
+    toast('ok', 'Convite gerado! Copie e envie para o usuário.');
+  } catch (e) { toast('erro', e.message); }
 }
-function copiarConvite() { if(!S.linkConvite) return; navigator.clipboard.writeText(S.linkConvite).then(()=>toast('ok','Link copiado!')).catch(()=>toast('aviso','Copie: '+S.linkConvite)); }
+function copiarConvite() {
+  if (!S.linkConvite) return;
+  copiarTexto(S.linkConvite, 'Link copiado!');
+}
+function abrirConvite() {
+  if (!S.linkConvite) return;
+  window.open(S.linkConvite, '_blank', 'noopener');
+}
 
 // ── MODAIS ────────────────────────────────────────────────
 function abrirModal(id) { document.getElementById(id).style.display='flex'; document.body.style.overflow='hidden'; }
@@ -1596,6 +1773,17 @@ function debounce(fn, ms) {
   return function(...args) { clearTimeout(timer); timer = setTimeout(() => fn.apply(this, args), ms); };
 }
 
+// Versão para usar direto no oninput do HTML. `debounce(fn,ms)()` criava uma
+// closure nova a cada tecla, então o timer nunca era cancelado e a função
+// disparava uma vez por caractere — o oposto de debounce. Aqui o timer fica
+// guardado por função, então só a última tecla vale.
+const _timersDebounce = new Map();
+function adiar(fn, ms = 300) {
+  const chave = fn.name || String(fn);
+  clearTimeout(_timersDebounce.get(chave));
+  _timersDebounce.set(chave, setTimeout(() => fn(), ms));
+}
+
 // ── HELPERS ───────────────────────────────────────────────
 const v     = id => document.getElementById(id) || {value:'',innerHTML:''};
 const esc   = s  => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
@@ -1625,6 +1813,67 @@ const alertaCnh = d => {
 
 const loading = () => `<div class="loading"><div class="loading-spin"></div>Carregando…</div>`;
 const vazio   = (ic, msg) => `<div class="vazio"><div class="vazio-ic">${ic}</div><p>${msg}</p></div>`;
+
+// Busca sem acento e sem pontuação: "jose" acha "José", "44465886802" acha o CPF formatado.
+const normalizar = s => String(s || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().trim();
+
+function casaBusca(m, termo) {
+  if (!termo) return true;
+  const digitos = termo.replace(/\D/g, '');
+  if (digitos && digitos.length >= 3) {
+    const alvo = String((m.cpf || '') + (m.telefone || '')).replace(/\D/g, '');
+    if (alvo.includes(digitos)) return true;
+  }
+  return normalizar(m.nome).includes(termo);
+}
+
+// ── PENDÊNCIAS DO MOTORISTA (tags mostradas dentro do card) ──
+// Vem prontas do backend: treinamento incompleto, fechamento aguardando
+// aprovação e ocorrência/feedback ainda em aberto.
+function tagsPendencias(m) {
+  const t = [];
+  const total  = m.treino_total ?? 5;
+  const vistos = m.treino_vistos ?? null;
+
+  if (vistos !== null) {
+    if (vistos === 0)          t.push(`<span class="tag verm">🎓 Treinamento não iniciado</span>`);
+    else if (vistos < total)   t.push(`<span class="tag lar">🎓 Treinamento ${vistos}/${total}</span>`);
+    else                       t.push(`<span class="tag lima">🎓 Treinamento OK</span>`);
+  }
+  if (m.pagamentos_pendentes > 0) {
+    t.push(`<span class="tag lar">💰 ${m.pagamentos_pendentes} pagamento${m.pagamentos_pendentes > 1 ? 's' : ''} p/ aprovar</span>`);
+  }
+  if (m.feedbacks_abertos > 0) {
+    t.push(`<span class="tag verm">💬 ${m.feedbacks_abertos} ocorrência${m.feedbacks_abertos > 1 ? 's' : ''} aberta${m.feedbacks_abertos > 1 ? 's' : ''}</span>`);
+  }
+  return t.join('');
+}
+
+// Senha inicial legível: fácil de ditar no WhatsApp e ainda assim aleatória.
+function senhaAleatoria() {
+  const palavras = ['Rota','Frota','Carga','Entrega','Trilha','Motor','Estrada','Pátio'];
+  const p = palavras[Math.floor(Math.random() * palavras.length)];
+  const n = Math.floor(1000 + Math.random() * 9000);
+  return `${p}@${n}`;
+}
+
+async function copiarTexto(txt, msgOk = 'Copiado!') {
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast('ok', msgOk);
+  } catch {
+    // clipboard API bloqueada (http, permissão negada) — fallback no textarea
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('ok', msgOk); }
+    catch { toast('aviso', 'Copie manualmente: ' + txt); }
+    ta.remove();
+  }
+}
 
 function mascaraCpf(el) {
   let s = el.value.replace(/\D/g,'').slice(0,11);
@@ -2941,26 +3190,40 @@ async function carregarTreinamentosAdmin() {
   finally { pEnd(); }
 }
 function filtrarTreinamentosAdmin() {
-  const termo = v('busca-treino-admin').value.trim().toLowerCase();
+  // Busca sem acento e aceitando CPF/telefone com ou sem pontuação.
+  const termo = normalizar(v('busca-treino-admin').value);
   const filtrados = termo
-    ? treinamentosAdminCache.filter(m => m.nome.toLowerCase().includes(termo))
+    ? treinamentosAdminCache.filter(m => casaBusca(m, termo))
     : treinamentosAdminCache;
-  renderTreinamentosAdmin(filtrados);
+  renderTreinamentosAdmin(filtrados, termo);
 }
-function renderTreinamentosAdmin(dados) {
+function renderTreinamentosAdmin(dados, termo = '') {
   const lista = document.getElementById('lista-treinamentos-admin');
-  if (!dados.length) { lista.innerHTML = vazio('🎓','Nenhum motorista encontrado.'); return; }
+  if (!dados.length) {
+    lista.innerHTML = termo
+      ? vazio('🔍', 'Nenhum motorista com esse nome ou CPF.')
+      : vazio('🎓', 'Nenhum motorista cadastrado ainda.');
+    return;
+  }
   lista.innerHTML = dados.map(m => {
-    const pct = Math.round((m.modulos_vistos / m.total_modulos) * 100);
+    const total = m.total_modulos || 5;
+    const pct = Math.min(100, Math.round((m.modulos_vistos / total) * 100));
     return `
-      <div class="card">
+      <div class="card ${m.completo ? 'aprovado' : ''}">
         <div class="card-h">
-          <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}</div></div>
-          <span class="badge ${m.completo ? 'aprovado' : (m.modulos_vistos > 0 ? 'em_analise' : 'nao_iniciado')}">${m.completo ? '✅ Completo' : (m.modulos_vistos > 0 ? '🔶 Em andamento' : '⏳ Não iniciado')}</span>
+          <div>
+            <div class="card-nome">👤 ${esc(m.nome)}</div>
+            <div class="card-sub">CPF ${fCpf(m.cpf)}${m.telefone ? ' · ' + esc(m.telefone) : ''}</div>
+          </div>
+          <span class="badge ${m.completo ? 'aprovado' : (m.modulos_vistos > 0 ? 'em_analise' : 'pendente')}">${m.completo ? '✅ Completo' : (m.modulos_vistos > 0 ? '🔶 Em andamento' : '⏳ Não iniciado')}</span>
+        </div>
+        <div class="card-meta" style="margin-top:6px">
+          ${m.operacao ? `<span class="tag">🏷️ ${esc(m.operacao)}</span>` : '<span class="tag lar">🏷️ Sem operação</span>'}
+          ${m.status !== 'aprovado' ? `<span class="tag lar">${lStatus(m.status)}</span>` : ''}
         </div>
         <div style="margin-top:8px">
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt-sec);margin-bottom:4px">
-            <span>${m.modulos_vistos} de ${m.total_modulos} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
+            <span>${m.modulos_vistos} de ${total} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
           </div>
           <div class="treino-progresso-trilha"><div class="treino-progresso-preenchido" style="width:${pct}%"></div></div>
         </div>

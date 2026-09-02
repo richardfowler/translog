@@ -272,6 +272,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .tab{flex:1;padding:8px 10px;border:none;background:transparent;border-radius:var(--rx);font-size:12px;font-weight:600;font-family:var(--font);color:var(--txt-sec);cursor:pointer;transition:all var(--tr);text-align:center}
 .tab:hover{color:var(--txt);background:var(--hover)}
 .tab.ativo{background:var(--brand-green);color:#fff}
+.tab-cont{display:inline-block;min-width:18px;margin-left:5px;padding:1px 5px;border-radius:20px;background:var(--hover);color:var(--txt-sec);font-size:11px;font-weight:700;line-height:1.5}
+.tab.ativo .tab-cont{background:rgba(255,255,255,.22);color:#fff}
 
 /* FILTROS */
 .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}

@@ -4,6 +4,10 @@ const bcrypt = require('bcryptjs');
 const { one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador, suporteMotorista } = require('../middleware/auth');
 
+// Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
+// de pendências que aparece no card de cada motorista.
+const MODULOS_VALIDOS = ['inicio', 'epis', 'patio', 'pnr', 'extravios'];
+
 // GET /api/motoristas
 // GET /api/motoristas/exportar — admin: baixa a relação de motoristas em CSV (abre direto no Excel)
 router.get('/motoristas/exportar', autenticar, adminOuOperador, async (req, res) => {
@@ -76,9 +80,20 @@ router.get('/motoristas', autenticar, async (req, res) => {
       );
     }
     if (busca) {
+      // Aceita "João", "444.658.868-02" ou "(16) 98174-5825" — a busca por CPF/telefone
+      // compara só os dígitos, então a pontuação digitada não atrapalha.
       params.push(`%${busca}%`);
       const n = params.length;
-      conds.push(`(m.nome ILIKE $${n} OR m.cpf ILIKE $${n} OR m.telefone ILIKE $${n})`);
+      const digitos = String(busca).replace(/\D/g, '');
+      if (digitos) {
+        params.push(`%${digitos}%`);
+        const d = params.length;
+        conds.push(`(m.nome ILIKE $${n}
+                     OR REGEXP_REPLACE(m.cpf, '\\D', '', 'g') LIKE $${d}
+                     OR REGEXP_REPLACE(COALESCE(m.telefone,''), '\\D', '', 'g') LIKE $${d})`);
+      } else {
+        conds.push(`(m.nome ILIKE $${n} OR COALESCE(m.email,'') ILIKE $${n} OR m.cidade_base ILIKE $${n})`);
+      }
     }
 
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
@@ -89,21 +104,34 @@ router.get('/motoristas', autenticar, async (req, res) => {
       countParams
     );
 
+    params.push(MODULOS_VALIDOS);
+    const pMod = params.length;
     params.push(parseInt(limit), offset);
     const dados = await all(
       `SELECT m.id, m.nome, m.cpf, m.telefone, m.email, m.cidade_base, m.status,
               m.tipo_motorista, m.dias_esporadico,
               m.criado_em::text,
               d.validade_cnh::text, d.validade_toxicologico::text,
-              v.placa, v.modelo, v.tipo_veiculo
+              v.placa, v.modelo, v.tipo_veiculo,
+              o.nome AS operacao,
+              -- Pendências mostradas no card (subqueries evitam multiplicar linhas no JOIN)
+              (SELECT COUNT(*)::int FROM treinamento_progresso tp
+                WHERE tp.id_motorista = m.id AND tp.modulo_id = ANY($${pMod}::text[])) AS treino_vistos,
+              (SELECT COUNT(*)::int FROM fechamentos f
+                WHERE f.id_motorista = m.id AND f.status IN ('enviado','em_analise')) AS pagamentos_pendentes,
+              (SELECT COUNT(*)::int FROM feedbacks fb
+                WHERE fb.id_motorista = m.id AND fb.status IN ('aberto','em_analise')) AS feedbacks_abertos
        FROM motoristas m
        LEFT JOIN documentos d ON d.id_motorista = m.id
        LEFT JOIN veiculos   v ON v.id_motorista = m.id AND v.ativo = true
+       LEFT JOIN operacoes  o ON o.id = m.id_operacao
        ${where}
        ORDER BY m.criado_em DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
+
+    dados.forEach(m => { m.treino_total = MODULOS_VALIDOS.length; });
 
     res.json({ total: countRow.total, pagina: parseInt(page), dados });
   } catch (e) {
@@ -340,7 +368,6 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
 });
 
 // ── TREINAMENTOS: progresso por módulo (motorista marca, admin acompanha) ──
-const MODULOS_VALIDOS = ['inicio', 'epis', 'patio', 'pnr', 'extravios'];
 
 // GET /api/treinamentos/progresso — o próprio motorista vê o que já viu
 router.get('/treinamentos/progresso', autenticar, async (req, res) => {
@@ -367,15 +394,20 @@ router.post('/treinamentos/progresso', autenticar, async (req, res) => {
 // GET /api/treinamentos/progresso-todos — admin: visão geral de todos os motoristas
 router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async (req, res) => {
   try {
+    // Conta só os módulos que ainda existem — módulos antigos removidos da lista
+    // não podem inflar o progresso e dar "completo" pra quem não terminou.
     const rows = await all(`
-      SELECT m.id, m.nome, m.cpf,
-        COALESCE(COUNT(tp.modulo_id) FILTER (WHERE tp.modulo_id IS NOT NULL), 0)::int AS modulos_vistos
+      SELECT m.id, m.nome, m.cpf, m.telefone, m.status,
+             o.nome AS operacao,
+             COUNT(tp.modulo_id)::int AS modulos_vistos
       FROM motoristas m
-      LEFT JOIN treinamento_progresso tp ON tp.id_motorista = m.id
-      WHERE m.status = 'aprovado'
-      GROUP BY m.id, m.nome, m.cpf
+      LEFT JOIN operacoes o ON o.id = m.id_operacao
+      LEFT JOIN treinamento_progresso tp
+             ON tp.id_motorista = m.id AND tp.modulo_id = ANY($1::text[])
+      WHERE m.status IN ('aprovado','pendente','suspenso')
+      GROUP BY m.id, m.nome, m.cpf, m.telefone, m.status, o.nome
       ORDER BY m.nome
-    `);
+    `, [MODULOS_VALIDOS]);
     res.json(rows.map(r => ({ ...r, total_modulos: MODULOS_VALIDOS.length, completo: r.modulos_vistos >= MODULOS_VALIDOS.length })));
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });

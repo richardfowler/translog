@@ -14,6 +14,10 @@ const { initSchema }     = require('./db/schema');
 
 const app = express();
 
+// Render/Railway ficam atrás de um proxy: sem isso req.protocol volta como "http",
+// o que gerava links de convite em http:// (quebrados) e IPs errados no rate limit.
+app.set('trust proxy', 1);
+
 // ── Segurança ─────────────────────────────────────────────
 app.use(helmet({
   contentSecurityPolicy: {

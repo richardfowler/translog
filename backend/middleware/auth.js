@@ -23,10 +23,14 @@ function soAdmin(req, res, next) {
 }
 
 function adminOuOperador(req, res, next) {
-  if (!req.user || !['admin','operador'].includes(req.user.perfil)) {
+  if (!req.user || !['admin', 'operador', 'colaborador'].includes(req.user.perfil)) {
     return res.status(403).json({ erro: 'Acesso negado.' });
   }
   next();
 }
 
-module.exports = { autenticar, soAdmin, adminOuOperador };
+// Alias mantido por compatibilidade — colaborador tem o mesmo acesso funcional que
+// admin/operador, exceto onde soAdmin é usado explicitamente (convidar, criar/editar contas).
+const suporteMotorista = adminOuOperador;
+
+module.exports = { autenticar, soAdmin, adminOuOperador, suporteMotorista };

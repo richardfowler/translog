@@ -184,8 +184,16 @@
           <div class="stat" onclick="irMotoristasFiltrado('inativo')"><span class="stat-ic"><i data-lucide="ban"></i></span><div class="stat-v" id="st-inat">–</div><div class="stat-l">Inativos</div></div>
         </div>
         <div class="bloco">
-          <div class="bloco-titulo">Últimas Rotas</div>
-          <div id="ultimas-rotas" class="cards"></div>
+          <div class="sec-header" style="margin-bottom:10px">
+            <div class="bloco-titulo" style="margin:0">Motoristas ativos</div>
+            <input type="text" id="busca-dash-mot" placeholder="🔍 Buscar motorista…" class="busca" style="max-width:260px" oninput="filtrarDashMotoristas()">
+          </div>
+          <div class="tabs" id="tabs-dash-op">
+            <button class="tab ativo" onclick="tabDashOp(this,'Last')">Last <span id="tab-cont-last" class="tab-cont">0</span></button>
+            <button class="tab" onclick="tabDashOp(this,'First')">First <span id="tab-cont-first" class="tab-cont">0</span></button>
+            <button class="tab" id="tab-dash-sem" style="display:none" onclick="tabDashOp(this,'sem_operacao')">Sem operação <span id="tab-cont-sem" class="tab-cont">0</span></button>
+          </div>
+          <div id="lista-dash-mot" class="cards"></div>
         </div>
       </div>
 
@@ -267,7 +275,7 @@
         <button class="tab" onclick="tabMot(this,'inativo')">Inativos</button>
       </div>
       <div class="filtros">
-        <input type="text" id="busca-mot" placeholder="🔍 Nome, CPF, telefone…" class="busca" oninput="debounce(carregarMot,400)()">
+        <input type="text" id="busca-mot" placeholder="🔍 Nome, CPF, telefone…" class="busca" oninput="adiar(carregarMot,400)">
       </div>
       <div id="lista-mot" class="cards"></div>
       <div id="pag-mot" class="pag"></div>
@@ -280,7 +288,7 @@
         <button class="btn primario sm" onclick="abrirVei()">+ Novo</button>
       </div>
       <div class="filtros">
-        <input type="text" id="busca-vei" placeholder="🔍 Placa, modelo…" class="busca" oninput="debounce(carregarVei,400)()">
+        <input type="text" id="busca-vei" placeholder="🔍 Placa, modelo…" class="busca" oninput="adiar(carregarVei,400)">
       </div>
       <div id="lista-vei" class="cards"></div>
     </section>
@@ -352,7 +360,7 @@
       </div>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:10px">Busca ligada direto às operações — os valores vêm de <strong>Operações</strong>. Digite uma região (ex: Cascavel) para ver os valores daquele CD.</p>
       <div class="filtros">
-        <input type="text" id="busca-val" placeholder="🔍 Buscar por região ou operação (ex: Cascavel, First, XD)…" class="busca" oninput="debounce(carregarVal,300)()">
+        <input type="text" id="busca-val" placeholder="🔍 Buscar por região ou operação (ex: Cascavel, First, XD)…" class="busca" oninput="adiar(carregarVal,300)">
       </div>
       <div id="lista-val" class="cards"></div>
     </section>
@@ -396,27 +404,73 @@
       </div>
 
       <div class="bloco somente-admin">
-        <div class="bloco-titulo">👥 Convidar Usuário</div>
-        <div class="campo"><label>E-mail do convidado</label><input type="email" id="conv-email" placeholder="usuario@empresa.com"></div>
-        <div class="campo"><label>Perfil</label>
-          <select id="conv-perfil" onchange="toggleSetorConvite()">
-            <option value="operador">Operador</option>
-            <option value="colaborador">Colaborador</option>
-            <option value="admin">Admin</option>
+        <div class="bloco-titulo">👥 Cadastrar Usuário</div>
+        <p style="font-size:13px;color:var(--txt-sec);margin:-4px 0 12px">
+          Cadastre a pessoa aqui e passe o e-mail e a senha inicial — ela já entra na hora.
+          Motoristas continuam sendo cadastrados na aba <strong>Motoristas</strong>.
+        </p>
+
+        <div class="campo"><label>Nome completo *</label><input type="text" id="nu-nome" placeholder="Ex: Maria Souza"></div>
+        <div class="campo"><label>E-mail (login) *</label><input type="email" id="nu-email" placeholder="maria@empresa.com" autocomplete="off"></div>
+        <div class="campo"><label>Função *</label>
+          <select id="nu-perfil" onchange="aoTrocarPerfilNovoUsuario()">
+            <option value="operador">Operador — cadastra motoristas, rotas e fechamentos</option>
+            <option value="colaborador">Colaborador — mesmo acesso, vinculado a um setor</option>
+            <option value="admin">Admin — acesso total, inclusive criar usuários</option>
           </select>
         </div>
-        <div class="campo" id="conv-setor-campo" style="display:none"><label>Setor</label>
-          <select id="conv-setor"><option value="operacao">Operação</option><option value="captacao">Captação</option><option value="financeiro">Financeiro</option></select>
+        <div class="campo" id="nu-setor-campo" style="display:none"><label>Setor *</label>
+          <select id="nu-setor"><option value="operacao">Operação</option><option value="captacao">Captação</option><option value="financeiro">Financeiro</option></select>
         </div>
-        <button class="btn primario sm" onclick="gerarConvite()">Gerar Link de Convite</button>
-        <div id="conv-link" style="display:none;margin-top:12px">
-          <div class="alerta ok" id="conv-res"></div>
-          <button class="btn outline sm" style="margin-top:8px" onclick="copiarConvite()">📋 Copiar Link</button>
+        <div class="campo"><label>Senha inicial * (mín. 8 caracteres)</label>
+          <div class="input-icon">
+            <input type="text" id="nu-senha" placeholder="Clique em Gerar ou digite" autocomplete="new-password">
+            <button type="button" class="btn-eye" onclick="gerarSenhaNovoUsuario()" title="Gerar senha">🎲</button>
+          </div>
+        </div>
+        <div id="nu-erro" class="alerta erro" style="display:none;margin-bottom:10px"></div>
+        <button class="btn primario sm" onclick="criarUsuarioDireto()">✅ Criar usuário</button>
+
+        <div id="nu-resultado" style="display:none;margin-top:12px">
+          <div class="alerta ok" id="nu-res-txt" style="white-space:pre-line"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn outline sm" onclick="copiarAcesso()">📋 Copiar dados de acesso</button>
+          </div>
+        </div>
+
+        <hr class="sep">
+        <div style="font-size:13px;color:var(--txt-sec);margin-bottom:8px">
+          Prefere que a pessoa escolha a própria senha?
+          <a href="#" onclick="toggleConvite();return false" style="color:var(--brand-green);text-decoration:none;font-weight:600">Gerar link de convite ›</a>
+        </div>
+        <div id="bloco-convite" style="display:none">
+          <div class="campo"><label>E-mail do convidado</label><input type="email" id="conv-email" placeholder="usuario@empresa.com"></div>
+          <div class="campo"><label>Perfil</label>
+            <select id="conv-perfil" onchange="toggleSetorConvite()">
+              <option value="operador">Operador</option>
+              <option value="colaborador">Colaborador</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="campo" id="conv-setor-campo" style="display:none"><label>Setor</label>
+            <select id="conv-setor"><option value="operacao">Operação</option><option value="captacao">Captação</option><option value="financeiro">Financeiro</option></select>
+          </div>
+          <button class="btn outline sm" onclick="gerarConvite()">🔗 Gerar Link de Convite</button>
+          <div id="conv-link" style="display:none;margin-top:12px">
+            <div class="alerta ok" id="conv-res" style="word-break:break-all"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <button class="btn outline sm" onclick="copiarConvite()">📋 Copiar Link</button>
+              <button class="btn outline sm" onclick="abrirConvite()">↗ Testar link</button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="bloco somente-admin">
         <div class="bloco-titulo">👤 Usuários do Sistema</div>
+        <div class="filtros">
+          <input type="text" id="busca-usuarios" placeholder="🔍 Nome, e-mail ou função…" class="busca" oninput="filtrarUsuarios()">
+        </div>
         <div id="lista-usuarios" class="cards"></div>
       </div>
     </section>
@@ -692,7 +746,7 @@
       <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Acompanhe se cada motorista concluiu os 5 módulos de treinamento.</p>
       <div class="filtros">
-        <input type="text" id="busca-treino-admin" placeholder="🔍 Buscar motorista pelo nome…" class="busca" oninput="debounce(filtrarTreinamentosAdmin,250)()">
+        <input type="text" id="busca-treino-admin" placeholder="🔍 Buscar por nome ou CPF…" class="busca" oninput="filtrarTreinamentosAdmin()">
       </div>
       <div id="lista-treinamentos-admin" class="cards"></div>
     </section>
@@ -968,8 +1022,20 @@
     <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:14px">
       <input type="checkbox" id="eu-ativo" style="width:16px;height:16px"><span style="font-size:13.5px;font-weight:600">Conta ativa</span>
     </label>
+    <hr class="sep">
+    <div class="campo"><label>Redefinir senha (opcional)</label>
+      <div class="input-icon">
+        <input type="text" id="eu-senha" placeholder="Nova senha, mín. 8 caracteres" autocomplete="new-password">
+        <button type="button" class="btn-eye" onclick="gerarSenhaEdicaoUsuario()" title="Gerar senha">🎲</button>
+      </div>
+    </div>
     <div id="eu-erro" class="alerta erro" style="display:none"></div>
-    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-editar-usuario')">Cancelar</button><button class="btn primario" onclick="salvarEdicaoUsuario()">Salvar</button></div>
+    <div id="eu-ok" class="alerta ok" style="display:none"></div>
+    <div class="modal-acoes">
+      <button class="btn ghost" onclick="excluirUsuario()" style="color:var(--verm,#DC2626)">🗑 Excluir</button>
+      <button class="btn ghost" onclick="fechar('m-editar-usuario')">Cancelar</button>
+      <button class="btn primario" onclick="salvarEdicaoUsuario()">Salvar</button>
+    </div>
   </div>
 </div>
 

@@ -65,38 +65,52 @@ router.post('/veiculos', autenticar, async (req, res) => {
 // ════════════════════════════════════
 router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) => {
   try {
-    const [total, transito, entregues, ativosPorGrupo, pendentes, inativos, ultimas] = await Promise.all([
+    const MODULOS = ['inicio', 'epis', 'patio', 'pnr', 'extravios'];
+
+    const [total, transito, entregues, ativos, pendentes, inativos] = await Promise.all([
       one(`SELECT COUNT(*)::int as v FROM rotas`),
       one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'em_transito'`),
       one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = TO_CHAR(NOW(),'YYYY-MM')`),
-      all(`SELECT
-             CASE WHEN o.nome LIKE 'Last%' THEN 'Last' ELSE o.nome END AS grupo,
-             COUNT(*)::int AS v
+      // Lista completa dos aprovados já com o grupo e as pendências — o dashboard
+      // mostra os motoristas de Last e First no lugar das últimas rotas.
+      all(`SELECT m.id, m.nome, m.cpf, m.telefone, m.cidade_base,
+                  m.tipo_motorista, m.dias_esporadico,
+                  o.nome AS operacao,
+                  CASE WHEN o.nome LIKE 'Last%'  THEN 'Last'
+                       WHEN o.nome LIKE 'First%' THEN 'First'
+                       ELSE COALESCE(o.nome, 'Sem operação') END AS grupo,
+                  d.validade_cnh::text,
+                  (SELECT COUNT(*)::int FROM treinamento_progresso tp
+                    WHERE tp.id_motorista = m.id AND tp.modulo_id = ANY($1::text[])) AS treino_vistos,
+                  (SELECT COUNT(*)::int FROM fechamentos f
+                    WHERE f.id_motorista = m.id AND f.status IN ('enviado','em_analise')) AS pagamentos_pendentes,
+                  (SELECT COUNT(*)::int FROM feedbacks fb
+                    WHERE fb.id_motorista = m.id AND fb.status IN ('aberto','em_analise')) AS feedbacks_abertos
            FROM motoristas m
-           LEFT JOIN operacoes o ON o.id = m.id_operacao
+           LEFT JOIN operacoes  o ON o.id = m.id_operacao
+           LEFT JOIN documentos d ON d.id_motorista = m.id
            WHERE m.status = 'aprovado'
-           GROUP BY 1`),
+           ORDER BY m.nome`, [MODULOS]),
       one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'pendente'`),
       one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'inativo'`),
-      all(`SELECT r.id, r.origem, r.destino, r.status, r.valor_frete::float, r.data_viagem::text, m.nome as motorista
-           FROM rotas r LEFT JOIN motoristas m ON m.id = r.id_motorista
-           ORDER BY r.criado_em DESC LIMIT 5`)
     ]);
 
-    const grupos = { Last: 0, First: 0 };
-    ativosPorGrupo.forEach(g => { if (g.grupo in grupos) grupos[g.grupo] = g.v; });
+    ativos.forEach(m => { m.treino_total = MODULOS.length; });
+    const last  = ativos.filter(m => m.grupo === 'Last');
+    const first = ativos.filter(m => m.grupo === 'First');
+    const semOperacao = ativos.filter(m => m.grupo !== 'Last' && m.grupo !== 'First');
 
     res.json({
       stats: {
         total_rotas:          total.v      || 0,
         em_transito:          transito.v   || 0,
         entregues_mes:        entregues.v  || 0,
-        motoristas_last:      grupos.Last,
-        motoristas_first:     grupos.First,
+        motoristas_last:      last.length,
+        motoristas_first:     first.length,
         motoristas_pendentes: pendentes.v  || 0,
         motoristas_inativos:  inativos.v   || 0,
       },
-      ultimas_rotas: ultimas
+      motoristas_por_operacao: { Last: last, First: first, sem_operacao: semOperacao },
     });
   } catch (e) {
     console.error('GET /rotas/dashboard:', e.message);
