@@ -830,6 +830,402 @@ async function initSchema() {
       WHERE sub.id_fechamento = f.id AND f.periodo_inicio IS NULL
     `);
 
+    // ── Mais de um fechamento por motorista ─────────────────
+    // Antes só cabia UM fechamento por mês. Na prática o motorista pede
+    // adiantamento semanal, pede o quinzenal, e quando o financeiro reprova ele
+    // precisa mandar outro no mesmo mês. A restrição travava tudo isso.
+    await client.query(`ALTER TABLE fechamentos DROP CONSTRAINT IF EXISTS fechamentos_id_motorista_mes_ref_key`);
+
+    // ── Convites de motorista (cadastro pelo próprio motorista) ──
+    // O escritório gera um link e manda no WhatsApp; quem preenche os dados é o
+    // motorista. Igual ao convite de usuário, só que sem e-mail obrigatório —
+    // motorista se identifica por CPF.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS convites_motorista (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        token_hash    TEXT NOT NULL UNIQUE,
+        id_operacao   UUID REFERENCES operacoes(id),
+        observacao    TEXT,
+        usado         BOOLEAN NOT NULL DEFAULT false,
+        id_motorista  UUID REFERENCES motoristas(id) ON DELETE SET NULL,
+        criado_por    UUID REFERENCES usuarios(id),
+        expira_em     TIMESTAMPTZ NOT NULL,
+        usado_em      TIMESTAMPTZ,
+        criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_conv_mot_usado ON convites_motorista(usado, expira_em)`);
+    await client.query(`DELETE FROM convites_motorista WHERE usado = false AND expira_em < NOW() - INTERVAL '30 days'`);
+
+    // ── Ocorrências de rota ─────────────────────────────────
+    // Feedback e ocorrência viraram coisas diferentes: feedback é o que o
+    // motorista acha do serviço; ocorrência é problema NA ROTA (atraso, avaria,
+    // acidente, carga, veículo). Misturados, ninguém achava nada.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS ocorrencias (
+        id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_motorista     UUID NOT NULL REFERENCES motoristas(id) ON DELETE CASCADE,
+        id_rota          UUID REFERENCES rotas(id) ON DELETE SET NULL,
+        tipo             TEXT NOT NULL DEFAULT 'outro'
+                           CHECK(tipo IN ('atraso','avaria','acidente','carga','veiculo','via','cliente','roubo','outro')),
+        gravidade        TEXT NOT NULL DEFAULT 'media'
+                           CHECK(gravidade IN ('baixa','media','alta')),
+        data_ocorrencia  DATE NOT NULL,
+        local            TEXT,
+        descricao        TEXT NOT NULL,
+        foto             TEXT,
+        status           TEXT NOT NULL DEFAULT 'aberta'
+                           CHECK(status IN ('aberta','em_analise','resolvida')),
+        resposta         TEXT,
+        respondido_em    TIMESTAMPTZ,
+        respondido_por   UUID REFERENCES usuarios(id),
+        criado_em        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        atualizado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_ocorrencias_mot    ON ocorrencias(id_motorista)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_ocorrencias_status ON ocorrencias(status)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_ocorrencias_data   ON ocorrencias(data_ocorrencia DESC)`);
+
+    // O que já tinha sido registrado como feedback do tipo "ocorrência" muda de
+    // lugar em vez de sumir. Roda uma vez só: a segunda vez não acha mais nada.
+    await client.query(`
+      INSERT INTO ocorrencias (id_motorista, tipo, data_ocorrencia, descricao, status, resposta, respondido_em, criado_em)
+      SELECT f.id_motorista, 'outro', f.criado_em::date, f.mensagem,
+             CASE f.status WHEN 'resolvido' THEN 'resolvida'
+                           WHEN 'em_analise' THEN 'em_analise'
+                           ELSE 'aberta' END,
+             f.resposta, f.respondido_em, f.criado_em
+        FROM feedbacks f
+       WHERE f.tipo = 'ocorrencia'
+    `);
+    await client.query(`DELETE FROM feedbacks WHERE tipo = 'ocorrencia'`);
+    // Fecha a porta: feedback novo não é mais "ocorrência".
+    await client.query(`ALTER TABLE feedbacks DROP CONSTRAINT IF EXISTS feedbacks_tipo_check`);
+    await client.query(`ALTER TABLE feedbacks ADD CONSTRAINT feedbacks_tipo_check
+                          CHECK(tipo IN ('elogio','reclamacao','sugestao'))`);
+
+    // ══════════════════════════════════════════════════════
+    //  LAST × FIRST — duas operações, dois jeitos de pagar
+    // ══════════════════════════════════════════════════════
+    // Last: rota fixa, ganho fixo mensal e diária por perfil de veículo.
+    // First: coleta, e o frete sai de uma TABELA POR FAIXA DE KM. São contas
+    // diferentes, então a operação precisa dizer de que tipo ela é — senão o
+    // financeiro analisa um fechamento de coleta com a régua da rota fixa.
+    await client.query(`ALTER TABLE operacoes ADD COLUMN IF NOT EXISTS tipo TEXT NOT NULL DEFAULT 'last'`);
+    await client.query(`UPDATE operacoes SET tipo = 'first' WHERE nome ILIKE 'First%' AND tipo <> 'first'`);
+    await client.query(`UPDATE operacoes SET tipo = 'last'  WHERE nome ILIKE 'Last%'  AND tipo <> 'last'`);
+
+    // ── Hubs do First ───────────────────────────────────────
+    // O First não se divide por CD como o Last: o pagamento é por KM rodado,
+    // não por centro de distribuição. O hub serve para saber de onde o
+    // motorista sai e qual tabela de frete vale (Minas tem tabela própria).
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS hubs_first (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        cod_hub     TEXT NOT NULL UNIQUE,
+        cidade_hub  TEXT NOT NULL,
+        uf          TEXT NOT NULL,
+        ativo       BOOLEAN NOT NULL DEFAULT true,
+        criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    const HUBS_FIRST = [
+      ['BA','SIMÕES FILHO','BA'],            ['BAU','BAURU','SP'],
+      ['BRMG02','BETIM','MG'],               ['BRMG03','EXTREMA','MG'],
+      ['BRRC02','SUMARÉ','SP'],              ['BRXCE1','FORTALEZA','CE'],
+      ['BRXES1','VITÓRIA','ES'],             ['BRXMG2','UBERLÂNDIA','MG'],
+      ['BRXMG3','POUSO ALEGRE','MG'],        ['CPS','SUMARÉ','SP'],
+      ['GERAL','GERAL','GERAL'],             ['GO','GOIÂNIA','GO'],
+      ['GRU','GUARULHOS','SP'],              ['LON','LONDRINA','PR'],
+      ['MAR','MARÍLIA','SP'],                ['MG','MINAS GERAIS','MG'],
+      ['MGF','MARINGÁ','PR'],                ['MS','CAMPO GRANDE','MS'],
+      ['PPY','POUSO ALEGRE','MG'],           ['PRU','PRESIDENTE PRUDENTE','SP'],
+      ['RAO','CRAVINHOS','SP'],              ['RC01','PERUS','SP'],
+      ['RC02','SUMARÉ','SP'],                ['SDF1','BRASÍLIA','DF'],
+      ['SMG1','CONTAGEM','MG'],              ['SMG2','JUIZ DE FORA','MG'],
+      ['SMG3','POUSO ALEGRE','MG'],          ['SMG4','IPATINGA','MG'],
+      ['SP06','ARAÇARIGUAMA','SP'],          ['SP10','FRANCO DA ROCHA','SP'],
+      ['SPR1','CURITIBA','PR'],              ['SPR3','CASCAVEL','PR'],
+      ['SPR8','CAMPINA GRANDE DO SUL','PR'], ['SRJ2','QUEIMADOS','RJ'],
+      ['SRS4','FLORES DA CUNHA','RS'],       ['SSC1','JOINVILLE','SC'],
+      ['SSC3','GASPAR','SC'],                ['SSC8','ITAJAÍ','SC'],
+      ['SSC9','GOVERNADOR CELSO RAMOS','SC'],['SSP4','CRAVINHOS','SP'],
+      ['SSP11','PRESIDENTE PRUDENTE','SP'],  ['SSP12','SÃO JOSÉ DO RIO PRETO','SP'],
+      ['SSP14','BAURU','SP'],                ['SSP22','SÃO CARLOS','SP'],
+      ['SSP26','FRANCA','SP'],               ['SSP55','RIBEIRÃO PRETO','SP'],
+      ['UDI','UBERLÂNDIA','MG'],             ['ZN','SÃO PAULO','SP'],
+    ];
+    for (const [cod, cidade, uf] of HUBS_FIRST) {
+      await client.query(
+        `INSERT INTO hubs_first (cod_hub, cidade_hub, uf) VALUES ($1,$2,$3)
+         ON CONFLICT (cod_hub) DO UPDATE SET cidade_hub = $2, uf = $3`,
+        [cod, cidade, uf]
+      );
+    }
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS id_hub_first UUID REFERENCES hubs_first(id)`);
+
+    // ── Tabela de frete do First (faixa de KM × perfil do veículo) ──
+    // Duas tabelas: uma exclusiva de Minas Gerais e outra para as demais
+    // regiões. A faixa vem do KM total rodado (ida + volta).
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS frete_first (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tabela        TEXT NOT NULL CHECK(tabela IN ('mg','geral')),
+        km_min        INT NOT NULL,
+        km_max        INT NOT NULL,
+        perfil        TEXT NOT NULL,
+        valor         NUMERIC(12,2) NOT NULL,
+        UNIQUE(tabela, km_min, perfil)
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_frete_first_faixa ON frete_first(tabela, km_min, km_max)`);
+
+    // Perfis de cada tabela, na ordem das colunas das planilhas oficiais.
+    // Minas não tem Fiorino e tem CAR (carreta); as demais regiões, o inverso.
+    const PERFIS_GERAL = ['Fiorino', 'Van', 'HR', 'VUC', '3/4 - Médio', 'Toco', 'Truck'];
+    const PERFIS_MG    = ['Van', 'HR', 'VUC', '3/4 - Médio', 'Toco', 'Truck', 'Carreta'];
+
+    const FAIXAS = [
+      [0,25],[26,50],[51,75],[76,100],[101,150],[151,200],[201,300],[301,400],
+      [401,500],[501,600],[601,700],[701,800],[801,900],[901,1000],[1001,1100],
+      [1101,1200],[1201,1300],[1301,1400],[1401,1500],
+    ];
+
+    // Tabela DEMAIS REGIÕES — Fiorino, Van, HR, VUC, 3/4-Médio, Toco, Truck
+    const TAB_GERAL = [
+      [231.80,290.00,290.00,340.00,480.00,533.61,605.98],
+      [244.96,310.00,310.00,355.00,520.00,543.14,618.35],
+      [258.13,325.00,325.00,370.00,550.00,557.43,645.00],
+      [271.29,340.00,340.00,380.00,565.00,575.14,660.00],
+      [297.63,370.00,370.00,420.00,580.00,600.12,700.00],
+      [323.97,392.00,392.00,450.00,618.00,645.87,750.00],
+      [382.55,465.00,465.00,520.00,850.00,865.41,1001.00],
+      [423.64,535.00,535.00,610.00,1009.05,1052.93,1236.70],
+      [474.31,570.00,570.00,694.01,1085.76,1132.97,1319.14],
+      [532.07,648.35,648.35,772.54,1240.09,1294.00,1475.79],
+      [607.51,794.46,794.46,901.30,1400.81,1461.71,1731.37],
+      [709.42,894.91,894.91,1022.75,1559.70,1627.51,1896.27],
+      [772.08,1004.49,1004.49,1104.94,1776.12,1853.34,2143.61],
+      [848.42,1152.73,1152.73,1281.84,2028.81,2117.02,2484.27],
+      [899.71,1280.81,1280.81,1424.26,2254.23,2352.24,2760.30],
+      [977.46,1369.76,1369.76,1523.17,2410.77,2515.59,3067.01],
+      [1338.98,1876.38,1876.38,2086.54,3302.43,3446.01,4201.38],
+      [1834.22,2570.38,2570.38,2858.27,4523.88,4720.57,5755.31],
+      [2512.64,3521.07,3521.07,3915.43,6197.09,6466.53,7883.99],
+    ];
+
+    // Tabela MINAS GERAIS — Van, HR, VUC, Médio, Toco, Truck, Carreta
+    const TAB_MG = [
+      [305.00,305.00,360.00,510.00,550.00,610.00,771.44],
+      [330.00,330.00,385.00,550.00,570.00,630.00,791.53],
+      [345.00,345.00,405.00,575.00,590.00,645.00,908.05],
+      [365.00,365.00,415.00,595.00,610.00,670.00,924.12],
+      [385.00,385.00,435.00,630.00,635.00,720.00,1125.02],
+      [418.00,418.00,470.00,670.00,690.00,760.00,1366.10],
+      [478.00,478.00,555.00,838.00,920.00,1005.00,1767.90],
+      [548.00,548.00,640.00,1100.00,1150.00,1250.00,2410.77],
+      [600.00,600.00,735.00,1180.00,1260.00,1330.00,3053.64],
+      [670.00,670.00,829.00,1340.00,1450.00,1500.00,3696.51],
+      [820.00,820.00,935.00,1530.00,1620.00,1800.00,4339.39],
+      [930.00,930.00,1035.00,1630.00,1750.00,1920.00,4901.90],
+      [1080.00,1080.00,1165.00,1850.00,1935.00,2200.00,5303.70],
+      [1170.00,1170.00,1320.00,2100.00,2200.00,2500.00,5410.32],
+      [1350.00,1350.00,1480.00,2300.00,2400.00,2800.00,6011.47],
+      [1470.00,1470.00,1570.00,2480.00,2630.00,3067.01,6428.93],
+      [1900.00,1900.00,2150.00,3302.43,3500.00,4201.38,8366.15],
+      [2600.00,2600.00,2950.00,4523.88,4720.57,5755.31,9398.73],
+      [3521.07,3521.07,3950.00,6197.09,6466.53,7883.99,10397.77],
+    ];
+
+    for (const [tabela, perfis, linhas] of [['geral', PERFIS_GERAL, TAB_GERAL], ['mg', PERFIS_MG, TAB_MG]]) {
+      for (let i = 0; i < FAIXAS.length; i++) {
+        const [kmMin, kmMax] = FAIXAS[i];
+        for (let c = 0; c < perfis.length; c++) {
+          await client.query(
+            `INSERT INTO frete_first (tabela, km_min, km_max, perfil, valor) VALUES ($1,$2,$3,$4,$5)
+             ON CONFLICT (tabela, km_min, perfil) DO UPDATE SET km_max = $3, valor = $5`,
+            [tabela, kmMin, kmMax, perfis[c], linhas[i][c]]
+          );
+        }
+      }
+    }
+
+    // ── Colunas do fechamento no modelo First ───────────────
+    // O item de coleta guarda a conta inteira: quanto foi a ida, quanto deu o
+    // total, em que faixa caiu e qual valor a tabela devolveu. Sem isso o
+    // financeiro recebe um número e não tem como conferir de onde ele saiu.
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS km_ida NUMERIC(10,2)`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS km_total NUMERIC(10,2)`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS perfil_veiculo TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS faixa_km TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS tabela_frete TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS pontos_coleta INT`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS modelo TEXT NOT NULL DEFAULT 'last'`);
+
+    // ── Valores do Last conferidos contra as políticas oficiais ──
+    // As diárias tinham sido carregadas a partir da proposta comercial. Ao
+    // cruzar com os PDFs de Política de Valores de cada região apareceram
+    // diferenças (Paraná e Joinville estavam com a tabela de outra região).
+    // Quem manda é o PDF: é o documento que o motorista assina e cobra.
+    const VALORES_OFICIAIS = [
+      // [ CDs, [fixo Fiorino, diária], [fixo Van, diária], [fixo VUC, diária] ]
+      [['Last - São Carlos','Last - Franca','Last - Ribeirão Preto','Last - Cravinhos'],
+       [9000, 346.16], [10500, 403.85], [13700, 526.92]],
+      [['Last - Contagem'],
+       [9000, 346.15], [10000, 384.69], [13156, 506.02]],
+      [['Last - Curitiba','Last - Campina Grande do Sul','Last - Cascavel'],
+       [9000, 346.15], [10000, 384.69], [13156, 506.02]],
+      [['Last - Joinville','Last - Gaspar','Last - Itajaí','Last - Governador Celso Ramos'],
+       [9500, 365.38], [10500, 403.84], [14200, 546.15]],
+    ];
+    for (const [cds, fio, van, vuc] of VALORES_OFICIAIS) {
+      for (const [perfil, [fixo, diaria]] of [['Fiorino / Utilitário', fio], ['Van', van], ['VUC', vuc]]) {
+        await client.query(
+          `UPDATE operacao_valores ov
+              SET valor_fixo_mensal = $1, valor_diaria = $2
+             FROM operacoes o
+            WHERE o.id = ov.id_operacao AND o.nome = ANY($3::text[]) AND ov.perfil_veiculo = $4`,
+          [fixo, diaria, cds, perfil]
+        );
+      }
+    }
+
+    // ── Notificações do motorista ───────────────────────────
+    // O motorista mandava o fechamento e ficava no escuro: só descobria a
+    // reprovação se entrasse na tela certa. O sininho resolve isso.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS notificacoes (
+        id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        dono_id      UUID NOT NULL,
+        dono_tipo    TEXT NOT NULL CHECK(dono_tipo IN ('usuario','motorista')),
+        tipo         TEXT NOT NULL,
+        titulo       TEXT NOT NULL,
+        mensagem     TEXT,
+        secao        TEXT,
+        lida         BOOLEAN NOT NULL DEFAULT false,
+        lida_em      TIMESTAMPTZ,
+        criado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_notif_dono ON notificacoes(dono_id, dono_tipo, lida, criado_em DESC)`);
+    // Notificação lida com mais de 90 dias não interessa a ninguém.
+    await client.query(`DELETE FROM notificacoes WHERE lida = true AND criado_em < NOW() - INTERVAL '90 days'`);
+
+    // ══════════════════════════════════════════════════════
+    //  O FECHAMENTO MUDOU DE DONO
+    // ══════════════════════════════════════════════════════
+    // Antes o motorista montava o pedido e mandava para o financeiro. Virou o
+    // contrário: o financeiro monta o faturamento (em geral importando a
+    // planilha da operação), envia, e o motorista CONFERE. Se discordar de
+    // alguma linha, devolve com o valor a ajustar e a observação.
+    //
+    // Os status antigos continuam válidos para o histórico já gravado; os
+    // novos descrevem o caminho de agora.
+    await client.query(`ALTER TABLE fechamentos DROP CONSTRAINT IF EXISTS fechamentos_status_check`);
+    await client.query(`
+      ALTER TABLE fechamentos ADD CONSTRAINT fechamentos_status_check CHECK(status IN (
+        'rascunho',      -- financeiro montando (antes: motorista montando)
+        'enviado',       -- enviado ao motorista para conferência
+        'em_analise',    -- financeiro analisando a contestação
+        'contestado',    -- motorista devolveu com ajustes
+        'conferido',     -- motorista conferiu e concordou
+        'aprovado',      -- financeiro fechou: vai para pagamento
+        'reprovado',     -- histórico do fluxo antigo
+        'pago'           -- pagamento concluído
+      ))`);
+
+    // Quem montou o faturamento, e para qual quinzena.
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS criado_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS origem TEXT NOT NULL DEFAULT 'motorista'`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS quinzena TEXT`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS conferido_em TIMESTAMPTZ`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS contestado_em TIMESTAMPTZ`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS obs_motorista TEXT`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS pago_em TIMESTAMPTZ`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS valor_ajustado NUMERIC(12,2)`);
+    // Quinzena no formato 202609Q1 / 202609Q2, como a operação já usa.
+    await client.query(`
+      UPDATE fechamentos SET quinzena = REPLACE(mes_ref,'-','') ||
+        CASE WHEN COALESCE(EXTRACT(DAY FROM periodo_inicio), 1) <= 15 THEN 'Q1' ELSE 'Q2' END
+       WHERE quinzena IS NULL
+    `);
+
+    // ── A linha de rota que o motorista confere ─────────────
+    // A planilha da operação traz KM, paradas, frete, pedágio, dom/feriado e
+    // deslocamento por rota. É esse detalhe que o motorista precisa ver para
+    // saber se o valor está certo — e é sobre ele que ele contesta.
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS num_rota TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS placa TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS tipo_viagem TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS km NUMERIC(10,2)`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS qt_paradas INT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS valor_km NUMERIC(12,2)`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS valor_parada NUMERIC(12,2)`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS valor_dom_feriado NUMERIC(12,2) NOT NULL DEFAULT 0`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS valor_deslocamento NUMERIC(12,2) NOT NULL DEFAULT 0`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS valor_ajudante NUMERIC(12,2) NOT NULL DEFAULT 0`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS teve_dom_feriado BOOLEAN NOT NULL DEFAULT false`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS teve_ajudante BOOLEAN NOT NULL DEFAULT false`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS indicador TEXT`);
+    await client.query(`ALTER TABLE fechamento_itens ADD COLUMN IF NOT EXISTS valor_total NUMERIC(12,2)`);
+    // tipo_solicitacao deixou de ser obrigatório: quem monta agora é o financeiro.
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_fech_itens_rota ON fechamento_itens(num_rota)`);
+
+    // ── Contestação: o retorno do motorista, linha a linha ──
+    // Guardada separada do item de propósito. O que o financeiro enviou não
+    // pode ser sobrescrito pelo que o motorista pediu — senão some a prova do
+    // que foi combinado, e ninguém consegue auditar a diferença depois.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS fechamento_ajustes (
+        id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_item        UUID NOT NULL REFERENCES fechamento_itens(id) ON DELETE CASCADE,
+        id_fechamento  UUID NOT NULL REFERENCES fechamentos(id) ON DELETE CASCADE,
+        campo          TEXT NOT NULL
+                         CHECK(campo IN ('frete','qt_paradas','dom_feriado','pedagio','ajudante','km','outro')),
+        valor_original NUMERIC(12,2),
+        valor_ajustado NUMERIC(12,2),
+        observacao     TEXT,
+        status         TEXT NOT NULL DEFAULT 'aberto'
+                         CHECK(status IN ('aberto','aceito','recusado')),
+        resposta       TEXT,
+        respondido_em  TIMESTAMPTZ,
+        respondido_por UUID REFERENCES usuarios(id),
+        criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_ajustes_fech ON fechamento_ajustes(id_fechamento)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_ajustes_status ON fechamento_ajustes(status)`);
+
+    // ── Descontos do cooperado ──────────────────────────────
+    // O motorista precisa enxergar de onde saiu cada valor descontado. Se
+    // discordar, contesta pelo mesmo caminho do fechamento.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS descontos (
+        id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_motorista   UUID NOT NULL REFERENCES motoristas(id) ON DELETE CASCADE,
+        id_fechamento  UUID REFERENCES fechamentos(id) ON DELETE SET NULL,
+        tipo           TEXT NOT NULL DEFAULT 'outro'
+                         CHECK(tipo IN ('avaria','falta','combustivel','adiantamento','multa','epi','manutencao','sla','outro')),
+        descricao      TEXT NOT NULL,
+        valor          NUMERIC(12,2) NOT NULL,
+        data_ref       DATE NOT NULL,
+        quinzena       TEXT,
+        comprovante    TEXT,
+        status         TEXT NOT NULL DEFAULT 'ativo'
+                         CHECK(status IN ('ativo','contestado','cancelado','aplicado')),
+        contestacao    TEXT,
+        contestado_em  TIMESTAMPTZ,
+        resposta       TEXT,
+        respondido_em  TIMESTAMPTZ,
+        criado_por     UUID REFERENCES usuarios(id),
+        criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_descontos_mot ON descontos(id_motorista, data_ref DESC)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_descontos_status ON descontos(status)`);
+
     // ── Tutorial de primeiro acesso ─────────────────────────
     for (const tabela of ['usuarios', 'motoristas']) {
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tutorial_visto BOOLEAN NOT NULL DEFAULT false`);

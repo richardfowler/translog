@@ -15,6 +15,7 @@ const MATRIZ = {
   veiculos:          ['admin', 'colaborador', 'operador'],
   rotas:             ['admin', 'colaborador', 'operador'],
   feedbacks:         ['admin', 'colaborador', 'operador'],
+  ocorrencias:       ['admin', 'colaborador', 'operador'],
   treinamentos:      ['admin', 'colaborador', 'operador'],
   cartoes:           ['admin', 'colaborador', 'operador'],
   operacoes:         ['admin', 'colaborador', 'operador'],

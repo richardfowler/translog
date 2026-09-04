@@ -84,7 +84,12 @@ const S = {
   user: null,
   filtroMot: '', filtroGrupoMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '', filtroCartao: '',
   pagMot: 1, pagRota: 1,
-  linkConvite: '',
+  linkConvite: '', linkConviteMot: '',
+  filtroOcor: '', ocorrencias: [], fotoOcorrencia: null,
+  notificacoes: [], modeloFech: 'last', tabelaFrete: 'geral', fretePrevisto: null,
+  hubsFirst: null, minhaOperacao: undefined, fichaCompleta: true,
+  operacaoFin: 'last', meusFechamentos: [], descontosAdmin: [],
+  fechamentoAberto: null, fechamentoEdicao: null, linhasImportar: null,
   tokenParcial: null,
 };
 const LIMIT = 15;
@@ -170,7 +175,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (token) {
-    iniciarRegistro(token);
+    // Mesmo parâmetro, duas telas: /cadastro-motorista é o link que o motorista
+    // recebe no WhatsApp; qualquer outro caminho é convite de usuário interno.
+    if (window.location.pathname.replace(/\/+$/, '') === '/cadastro-motorista') {
+      iniciarCadastroMotorista(token);
+    } else {
+      iniciarRegistro(token);
+    }
   } else if (API.getToken()) {
     S.user = API.getUser();
     // Sessão aberta antes desta versão não tem a lista de permissões guardada.
@@ -341,7 +352,12 @@ async function fazerLogin() {
 function mostrarApp() {
   document.getElementById('pg-login').style.display    = 'none';
   document.getElementById('pg-registro').style.display = 'none';
+  document.getElementById('pg-cadastro-motorista').style.display = 'none';
   document.getElementById('pg-app').style.display      = '';
+  // Sininho: carrega ao entrar e reconfere de tempos em tempos, para o
+  // motorista ver a resposta sem precisar recarregar a página.
+  carregarNotificacoes();
+  if (!window._timerNotif) window._timerNotif = setInterval(carregarNotificacoes, 60000);
   document.getElementById('fab-wrap').classList.add('visivel');
 
   const u = S.user;
@@ -392,7 +408,7 @@ const RECURSO_DA_SECAO = {
   motoristas: 'motoristas', veiculos: 'veiculos', rotas: 'rotas',
   prospeccao: 'prospeccao', financeiro: 'financeiro',
   'operacoes-admin': 'operacoes', 'tabela-valores': 'tabela_valores',
-  feedbacks: 'feedbacks', 'treinamentos-admin': 'treinamentos',
+  feedbacks: 'feedbacks', ocorrencias: 'ocorrencias', 'treinamentos-admin': 'treinamentos',
   'cartoes-admin': 'cartoes', config: 'configuracoes',
 };
 function podeAbrir(secao) {
@@ -526,6 +542,160 @@ async function fazerRegistro() {
   }
 }
 
+// ── CADASTRO DO MOTORISTA PELO LINK ───────────────────────
+// Antes o escritório digitava a ficha inteira de cada motorista. Agora manda um
+// link e quem preenche é o dono dos dados — que é quem tem o CPF, o telefone e
+// a CNH na mão.
+async function iniciarCadastroMotorista(token) {
+  document.getElementById('pg-login').style.display = 'none';
+  document.getElementById('pg-cadastro-motorista').style.display = '';
+  document.getElementById('cm-token').value = token;
+  try {
+    const c = await API.conviteMotorista(token);
+    document.getElementById('cm-sub').textContent = c.operacao_nome
+      ? `Cadastro para a operação ${c.operacao_nome}`
+      : 'Preencha seus dados para começar';
+  } catch (e) {
+    document.getElementById('cm-sub').textContent = 'Link inválido ou expirado.';
+    const erro = document.getElementById('cm-erro');
+    erro.textContent = 'Esse link não vale mais. Peça um novo para o escritório.';
+    erro.style.display = '';
+    document.getElementById('cm-btn').disabled = true;
+  }
+}
+
+async function autofillCepCadastroMot() {
+  const cep  = (v('cm-cep').value || '').replace(/\D/g, '');
+  const dica = document.getElementById('dica-cm-cep');
+  if (cep.length !== 8) return;
+  dica.textContent = 'Buscando endereço…';
+  dica.className = 'dica';
+  const data = await buscarCep(cep);
+  if (!data) { dica.textContent = 'CEP não encontrado.'; dica.className = 'dica erro'; return; }
+  dica.textContent = '';
+  if (data.endereco) v('cm-endereco').value = data.endereco;
+  const cidade = v('cm-cidade');
+  if (!cidade.value && data.cidade) cidade.value = `${data.cidade} - ${data.uf}`;
+}
+
+async function enviarCadastroMotorista() {
+  const erro = document.getElementById('cm-erro');
+  const btn  = document.getElementById('cm-btn');
+  erro.style.display = 'none';
+
+  const corpo = {
+    token:       v('cm-token').value,
+    nome:        v('cm-nome').value.trim(),
+    cpf:         v('cm-cpf').value,
+    telefone:    v('cm-tel').value,
+    cidade_base: v('cm-cidade').value.trim(),
+    email:       v('cm-email').value.trim() || undefined,
+    cep:         v('cm-cep').value.trim() || undefined,
+    endereco:    v('cm-endereco').value.trim() || undefined,
+    cnh:         v('cm-cnh').value.trim() || undefined,
+    cnh_categoria: v('cm-cnh-cat').value,
+    cnh_validade:  v('cm-cnh-val').value || undefined,
+    senha:       v('cm-senha').value,
+  };
+
+  const faltando = [
+    [!corpo.nome, 'seu nome'], [!corpo.cpf, 'o CPF'],
+    [!corpo.telefone, 'o telefone'], [!corpo.cidade_base, 'a cidade'],
+    [!corpo.senha, 'a senha'],
+  ].filter(([f]) => f).map(([, t]) => t);
+  if (faltando.length) {
+    erro.textContent = 'Falta preencher: ' + faltando.join(', ') + '.';
+    erro.style.display = '';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Enviando…';
+  try {
+    const { token: jwt, usuario } = await API.registrarMotorista(corpo);
+    API.setToken(jwt);
+    API.setUser(usuario);
+    S.user = usuario;
+    history.replaceState({}, '', '/');
+    toast('ok', `Cadastro concluído, ${usuario.nome.split(' ')[0]}!`);
+    mostrarApp();
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.style.display = '';
+    btn.disabled = false;
+    btn.textContent = 'Concluir meu cadastro';
+  }
+}
+
+// ── CONVITE DE MOTORISTA (lado do escritório) ─────────────
+async function gerarConviteMotorista() {
+  const caixa = document.getElementById('cvm-link');
+  try {
+    const r = await API.convidarMotorista({
+      id_operacao: v('cvm-operacao').value || undefined,
+      observacao:  v('cvm-obs').value.trim() || undefined,
+    });
+    S.linkConviteMot = r.link;
+    document.getElementById('cvm-res').innerHTML =
+      `<strong>Link de cadastro (vale 7 dias, um motorista):</strong><br>${esc(r.link)}`;
+    caixa.style.display = '';
+    v('cvm-obs').value = '';
+    toast('ok', 'Link gerado! Copie e mande para o motorista.');
+    carregarConvitesMotorista();
+  } catch (e) { toast('erro', e.message); }
+}
+function copiarConviteMot() { if (S.linkConviteMot) copiarTexto(S.linkConviteMot, 'Link copiado!'); }
+function abrirConviteMot()  { if (S.linkConviteMot) window.open(S.linkConviteMot, '_blank', 'noopener'); }
+
+async function carregarConvitesMotorista() {
+  const lista = document.getElementById('lista-convites-mot');
+  if (!lista) return;
+  try {
+    const cs = await API.convitesMotorista();
+    if (!cs.length) {
+      lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhum link gerado ainda.</p>';
+      return;
+    }
+    lista.innerHTML = cs.map(c => {
+      const estado = c.usado ? `<span class="badge aprovado">✅ Usado</span>`
+                   : c.ativo ? `<span class="badge aberto">⏳ Aguardando</span>`
+                             : `<span class="badge inativo">⌛ Expirado</span>`;
+      return `
+        <div class="card">
+          <div class="card-h">
+            <div>
+              <div class="card-nome">${esc(c.observacao || 'Convite de motorista')}</div>
+              <div class="card-sub">${c.usado ? '👤 ' + esc(c.motorista_nome || 'motorista cadastrado')
+                                              : 'Criado por ' + esc(c.criado_por_nome || '—')}</div>
+            </div>
+            ${estado}
+          </div>
+          <div class="card-meta">
+            <span class="tag">📅 ${fDataH(c.criado_em)}</span>
+            ${c.operacao_nome ? `<span class="tag">🗂️ ${esc(c.operacao_nome)}</span>` : ''}
+            ${c.usado ? `<span class="tag">✅ ${fDataH(c.usado_em)}</span>`
+                      : `<span class="tag">⌛ vale até ${fDataH(c.expira_em)}</span>`}
+            ${!c.usado && c.ativo ? `<span class="tag" style="cursor:pointer;color:var(--verm)" onclick="cancelarConviteMot('${c.id}')">🗑️ Cancelar</span>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+  } catch (e) {
+    lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+function cancelarConviteMot(id) {
+  confirmarAcao({
+    titulo: 'Cancelar este link?',
+    texto: 'Quem receber o link não vai mais conseguir se cadastrar por ele.',
+    icone: '🗑️', textoOk: 'Cancelar link', perigo: true,
+    aoConfirmar: async () => {
+      try { await API.cancelarConviteMot(id); toast('ok', 'Link cancelado.'); carregarConvitesMotorista(); }
+      catch (e) { toast('erro', e.message); }
+    }
+  });
+}
+
 // ── NAVEGAÇÃO ─────────────────────────────────────────────
 function ir(secao) {
   fecharMenu();
@@ -544,9 +714,9 @@ function ir(secao) {
   const titulos = {
     dashboard:'Dashboard', motoristas:'Motoristas', veiculos:'Veículos', rotas:'Rotas',
     financeiro:'Financeiro', 'tabela-valores':'Tabela de Valores',
-    feedbacks:'Feedbacks', config:'Configurações',
+    feedbacks:'Feedbacks', ocorrencias:'Ocorrências', config:'Configurações',
     operacao:'Minha Operação', faq:'Dúvidas', faturamento:'Meu Faturamento',
-    calculadora:'Valores das Rotas', 'config-mot':'Configurações',
+    'config-mot':'Configurações',
     treinamentos:'Treinamentos', 'politica-valores':'Política de Valores',
     'sobre-empresa':'Sobre a Empresa', 'operacoes-admin':'Operações',
     'cartao-mot':'Cartões', 'cartoes-admin':'Cartões', 'treinamentos-admin':'Treinamentos',
@@ -555,17 +725,17 @@ function ir(secao) {
 
   const loaders = {
     dashboard: carregarDash,
-    motoristas: () => carregarMot(1),
+    motoristas: () => { carregarMot(1); carregarConvitesMotorista(); carregarOperacoesNoConvite(); },
     veiculos: carregarVei,
     rotas: () => carregarRotas(1),
     financeiro: carregarFechamentos,
     'tabela-valores': carregarVal,
     feedbacks: carregarFb,
+    ocorrencias: carregarOcorrencias,
     config:    carregarConfig,
     operacao:  carregarMinhaOperacao,
     faq:       () => {},
     faturamento: carregarMeuFaturamento,
-    calculadora: carregarFechamentoAtual,
     'config-mot': carregarConfigMot,
     treinamentos: carregarTreinamentos,
     'politica-valores': carregarPoliticaValores,
@@ -727,7 +897,7 @@ async function carregarMot(pag = 1) {
         </div>
         <div class="card-meta">
           <span class="tag">📍 ${esc(m.cidade_base)}</span>
-          ${m.operacao ? `<span class="tag">🏷️ ${esc(m.operacao)}</span>` : ''}
+          ${selosOperacao(m)}
           ${m.placa ? `<span class="tag">🚛 ${esc(m.placa)}</span>` : ''}
           ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:#B8791A">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
           ${alertaCnh(m.validade_cnh)}
@@ -754,7 +924,10 @@ function abrirMot() {
   document.getElementById('mm-esp-bloco').style.display = 'none';
   document.getElementById('m-mot-titulo').innerHTML = 'Novo <span>Motorista</span>';
   document.getElementById('mm-erro').style.display = 'none';
-  preencherSelectOperacoes();
+  document.getElementById('mm-hub-campo').style.display = 'none';
+  const selHub = document.getElementById('mm-hub');
+  if (selHub) selHub.value = '';
+  preencherSelectOperacoes().then(aoTrocarOperacaoMot);
   abrirModal('m-mot');
 }
 
@@ -763,9 +936,63 @@ async function preencherSelectOperacoes() {
   if (sel.dataset.preenchido) return;
   try {
     const ops = await API.operacoes();
+    // Guarda o tipo no próprio <option>: é ele que decide se o campo de hub
+    // aparece — o hub só existe no First.
+    ops.forEach(o => sel.insertAdjacentHTML('beforeend',
+      `<option value="${o.id}" data-tipo="${esc(o.tipo || 'last')}">${esc(o.nome)}</option>`));
+    sel.dataset.preenchido = '1';
+  } catch {}
+}
+
+// Hubs do First, carregados uma vez e reaproveitados.
+async function preencherSelectHubs() {
+  const sel = document.getElementById('mm-hub');
+  if (!sel || sel.dataset.preenchido) return;
+  try {
+    if (!S.hubsFirst) S.hubsFirst = await API.hubsFirst();
+    sel.innerHTML = '<option value="">— Selecione o hub —</option>' + S.hubsFirst.map(h =>
+      `<option value="${h.id}">${esc(h.cod_hub)} · ${esc(h.cidade_hub)}/${esc(h.uf)}</option>`).join('');
+    sel.dataset.preenchido = '1';
+  } catch {}
+}
+
+// O hub só faz sentido no First: no Last o pagamento vem da diária do CD.
+function aoTrocarOperacaoMot() {
+  const sel = document.getElementById('mm-operacao');
+  const tipo = sel.selectedOptions[0]?.dataset.tipo || 'last';
+  const campo = document.getElementById('mm-hub-campo');
+  if (!campo) return;
+  campo.style.display = tipo === 'first' ? '' : 'none';
+  if (tipo === 'first') preencherSelectHubs();
+  else document.getElementById('mm-hub').value = '';
+}
+
+// O mesmo select, na caixa de convite por link.
+async function carregarOperacoesNoConvite() {
+  const sel = document.getElementById('cvm-operacao');
+  if (!sel || sel.dataset.preenchido) return;
+  try {
+    const ops = await API.operacoes();
     ops.forEach(o => sel.insertAdjacentHTML('beforeend', `<option value="${o.id}">${esc(o.nome)}</option>`));
     sel.dataset.preenchido = '1';
   } catch {}
+}
+
+// Um campo que chegou mascarado não pode ser tratado como valor de verdade.
+// Fica vazio, mostra a máscara como dica, e só é enviado se alguém digitar.
+function aplicarMascaraNoCampo(idCampo, valor, dica) {
+  const el = document.getElementById(idCampo);
+  if (!el) return;
+  const mascarado = String(valor || '').includes('•');
+  el.dataset.mascarado = mascarado ? '1' : '';
+  if (mascarado) {
+    el.value = '';
+    el.placeholder = `${valor} — ${dica}`;
+    el.title = dica;
+  } else {
+    el.value = valor || '';
+    el.title = '';
+  }
 }
 
 async function editarMot(id) {
@@ -780,27 +1007,36 @@ async function editarMot(id) {
     v('mm-cpf').value      = fCpf(d.cpf);
     v('mm-cpf').disabled   = true;
     v('mm-tel').value      = d.telefone || '';
+    S.fichaCompleta = d._completo !== false;
     v('mm-email').value    = d.email || '';
     v('mm-cidade').value   = d.cidade_base || '';
     v('mm-cep').value      = d.cep ? String(d.cep).replace(/(\d{5})(\d{0,3})/, '$1-$2') : '';
     v('mm-endereco').value = d.endereco || '';
     v('mm-status').value   = d.status || 'pendente';
     v('mm-operacao').value = d.id_operacao || '';
+    await preencherSelectHubs();
+    aoTrocarOperacaoMot();
+    if (d.id_hub_first) v('mm-hub').value = d.id_hub_first;
     v('mm-cnh').value      = d.numero_cnh || '';
     v('mm-cat').value      = d.categoria_cnh || 'C';
     v('mm-cnh-val').value  = d.validade_cnh ? d.validade_cnh.split('T')[0] : '';
     v('mm-tox').value      = d.validade_toxicologico ? d.validade_toxicologico.split('T')[0] : '';
     ['mm-nome','mm-cpf','mm-tel','mm-email','mm-cep','mm-cnh'].forEach(limparDica);
 
-    // CPF e CNH podem ter chegado mascarados (perfil sem permissão de ver o
-    // número inteiro). Nesse caso o campo fica travado: salvar reenviaria a
-    // máscara como se fosse o dado, e apagaria o original.
-    ['mm-cpf', 'mm-cnh'].forEach(campo => {
-      const el = document.getElementById(campo);
-      const mascarado = String(el.value).includes('•');
-      el.disabled = mascarado || campo === 'mm-cpf';
-      el.title = mascarado ? 'Você não tem permissão para ver ou alterar este documento.' : '';
-    });
+    // CPF, telefone e CNH chegam MASCARADOS para quem não tem permissão de ver o
+    // número inteiro (colaborador e operador). O bug: a máscara "(16) ••••-5825"
+    // era carregada no campo e reenviada no salvar, e o servidor devolvia
+    // "Telefone inválido" — travando QUALQUER alteração, mesmo sem ninguém
+    // encostar no campo.
+    //
+    // Agora o campo mascarado fica VAZIO, com a máscara só como dica. Em branco,
+    // ele não é enviado e o valor guardado continua intacto; digitando algo, o
+    // valor novo substitui. Assim dá para atualizar um telefone sem precisar
+    // enxergar o antigo.
+    aplicarMascaraNoCampo('mm-tel', d.telefone, 'Deixe em branco para manter o telefone atual');
+    aplicarMascaraNoCampo('mm-cnh', d.numero_cnh, 'Deixe em branco para manter a CNH atual');
+    document.getElementById('mm-cpf').title = S.fichaCompleta
+      ? '' : 'Você não tem permissão para ver o CPF completo.';
 
     const espTitulo = document.getElementById('mm-esp-titulo');
     const espBloco  = document.getElementById('mm-esp-bloco');
@@ -841,9 +1077,13 @@ async function salvarMot() {
     }
   }
 
+  const telDigitado = v('mm-tel').value.trim();
+  const telMascarado = document.getElementById('mm-tel').dataset.mascarado === '1';
   const body = {
     nome:        v('mm-nome').value.trim(),
-    telefone:    v('mm-tel').value.trim(),
+    // Mascarado e em branco = "não mexi nisso": não vai no corpo, e o telefone
+    // guardado fica como está.
+    ...(telMascarado && !telDigitado ? {} : { telefone: telDigitado }),
     email:       v('mm-email').value.trim() || undefined,
     cidade_base: v('mm-cidade').value.trim(),
     cep:         v('mm-cep').value.replace(/\D/g, '') || undefined,
@@ -855,6 +1095,10 @@ async function salvarMot() {
     body.cpf = v('mm-cpf').value.trim();
   }
   body.id_operacao = v('mm-operacao').value || null;
+  // Hub só vai junto quando a operação é First — mandar hub num motorista do
+  // Last só sujaria o cadastro.
+  const ehFirst = document.getElementById('mm-operacao').selectedOptions[0]?.dataset.tipo === 'first';
+  body.id_hub_first = ehFirst ? (v('mm-hub').value || null) : null;
   if (document.getElementById('mm-esp-bloco').style.display !== 'none') {
     body.obs_admin_esporadico = v('mm-esp-resposta').value.trim() || undefined;
   }
@@ -873,25 +1117,35 @@ async function salvarMot() {
 
     const motId = mot.id || id;
 
-    // Salvar documentos se preenchidos
+    // Documentos: só grava se a CNH foi de fato digitada. Antes o erro daqui era
+    // engolido com .catch(() => {}) — a tela dizia "Motorista atualizado!" e a
+    // CNH simplesmente não era salva, sem ninguém ficar sabendo.
     const cnh    = v('mm-cnh').value.trim();
     const cnhVal = v('mm-cnh-val').value;
+    let avisoDoc = '';
     if (cnh && cnhVal) {
-      await API.docsMot(motId, {
-        numero_cnh:            cnh,
-        categoria_cnh:         v('mm-cat').value,
-        validade_cnh:          cnhVal,
-        validade_toxicologico: v('mm-tox').value || undefined,
-      }).catch(() => {});
+      try {
+        await API.docsMot(motId, {
+          numero_cnh:            cnh,
+          categoria_cnh:         v('mm-cat').value,
+          validade_cnh:          cnhVal,
+          validade_toxicologico: v('mm-tox').value || undefined,
+        });
+      } catch (e) {
+        avisoDoc = 'Cadastro salvo, mas a CNH não: ' + e.message;
+      }
+    } else if (cnh && !cnhVal) {
+      avisoDoc = 'Cadastro salvo, mas a CNH não: informe também a validade.';
     }
 
-    // Salvar senha se preenchida
     if (senha) {
-      await API.senhaMot(motId, { senha }).catch(() => {});
+      try { await API.senhaMot(motId, { senha }); }
+      catch (e) { avisoDoc = (avisoDoc ? avisoDoc + ' ' : '') + 'A senha não foi alterada: ' + e.message; }
     }
 
     fecharModal('m-mot');
-    toast('ok', id ? 'Motorista atualizado!' : 'Motorista cadastrado!');
+    if (avisoDoc) toast('aviso', avisoDoc);
+    else toast('ok', id ? 'Motorista atualizado!' : 'Motorista cadastrado!');
     carregarMot(S.pagMot);
   } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
 }
@@ -1070,17 +1324,13 @@ async function tabFech(btn, status) {
 
 // Como o motorista pediu para receber. Vem do que ele marcou em cada rota; se
 // misturou os dois tipos no mesmo fechamento, os dois aparecem.
-function tagsTipoSolicitacao(f) {
-  const tipos = (f.tipos_solicitacao || []).filter(Boolean);
-  if (!tipos.length) {
-    // Fechamento sem item marcado: mostra a preferência do cadastro dele.
-    return f.preferencia_pagamento
-      ? `<span class="tag">💳 Preferência: ${f.preferencia_pagamento === 'semanal' ? 'Semanal' : 'Quinzenal'}</span>`
-      : '';
-  }
-  return tipos.map(t => t === 'semanal'
-    ? '<span class="tag lar">⚡ Semanal (adiantamento)</span>'
-    : '<span class="tag lima">📅 Quinzenal</span>').join('');
+// Como o motorista prefere receber — vem do cadastro dele. O "tipo de
+// solicitação" por rota deixou de existir junto com a calculadora: quem monta
+// o fechamento agora é o financeiro.
+function tagPreferenciaPgto(f) {
+  return f.preferencia_pagamento
+    ? `<span class="tag">💳 ${f.preferencia_pagamento === 'semanal' ? 'Semanal' : 'Quinzenal'}</span>`
+    : '';
 }
 
 // Período a que o valor se refere — é o que o financeiro precisa para saber de
@@ -1103,8 +1353,11 @@ async function carregarFechamentos() {
   try {
     const p = {};
     if (S.filtroFech) p.status = S.filtroFech;
+    // A aba de operação filtra no servidor: Last e First não se misturam.
+    if (S.operacaoFin) p.operacao = S.operacaoFin;
     fechamentosCache = await API.fechamentos(p);
     renderFechamentos(fechamentosCache);
+    carregarDescontosAdmin();
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
@@ -1121,105 +1374,29 @@ function renderFechamentos(registros) {
   if (!lista) return;
   if (!registros.length) { lista.innerHTML = vazio('🧾', 'Nenhum fechamento.'); return; }
   lista.innerHTML = registros.map(f => `
-    <div class="card ${f.status}" onclick="abrirDetalheFechamento('${f.id}')" style="cursor:pointer">
+    <div class="card ${f.status}" onclick="abrirEdicaoFaturamento('${jsStr(f.id)}')" style="cursor:pointer">
       <div class="card-h">
         <div>
           <div class="card-nome">👤 ${esc(f.motorista_nome)}</div>
-          <div class="card-sub">CPF ${fCpf(f.motorista_cpf)} · ${esc(f.mes_ref)} · ${f.total_itens} rota(s)</div>
+          <div class="card-sub">CPF ${fCpf(f.motorista_cpf)} · ${esc(f.quinzena || f.mes_ref)} · ${f.total_itens} ${f.operacao_tipo === 'first' ? 'coleta(s)' : 'rota(s)'}</div>
         </div>
         <div style="text-align:right">
           <div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
-          <span class="badge ${f.status}">${lFechStatus(f.status)}</span>
+          <span class="badge ${f.status}">${lFechStatusCurto(f.status)}</span>
         </div>
       </div>
       <div class="card-meta">
+        ${selosOperacao({ operacao: f.operacao_nome, operacao_tipo: f.operacao_tipo,
+                          cod_hub: f.cod_hub, hub_cidade: f.hub_cidade, hub_uf: f.hub_uf })}
         ${tagPeriodo(f)}
-        ${tagsTipoSolicitacao(f)}
+        ${tagPreferenciaPgto(f)}
+        ${f.ajustes_abertos > 0 ? `<span class="tag verm">⚖️ ${f.ajustes_abertos} ajuste(s) para responder</span>` : ''}
+        ${f.status === 'enviado' ? '<span class="tag lar">⏳ Com o motorista</span>' : ''}
+        ${f.criado_por_nome ? `<span class="tag">👤 ${esc(f.criado_por_nome)}</span>` : ''}
       </div>
     </div>`).join('');
 }
 
-async function abrirDetalheFechamento(id) {
-  pStart();
-  try {
-    const f = await API.fechamento(id);
-    const corpo = document.getElementById('mfe-corpo');
-    corpo.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <div>
-          <div style="font-weight:700;font-size:15px">${esc(f.motorista_nome)}</div>
-          <div style="font-size:12px;color:var(--txt-sec)">${fCpf(f.motorista_cpf)} · ${f.mes_ref}</div>
-        </div>
-        <span class="badge ${f.status}">${lFechStatus(f.status)}</span>
-      </div>
-      <div style="font-size:22px;font-weight:800;color:var(--lima);margin-bottom:14px">${moeda(f.valor_total)}</div>
-      <div style="display:grid;gap:10px;max-height:320px;overflow-y:auto">
-        ${f.itens.map(it => `
-          <div class="card" style="margin:0">
-            <div class="card-h">
-              <div><div class="card-nome">${it.tipo_solicitacao === 'semanal' ? '📆 Solicitação Semanal' : '🗓️ Solicitação Quinzenal'}</div><div class="card-sub">${fData(it.data_viagem)}${it.observacoes?' · '+esc(it.observacoes):''}</div></div>
-              <div style="text-align:right"><div style="font-weight:700;color:var(--verde)">${moeda(it.valor_frete)}</div>${it.valor_pedagio>0?`<div style="font-size:12px;color:var(--txt-sec)">+ ${moeda(it.valor_pedagio)} pedágio</div>`:''}</div>
-            </div>
-            ${urlSegura(it.comprovante_pedagio) ? `<div class="card-meta"><a href="${urlSegura(it.comprovante_pedagio)}" target="_blank" rel="noopener noreferrer" class="tag" style="text-decoration:none">📎 Ver comprovante</a></div>` : ''}
-          </div>`).join('') || '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota.</p>'}
-      </div>
-      ${f.obs_admin && (f.status === 'reprovado' || f.status === 'aprovado') ? `
-        <div class="alerta ${f.status === 'reprovado' ? 'erro' : 'ok'}" style="margin-top:14px">
-          ${f.status === 'reprovado' ? 'Motivo da reprovação' : 'Observação'}: ${esc(f.obs_admin)}
-        </div>` : ''}
-      <div id="mfe-obs-campo" class="campo" style="margin-top:14px;display:none"><label id="mfe-obs-label">Observação</label><input type="text" id="mfe-obs"></div>
-      <div id="mfe-erro" class="alerta erro" style="display:none;margin-top:10px"></div>`;
-
-    const acoes = document.getElementById('mfe-acoes');
-    if (f.status === 'enviado') {
-      acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>
-        <button class="btn primario" onclick="avancarStatusFechamento('${f.id}','em_analise')">🔍 Colocar em Análise</button>`;
-    } else if (f.status === 'em_analise') {
-      acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>
-        <button class="btn" style="background:var(--verm);color:#fff" onclick="mostrarCampoObs('${f.id}','reprovar')">❌ Reprovar</button>
-        <button class="btn primario" onclick="mostrarCampoObs('${f.id}','aprovar')">✅ Aprovar</button>`;
-    } else {
-      acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Fechar</button>`;
-    }
-
-    abrirModal('m-fech-det');
-  } catch (e) { toast('erro', e.message); }
-  finally { pEnd(); }
-}
-
-function mostrarCampoObs(id, modo) {
-  document.getElementById('mfe-obs-campo').style.display = '';
-  const acoes = document.getElementById('mfe-acoes');
-  if (modo === 'reprovar') {
-    document.getElementById('mfe-obs-label').textContent = 'Motivo da reprovação (obrigatório)';
-    v('mfe-obs').placeholder = 'Explique por que o valor não foi aceito…';
-    acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Cancelar</button>
-      <button class="btn" style="background:var(--verm);color:#fff" onclick="avancarStatusFechamento('${id}','reprovado')">Confirmar Reprovação</button>`;
-  } else {
-    document.getElementById('mfe-obs-label').textContent = 'Observação (opcional)';
-    v('mfe-obs').placeholder = 'Algum comentário para o motorista…';
-    acoes.innerHTML = `<button class="btn ghost" onclick="fechar('m-fech-det')">Cancelar</button>
-      <button class="btn primario" onclick="avancarStatusFechamento('${id}','aprovado')">Confirmar Aprovação</button>`;
-  }
-}
-
-async function avancarStatusFechamento(id, status) {
-  const erroEl = document.getElementById('mfe-erro');
-  if (erroEl) erroEl.style.display = 'none';
-  try {
-    const campoObs = document.getElementById('mfe-obs');
-    const obs_admin = campoObs ? campoObs.value.trim() : undefined;
-    if (status === 'reprovado' && !obs_admin) {
-      erroEl.textContent = 'Informe o motivo da reprovação.';
-      erroEl.style.display = '';
-      return;
-    }
-    await API.statusFech(id, { status, obs_admin: obs_admin || undefined });
-    fechar('m-fech-det');
-    toast('ok', 'Fechamento atualizado!');
-    carregarFechamentos();
-  } catch (e) { if (erroEl) { erroEl.textContent = e.message; erroEl.style.display = ''; } else toast('erro', e.message); }
-}
 
 // ── ESPELHOS DE PAGAMENTO (admin envia PDF) ────────────────
 let espelhoPdfAtual = null;
@@ -1579,6 +1756,295 @@ async function salvarRespostaFb() {
   } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
 }
 
+// ── SININHO DE NOTIFICAÇÕES ───────────────────────────────
+// O motorista mandava a solicitação e ficava no escuro: só descobria a
+// aprovação ou a reprovação se resolvesse abrir a tela por conta própria.
+const ICONE_NOTIF = {
+  fechamento_aprovado: '✅', fechamento_reprovado: '❌', fechamento_em_analise: '🔍',
+  ocorrencia_respondida: '💬', ocorrencia_resolvida: '✅', ocorrencia_em_analise: '🔍',
+  comprovante_aprovado: '✅', comprovante_reprovado: '❌',
+  cadastro_aprovado: '🎉', cadastro_suspenso: '⚠️', cadastro_inativo: '⚠️',
+};
+
+function fQuando(iso) {
+  const d = new Date(iso);
+  const min = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (min < 1)    return 'agora';
+  if (min < 60)   return `há ${min} min`;
+  if (min < 1440) return `há ${Math.floor(min / 60)}h`;
+  if (min < 2880) return 'ontem';
+  return fData(iso);
+}
+
+async function carregarNotificacoes() {
+  if (!S.user) return;
+  try {
+    const { nao_lidas, notificacoes } = await API.notificacoes();
+    S.notificacoes = notificacoes;
+    const cont = document.getElementById('sino-contador');
+    const sino = document.getElementById('sino');
+    if (cont) {
+      cont.textContent = nao_lidas > 9 ? '9+' : String(nao_lidas);
+      cont.style.display = nao_lidas ? '' : 'none';
+    }
+    if (sino) sino.classList.toggle('tem-novas', nao_lidas > 0);
+    renderNotificacoes();
+  } catch {}
+}
+
+function renderNotificacoes() {
+  const lista = document.getElementById('sino-lista');
+  if (!lista) return;
+  const ns = S.notificacoes || [];
+  if (!ns.length) {
+    lista.innerHTML = '<p class="sino-vazio">Nada por aqui ainda.<br>Avisamos você quando algo mudar.</p>';
+    return;
+  }
+  lista.innerHTML = ns.map(n => `
+    <div class="sino-item${n.lida ? '' : ' nao-lida'}" onclick="abrirNotificacao('${jsStr(n.id)}','${jsStr(n.secao || '')}')">
+      <div class="sino-ic">${ICONE_NOTIF[n.tipo] || '🔔'}</div>
+      <div class="sino-txt">
+        <div class="sino-titulo">${esc(n.titulo)}</div>
+        ${n.mensagem ? `<div class="sino-msg">${esc(n.mensagem)}</div>` : ''}
+        <div class="sino-quando">${fQuando(n.criado_em)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function toggleNotificacoes() {
+  const painel = document.getElementById('sino-painel');
+  const abrindo = !painel.classList.contains('aberto');
+  painel.classList.toggle('aberto', abrindo);
+  if (abrindo) carregarNotificacoes();
+}
+
+// Fecha ao clicar fora — senão o painel fica preso na tela.
+document.addEventListener('click', e => {
+  const painel = document.getElementById('sino-painel');
+  if (painel?.classList.contains('aberto') && !e.target.closest('.sino-wrap')) {
+    painel.classList.remove('aberto');
+  }
+});
+
+async function abrirNotificacao(id, secao) {
+  try { await API.marcarNotifLidas([id]); } catch {}
+  document.getElementById('sino-painel').classList.remove('aberto');
+  if (secao && podeAbrir(secao)) ir(secao);
+  carregarNotificacoes();
+}
+
+async function marcarTodasLidas() {
+  try { await API.marcarNotifLidas(); carregarNotificacoes(); }
+  catch (e) { toast('erro', e.message); }
+}
+
+// ── OCORRÊNCIAS DE ROTA ───────────────────────────────────
+// Coisa diferente de Feedback: aqui é problema que aconteceu NA ROTA. Enquanto
+// os dois moravam na mesma lista, um acidente ficava embaixo de um elogio.
+const TIPOS_OCOR = {
+  atraso:   { ic: '⏱️', nome: 'Atraso' },
+  avaria:   { ic: '📦', nome: 'Avaria na carga' },
+  carga:    { ic: '🧾', nome: 'Problema com a carga' },
+  veiculo:  { ic: '🔧', nome: 'Problema no veículo' },
+  acidente: { ic: '🚨', nome: 'Acidente' },
+  via:      { ic: '🛣️', nome: 'Problema na via' },
+  cliente:  { ic: '🏢', nome: 'Problema no cliente / CD' },
+  roubo:    { ic: '🔒', nome: 'Roubo ou tentativa' },
+  outro:    { ic: '📝', nome: 'Outro' },
+};
+const GRAVIDADE_OCOR = {
+  alta:  { ic: '🔴', nome: 'Alta' },
+  media: { ic: '🟡', nome: 'Média' },
+  baixa: { ic: '🟢', nome: 'Baixa' },
+};
+const lStatusOcor = s => ({ aberta: 'Aberta', em_analise: 'Em análise', resolvida: 'Resolvida' }[s] || s);
+
+function tabOcor(btn, status) {
+  S.filtroOcor = status;
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  carregarOcorrencias();
+}
+
+async function carregarOcorrencias() {
+  const lista = document.getElementById('lista-ocor');
+  if (!lista) return;
+  mostrarRomaneioSeFirst();
+  lista.innerHTML = loading();
+  pStart();
+  try {
+    const p = {};
+    if (S.filtroOcor) p.status = S.filtroOcor;
+    S.ocorrencias = await API.ocorrencias(p);
+    renderOcorrencias();
+  } catch (e) {
+    lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  } finally { pEnd(); }
+}
+
+// O romaneio de devolução é documento da operação First. Aparece na aba de
+// Ocorrências porque é exatamente ali que a devolução vira um registro.
+async function mostrarRomaneioSeFirst() {
+  const bloco = document.getElementById('bloco-romaneio');
+  if (!bloco) return;
+  if (S.user?.perfil !== 'motorista') { bloco.style.display = 'none'; return; }
+  try {
+    if (S.minhaOperacao === undefined) S.minhaOperacao = await API.minhaOperacao();
+    bloco.style.display = S.minhaOperacao?.tipo === 'first' ? '' : 'none';
+  } catch { bloco.style.display = 'none'; }
+}
+
+function renderOcorrencias() {
+  const lista = document.getElementById('lista-ocor');
+  if (!lista) return;
+  const termo = normalizar(document.getElementById('busca-ocor')?.value || '');
+  const dados = (S.ocorrencias || []).filter(o => !termo ||
+    normalizar(o.motorista_nome).includes(termo) ||
+    normalizar(o.local).includes(termo) ||
+    normalizar(o.descricao).includes(termo));
+
+  if (!dados.length) {
+    lista.innerHTML = vazio('✅', termo ? 'Nada encontrado com esse termo.' : 'Nenhuma ocorrência registrada.');
+    return;
+  }
+
+  const equipe = S.user?.perfil !== 'motorista';
+  lista.innerHTML = dados.map(o => {
+    const t = TIPOS_OCOR[o.tipo] || TIPOS_OCOR.outro;
+    const g = GRAVIDADE_OCOR[o.gravidade] || GRAVIDADE_OCOR.media;
+    return `
+      <div class="card">
+        <div class="card-h">
+          <div>
+            <div class="card-nome">${t.ic} ${esc(t.nome)}</div>
+            <div class="card-sub">👤 ${esc(o.motorista_nome || '–')}</div>
+          </div>
+          <div style="text-align:right;display:flex;flex-direction:column;gap:5px;align-items:flex-end">
+            <span class="badge ${o.status}">${lStatusOcor(o.status)}</span>
+            <span class="badge ${o.gravidade}">${g.ic} ${g.nome}</span>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:flex-start">
+          ${o.foto ? `<img class="ocor-foto" src="${urlSegura(o.foto)}" alt="Foto da ocorrência" onclick="abrirLightbox('${jsStr(urlSegura(o.foto))}')">` : ''}
+          <div class="ocor-desc" style="flex:1;margin-top:0">${esc(o.descricao)}</div>
+        </div>
+
+        <div class="card-meta">
+          <span class="tag">📅 ${fData(o.data_ocorrencia)}</span>
+          ${o.local ? `<span class="tag">📍 ${esc(o.local)}</span>` : ''}
+          ${o.rota_origem ? `<span class="tag">🚚 ${esc(o.rota_origem)} → ${esc(o.rota_destino)}</span>` : ''}
+        </div>
+
+        ${o.resposta ? `
+          <div class="ocor-resposta">
+            <div class="ocor-resposta-tit">Resposta${o.respondido_por_nome ? ' de ' + esc(o.respondido_por_nome) : ''}</div>
+            <div style="font-size:13px;color:var(--txt)">${esc(o.resposta)}</div>
+          </div>` : ''}
+
+        ${equipe && o.status !== 'resolvida' ? `
+          <div class="card-acoes">
+            ${o.status === 'aberta' ? `<button class="btn ghost sm" onclick="mudaOcor('${o.id}','em_analise')">🔍 Analisar</button>` : ''}
+            <button class="btn ghost sm" data-oc-id="${o.id}" data-oc-resposta="${esc(o.resposta || '')}" onclick="abrirResponderOcor(this)">💬 ${o.resposta ? 'Editar resposta' : 'Responder'}</button>
+            <button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudaOcor('${o.id}','resolvida')">✅ Resolver</button>
+          </div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+async function mudaOcor(id, status) {
+  try { await API.statusOcor(id, status); carregarOcorrencias(); }
+  catch (e) { toast('erro', e.message); }
+}
+
+async function abrirOcor() {
+  document.getElementById('moc-erro').style.display = 'none';
+  v('moc-desc').value = ''; v('moc-local').value = '';
+  v('moc-data').value = new Date().toISOString().slice(0, 10);
+  v('moc-data').max   = new Date().toISOString().slice(0, 10);
+  v('moc-foto').value = '';
+  document.getElementById('moc-foto-nome').textContent = 'Clique ou arraste uma foto aqui';
+  document.getElementById('drop-moc-foto').classList.remove('preenchido');
+  S.fotoOcorrencia = null;
+  abrirModal('m-ocor');
+
+  // Motorista registra a própria ocorrência; a equipe escolhe de quem é.
+  if (S.user?.perfil !== 'motorista') {
+    const sel = v('moc-mot');
+    sel.innerHTML = '<option>Carregando…</option>';
+    try {
+      const { dados } = await API.motoristas({ limit: 500 });
+      sel.innerHTML = dados.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('');
+    } catch { sel.innerHTML = '<option value="">Erro ao carregar</option>'; }
+  }
+
+  // Rotas para amarrar a ocorrência (as do motorista, quando é ele quem abre)
+  const selR = v('moc-rota');
+  selR.innerHTML = '<option value="">— Nenhuma / não está na lista —</option>';
+  try {
+    const r = await API.rotas({ limit: 60 });
+    const rotas = r.dados || r;
+    selR.innerHTML += rotas.map(x =>
+      `<option value="${x.id}">${fData(x.data_viagem)} · ${esc(x.origem)} → ${esc(x.destino)}</option>`).join('');
+  } catch {}
+}
+
+function prepararFotoOcorrencia(input) {
+  const f = input.files[0];
+  if (!f) { S.fotoOcorrencia = null; return; }
+  if (f.size > 5 * 1024 * 1024) {
+    toast('erro', 'Foto muito grande (máx. 5MB).');
+    input.value = '';
+    S.fotoOcorrencia = null;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    S.fotoOcorrencia = reader.result;
+    document.getElementById('moc-foto-nome').textContent = f.name;
+    document.getElementById('drop-moc-foto').classList.add('preenchido');
+  };
+  reader.readAsDataURL(f);
+}
+
+async function salvarOcor() {
+  const erroEl = document.getElementById('moc-erro');
+  erroEl.style.display = 'none';
+  const corpo = {
+    id_motorista: S.user?.perfil === 'motorista' ? S.user.id : v('moc-mot').value,
+    tipo:        v('moc-tipo').value,
+    gravidade:   v('moc-gravidade').value,
+    data_ocorrencia: v('moc-data').value,
+    local:       v('moc-local').value.trim() || undefined,
+    id_rota:     v('moc-rota').value || undefined,
+    descricao:   v('moc-desc').value.trim(),
+    foto:        S.fotoOcorrencia || undefined,
+  };
+  try {
+    await API.criarOcor(corpo);
+    fecharModal('m-ocor');
+    toast('ok', 'Ocorrência registrada!');
+    carregarOcorrencias();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+function abrirResponderOcor(el) {
+  v('roc-id').value = el.dataset.ocId;
+  v('roc-texto').value = el.dataset.ocResposta || '';
+  document.getElementById('roc-erro').style.display = 'none';
+  abrirModal('m-resp-ocor');
+}
+async function salvarRespostaOcor() {
+  const erroEl = document.getElementById('roc-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.responderOcor(v('roc-id').value, v('roc-texto').value.trim());
+    fechar('m-resp-ocor');
+    toast('ok', 'Resposta enviada!');
+    carregarOcorrencias();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
 // ── CONFIG ────────────────────────────────────────────────
 async function carregarConfig() {
   try {
@@ -1875,7 +2341,10 @@ function adiar(fn, ms = 300) {
 const v     = id => document.getElementById(id) || {value:'',innerHTML:''};
 const esc   = s  => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const moeda = n  => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n||0);
-const fData = d  => { if(!d) return '–'; const s=d.split('T')[0]; const[y,m,dd]=s.split('-'); return `${dd}/${m}/${y}`; };
+// Corta a hora seja qual for o separador: DATE vem "2026-09-04", mas
+// TIMESTAMPTZ::text vem "2026-09-04 15:43:03.97+00" (espaço, não "T") — e só
+// separar por "T" produzia coisas como "04 15:43:03.97+00/09/2026" na tela.
+const fData = d  => { if(!d) return '–'; const[y,m,dd]=String(d).slice(0,10).split('-'); return dd&&m&&y ? `${dd}/${m}/${y}` : '–'; };
 const fDataH= d  => { if(!d) return '–'; return new Date(d).toLocaleString('pt-BR'); };
 const fCpf  = c  => { if(!c) return ''; const s=String(c); if(s.includes('\u2022')) return s; const d=s.replace(/\D/g,''); return d.length===11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4') : s; };
 // Formata só quando veio o número inteiro; se chegou mascarado, mostra como está.
@@ -1952,6 +2421,19 @@ function casaBusca(m, termo) {
 // ── PENDÊNCIAS DO MOTORISTA (tags mostradas dentro do card) ──
 // Vem prontas do backend: treinamento incompleto, fechamento aguardando
 // aprovação e ocorrência/feedback ainda em aberto.
+// Em que operação o motorista está — e, no First, de que hub ele sai.
+// Last e First se pagam por contas diferentes, então quem vai analisar o
+// fechamento precisa ver isso ANTES de abrir os itens.
+function selosOperacao(m) {
+  if (!m.operacao) return `<span class="tag verm">🏷️ Sem operação definida</span>`;
+  const ehFirst = m.operacao_tipo === 'first';
+  const selo = `<span class="tag ${ehFirst ? 'op-first' : 'op-last'}">${ehFirst ? '📦 First' : '🚚 Last'} · ${esc(m.operacao.replace(/^(Last|First)\s*-\s*/, ''))}</span>`;
+  if (!ehFirst) return selo;
+  return selo + (m.cod_hub
+    ? `<span class="tag">📍 Hub ${esc(m.cod_hub)} · ${esc(m.hub_cidade)}/${esc(m.hub_uf)}</span>`
+    : `<span class="tag verm">📍 Hub não definido</span>`);
+}
+
 function tagsPendencias(m) {
   const t = [];
   const total  = m.treino_total ?? 5;
@@ -2239,6 +2721,19 @@ async function salvarConfigMot() {
   const okEl   = document.getElementById('cf-ok');
   erroEl.style.display = 'none';
   okEl.style.display   = 'none';
+
+  // Confere antes de mandar: o motorista descobre o erro no campo, não numa
+  // mensagem genérica depois que a tela já rolou.
+  for (const [campo, tipo] of [['cf-tel','telefone'], ['cf-email','email'], ['cf-cnh','cnh']]) {
+    const el = document.getElementById(campo);
+    if (el && el.value.trim() && !validarCampo(el, tipo)) {
+      erroEl.textContent = VALIDADORES[tipo].erro;
+      erroEl.style.display = '';
+      el.focus();
+      return;
+    }
+  }
+
   try {
     await API.atualizarMot(S.user.id, {
       telefone:    v('cf-tel').value.trim(),
@@ -2253,6 +2748,12 @@ async function salvarConfigMot() {
     });
     const cnh = v('cf-cnh').value.trim();
     const cnhVal = v('cf-cnh-val').value;
+    if (cnh && !cnhVal) {
+      erroEl.textContent = 'Informe também a validade da CNH.';
+      erroEl.style.display = '';
+      document.getElementById('cf-cnh-val').focus();
+      return;
+    }
     if (cnh && cnhVal) {
       await API.docsMot(S.user.id, {
         numero_cnh: cnh,
@@ -2341,7 +2842,7 @@ async function carregarMinhaOperacao() {
       </div>
       <div class="bloco">
         <div class="bloco-titulo">🧮 Calculadora Rápida</div>
-        <p style="font-size:12px;color:var(--txt-sec);margin-bottom:12px">Estimativa rápida do seu ganho. Para lançar suas rotas oficialmente, use a aba <strong>Valores das Rotas</strong>.</p>
+        <p style="font-size:12px;color:var(--txt-sec);margin-bottom:12px">Estimativa rápida do seu ganho. O fechamento oficial é montado pelo financeiro e chega em <strong>Meu Faturamento</strong>.</p>
         <div class="grid-2">
           <div class="campo"><label>Perfil do veículo</label>
             <select id="calcop-perfil" onchange="atualizarCalcOperacao()">
@@ -2398,195 +2899,997 @@ function atualizarCalcOperacao() {
   document.getElementById('calcop-desconto').textContent = moeda(desconto);
   document.getElementById('calcop-liquido').textContent  = moeda(liquido);
 }
+// ── FATURAMENTO ────────────────────────────────────────────
+// O fluxo virou de lado: quem monta o fechamento agora é o financeiro. O
+// motorista RECEBE, confere linha a linha e, se discordar, devolve com o valor
+// que acha correto e o porquê — o "Controle de Ajustes".
 
-// ── CALCULADORA / FECHAMENTO MENSAL ────────────────────────
-let comprovanteAtual = null;
-let fechamentoAtualId = null;
+const lFechStatus = s => ({
+  rascunho:   'Montando',
+  enviado:    'Aguardando sua conferência',
+  contestado: 'Contestado',
+  em_analise: 'Em análise',
+  conferido:  'Conferido',
+  aprovado:   'Aprovado',
+  reprovado:  'Reprovado',
+  pago:       'Pago',
+}[s] || s);
 
-function prepararComprovante(input) {
-  const f = input.files[0];
-  if (!f) { comprovanteAtual = null; return; }
-  if (f.size > 5 * 1024 * 1024) {
-    toast('erro', 'Arquivo muito grande (máx. 5MB).');
-    input.value = '';
-    comprovanteAtual = null;
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    comprovanteAtual = reader.result;
-    document.getElementById('ci-comprovante-nome').textContent = f.name;
-    document.getElementById('drop-ci-comprovante').classList.add('preenchido');
-  };
-  reader.readAsDataURL(f);
+// Rótulo curto, para caber no card do financeiro.
+const lFechStatusCurto = s => ({
+  rascunho:   'Rascunho',
+  enviado:    'Enviado',
+  contestado: 'Contestado',
+  em_analise: 'Em análise',
+  conferido:  'Conferido',
+  aprovado:   'Aprovado',
+  reprovado:  'Reprovado',
+  pago:       'Pago',
+}[s] || s);
+
+const CAMPOS_AJUSTE = [
+  { chave: 'frete',       rotulo: 'FRETE',            coluna: 'valor_frete',       dinheiro: true },
+  { chave: 'qt_paradas',  rotulo: 'QT PARADAS',       coluna: 'qt_paradas',        dinheiro: false },
+  { chave: 'dom_feriado', rotulo: 'TEVE DOM/FERIADO?', coluna: 'valor_dom_feriado', dinheiro: true },
+  { chave: 'pedagio',     rotulo: 'PEDÁGIO',          coluna: 'valor_pedagio',     dinheiro: true },
+  { chave: 'ajudante',    rotulo: 'TEVE AJUDANTE?',   coluna: 'valor_ajudante',    dinheiro: true },
+];
+
+// Mostra, dentro do card do item, a conta que gerou o valor no First.
+function tagsItemFirst(it) {
+  if (!it.km_total) return '';
+  return [
+    `<span class="tag">🛣️ ${Number(it.km_total).toLocaleString('pt-BR')} km (ida+volta)</span>`,
+    it.faixa_km ? `<span class="tag">📊 Faixa ${esc(it.faixa_km)}</span>` : '',
+    it.perfil_veiculo ? `<span class="tag">🚚 ${esc(it.perfil_veiculo)}</span>` : '',
+    it.pontos_coleta != null ? `<span class="tag">📍 ${it.pontos_coleta} ponto(s)</span>` : '',
+  ].filter(Boolean).join('');
 }
 
-function preencherMesesCalc() {
-  const sel = document.getElementById('calc-mes');
-  if (!sel || sel.options.length) return;
-  const hoje = new Date();
-  for (let i = 0; i < 6; i++) {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-    const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-    const label = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-    sel.insertAdjacentHTML('beforeend', `<option value="${val}">${label}</option>`);
-  }
-}
+// ══════════════════════════════════════════════════════════
+//  LADO DO MOTORISTA — Meu Faturamento
+// ══════════════════════════════════════════════════════════
+let fechamentoAbertoId = null;
 
-const lFechStatus = s => ({ rascunho:'Rascunho', enviado:'Enviado', em_analise:'Em Análise', aprovado:'Aprovado', reprovado:'Reprovado' }[s] || s);
-
-async function carregarFechamentoAtual() {
-  preencherMesesCalc();
-  const mes = document.getElementById('calc-mes').value;
-  const lista = document.getElementById('lista-itens-fech');
-  lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+async function carregarMeuFaturamento() {
+  const lista = document.getElementById('lista-meu-fat');
+  if (!lista) return;
+  lista.innerHTML = loading();
+  pStart();
   try {
-    const fech = await API.fechamentoAtual(mes);
-    fechamentoAtualId = fech.id;
+    const fechs = await API.meusFechamentos();
+    S.meusFechamentos = fechs;
 
-    document.getElementById('calc-status-badge').className = `badge ${fech.status}`;
-    document.getElementById('calc-status-badge').textContent = lFechStatus(fech.status);
-    document.getElementById('calc-total').textContent = moeda(fech.valor_total);
-
-    const obsEl = document.getElementById('calc-obs-admin');
-    if (fech.obs_admin && (fech.status === 'reprovado' || fech.status === 'aprovado')) {
-      obsEl.className = fech.status === 'reprovado' ? 'alerta erro' : 'alerta ok';
-      obsEl.textContent = (fech.status === 'reprovado' ? '❌ Motivo da reprovação: ' : '✅ Observação do administrador: ') + fech.obs_admin;
-      obsEl.style.display = '';
-    } else {
-      obsEl.style.display = 'none';
+    const aguardando = fechs.filter(f => f.status === 'enviado').length;
+    const aviso = document.getElementById('meu-fat-aviso');
+    if (aviso) {
+      aviso.style.display = aguardando ? '' : 'none';
+      aviso.innerHTML = aguardando
+        ? `📥 Você tem <strong>${aguardando} fechamento(s)</strong> aguardando a sua conferência.
+           Abra, confira as rotas e confirme — ou aponte o que está diferente.`
+        : '';
     }
 
-    const editavel = fech.status === 'rascunho';
-    document.getElementById('calc-form-bloco').style.display = editavel ? '' : 'none';
-    document.getElementById('calc-btn-enviar').style.display = editavel ? '' : 'none';
-
-    // ── Período do fechamento ──
-    // Se o motorista ainda não informou, sugere o intervalo das rotas já
-    // lançadas — é quase sempre o que ele ia digitar mesmo.
-    const datas = fech.itens.map(i => String(i.data_viagem).slice(0, 10)).sort();
-    const ini = document.getElementById('calc-periodo-inicio');
-    const fim = document.getElementById('calc-periodo-fim');
-    ini.value = fech.periodo_inicio || datas[0] || '';
-    fim.value = fech.periodo_fim || datas[datas.length - 1] || '';
-    ini.disabled = fim.disabled = !editavel;
-    document.getElementById('calc-periodo-dica').textContent =
-      editavel
-        ? (fech.periodo_inicio ? '' : 'Sugerido pelas rotas lançadas — ajuste se precisar.')
-        : 'Fechamento já enviado: o período não pode mais ser alterado.';
-    document.getElementById('calc-periodo-dica').className = 'dica';
-
-    if (!fech.itens.length) {
-      lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota lançada ainda.</p>';
+    if (!fechs.length) {
+      lista.innerHTML = vazio('🧾', 'Nenhum fechamento recebido ainda.<br>Quando o financeiro enviar, aparece aqui.');
     } else {
-      lista.innerHTML = fech.itens.map(it => `
-        <div class="card">
+      lista.innerHTML = fechs.map(f => `
+        <div class="card ${f.status}" style="cursor:pointer" onclick="abrirMeuFechamento('${jsStr(f.id)}')">
           <div class="card-h">
             <div>
-              <div class="card-nome">${it.tipo_solicitacao === 'semanal' ? '📆 Solicitação Semanal' : '🗓️ Solicitação Quinzenal'}</div>
-              <div class="card-sub">${fData(it.data_viagem)}${it.observacoes ? ' · ' + esc(it.observacoes) : ''}</div>
+              <div class="card-nome">🧾 ${esc(f.quinzena || f.mes_ref)}</div>
+              <div class="card-sub">${f.periodo_inicio ? fData(f.periodo_inicio) + ' a ' + fData(f.periodo_fim) : 'período não informado'} · ${f.qtd_itens} rota(s)</div>
             </div>
             <div style="text-align:right">
-              <div style="font-weight:700;color:var(--verde)">${moeda(it.valor_frete)}</div>
-              ${it.valor_pedagio > 0 ? `<div style="font-size:12px;color:var(--txt-sec)">+ ${moeda(it.valor_pedagio)} pedágio</div>` : ''}
+              <div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+              <span class="badge ${f.status}">${lFechStatus(f.status)}</span>
             </div>
           </div>
           <div class="card-meta">
-            ${it.comprovante_pedagio ? '<span class="tag">📎 Comprovante anexado</span>' : ''}
-            ${editavel ? `<span class="tag" style="cursor:pointer;color:var(--verm)" onclick="removerItemFechamento('${it.id}')">🗑️ Remover</span>` : ''}
+            ${f.status === 'enviado' ? '<span class="tag lar">⏳ Aguardando você conferir</span>' : ''}
+            ${f.ajustes_abertos > 0 ? `<span class="tag verm">⚖️ ${f.ajustes_abertos} ajuste(s) em aberto</span>` : ''}
+            ${f.pago_em ? `<span class="tag lima">💰 Pago em ${fData(f.pago_em)}</span>` : ''}
+            ${f.enviado_em ? `<span class="tag">📤 Recebido em ${fData(f.enviado_em)}</span>` : ''}
           </div>
         </div>`).join('');
     }
+
+    await carregarMeusDescontos();
+    carregarEspelhos();
   } catch (e) {
     lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
-  }
+  } finally { pEnd(); }
 }
 
-async function adicionarItemFechamento() {
-  const erroEl = document.getElementById('calc-item-erro');
+// ── O detalhe que o motorista confere ──
+async function abrirMeuFechamento(id) {
+  pStart();
+  try {
+    const f = await API.fechamento(id);
+    fechamentoAbertoId = id;
+    S.fechamentoAberto = f;
+    document.getElementById('mfat-titulo').innerHTML =
+      `Fechamento <span>${esc(f.quinzena || f.mes_ref)}</span>`;
+    document.getElementById('mfat-corpo').innerHTML = corpoDoFechamentoMotorista(f);
+
+    const acoes = document.getElementById('mfat-acoes');
+    if (f.status === 'enviado' || f.status === 'em_analise') {
+      acoes.innerHTML = `
+        <button class="btn ghost" onclick="fechar('m-meu-fech')">Fechar</button>
+        <button class="btn outline" onclick="abrirControleAjustes()">⚖️ Tenho uma divergência</button>
+        <button class="btn primario" onclick="confirmarConferencia()">✅ Está tudo certo</button>`;
+    } else {
+      acoes.innerHTML = `<button class="btn primario" onclick="fechar('m-meu-fech')">Fechar</button>`;
+    }
+    abrirModal('m-meu-fech');
+  } catch (e) { toast('erro', e.message); }
+  finally { pEnd(); }
+}
+
+function corpoDoFechamentoMotorista(f) {
+  const ehFirst = f.operacao_tipo === 'first';
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div>
+        <div style="font-size:12px;color:var(--txt-sec)">
+          ${f.periodo_inicio ? fData(f.periodo_inicio) + ' a ' + fData(f.periodo_fim) : '—'} ·
+          ${f.itens.length} ${ehFirst ? 'coleta(s)' : 'rota(s)'}
+        </div>
+        <span class="badge ${f.status}" style="margin-top:6px">${lFechStatus(f.status)}</span>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em">Total</div>
+        <div style="font-size:24px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+      </div>
+    </div>
+
+    ${f.obs_admin ? `<div class="alerta" style="font-size:12.5px">💬 ${esc(f.obs_admin)}</div>` : ''}
+
+    ${f.ajustes?.length ? `
+      <div class="bloco" style="margin-bottom:12px">
+        <div class="bloco-titulo">⚖️ Seus ajustes</div>
+        <div style="display:grid;gap:8px">
+          ${f.ajustes.map(a => `
+            <div class="ajuste-linha ${a.status}">
+              <div>
+                <strong>${esc(rotuloCampoAjuste(a.campo))}</strong>
+                ${a.num_rota ? `<span class="tag">Rota ${esc(a.num_rota)}</span>` : ''}
+                <div class="ajuste-valores">
+                  ${moeda(a.valor_original)} → <strong>${a.valor_ajustado != null ? moeda(a.valor_ajustado) : '—'}</strong>
+                </div>
+                ${a.observacao ? `<div class="ajuste-obs">${esc(a.observacao)}</div>` : ''}
+                ${a.resposta ? `<div class="ajuste-resposta"><strong>Resposta:</strong> ${esc(a.resposta)}</div>` : ''}
+              </div>
+              <span class="badge ${a.status === 'aceito' ? 'aprovado' : a.status === 'recusado' ? 'reprovado' : 'aberto'}">
+                ${a.status === 'aceito' ? 'Aceito' : a.status === 'recusado' ? 'Recusado' : 'Em aberto'}
+              </span>
+            </div>`).join('')}
+        </div>
+      </div>` : ''}
+
+    <div class="bloco-titulo">Rotas deste fechamento</div>
+    <div class="tabela-rolagem">
+      <table class="tabela-frete tabela-rotas">
+        <thead>
+          <tr>
+            <th>Rota</th><th>Data</th><th>Placa</th>
+            ${ehFirst ? '<th>KM</th>' : '<th>KM</th><th>Paradas</th>'}
+            <th>Frete</th><th>Pedágio</th><th>Dom/Fer.</th><th>Desloc.</th><th>Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${f.itens.map(i => `
+            <tr>
+              <td>${esc(i.num_rota || '—')}</td>
+              <td>${fData(i.data_viagem)}</td>
+              <td>${esc(i.placa || '—')}</td>
+              ${ehFirst
+                ? `<td>${i.km_total != null ? Number(i.km_total).toLocaleString('pt-BR') : (i.km != null ? Number(i.km).toLocaleString('pt-BR') : '—')}</td>`
+                : `<td>${i.km != null ? Number(i.km).toLocaleString('pt-BR') : '—'}</td>
+                   <td>${i.qt_paradas ?? '—'}</td>`}
+              <td>${moeda(i.valor_frete)}</td>
+              <td>${moeda(i.valor_pedagio)}</td>
+              <td>${moeda(i.valor_dom_feriado)}</td>
+              <td>${moeda(i.valor_deslocamento)}</td>
+              <td><strong>${moeda(i.valor_calculado)}</strong></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+const rotuloCampoAjuste = c =>
+  (CAMPOS_AJUSTE.find(x => x.chave === c) || {}).rotulo || (c === 'km' ? 'KM' : 'OUTRO');
+
+function confirmarConferencia() {
+  confirmarAcao({
+    titulo: 'Confirmar que está tudo certo?',
+    texto: 'Você concorda com os valores deste fechamento. Depois disso ele segue para pagamento.',
+    icone: '✅', textoOk: 'Confirmar',
+    aoConfirmar: async () => {
+      try {
+        await API.conferirFech(fechamentoAbertoId);
+        fechar('m-meu-fech');
+        toast('ok', 'Fechamento conferido!');
+        carregarMeuFaturamento();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
+}
+
+// ── Controle de Ajustes: a tela onde ele aponta a divergência ──
+function abrirControleAjustes() {
+  const f = S.fechamentoAberto;
+  if (!f) return;
+  document.getElementById('maj-titulo').innerHTML =
+    `Controle de Ajustes de Faturamento — <span>${esc(f.quinzena || f.mes_ref)}</span>`;
+
+  const box = document.getElementById('maj-corpo');
+  box.innerHTML = `
+    <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px">
+      Preencha só o que estiver diferente. O que você deixar em branco continua como está.
+      Cada linha é uma rota; escreva sempre o motivo, é o que o financeiro vai ler.
+    </p>
+    <div class="campo">
+      <label>Observação geral (opcional)</label>
+      <textarea id="maj-obs-geral" rows="2" placeholder="Algo que valha para o fechamento inteiro…"></textarea>
+    </div>
+    ${f.itens.map((i, idx) => `
+      <div class="ajuste-rota" data-item="${i.id}">
+        <div class="ajuste-rota-h" onclick="toggleAjusteRota(${idx})">
+          <div>
+            <strong>Rota ${esc(i.num_rota || '#' + (idx + 1))}</strong>
+            <span class="card-sub">${fData(i.data_viagem)}${i.placa ? ' · ' + esc(i.placa) : ''} · ${moeda(i.valor_calculado)}</span>
+          </div>
+          <span class="ajuste-rota-chev" id="chev-aj-${idx}">›</span>
+        </div>
+        <div class="ajuste-rota-corpo" id="corpo-aj-${idx}" style="display:none">
+          <div class="tabela-rolagem">
+            <table class="tabela-frete tabela-ajuste">
+              <thead><tr><th>Item</th><th>Valor</th><th>Valor a ajustar</th><th>Observação</th></tr></thead>
+              <tbody>
+                ${CAMPOS_AJUSTE.map(c => `
+                  <tr>
+                    <td>${c.rotulo}</td>
+                    <td>${c.dinheiro ? moeda(i[c.coluna] || 0) : (i[c.coluna] ?? 0)}</td>
+                    <td><input type="number" step="0.01" min="0" class="aj-valor"
+                               data-item="${i.id}" data-campo="${c.chave}" placeholder="0"></td>
+                    <td><input type="text" class="aj-obs" maxlength="500"
+                               data-item="${i.id}" data-campo="${c.chave}" placeholder="Motivo"></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>`).join('')}
+    <div id="maj-erro" class="alerta erro" style="display:none;margin-top:12px"></div>`;
+
+  abrirModal('m-ajustes');
+  // A primeira rota já abre: mostra de cara o que se espera que ele preencha.
+  if (f.itens.length) toggleAjusteRota(0);
+}
+
+function toggleAjusteRota(idx) {
+  const corpo = document.getElementById('corpo-aj-' + idx);
+  const chev  = document.getElementById('chev-aj-' + idx);
+  if (!corpo) return;
+  const abrindo = corpo.style.display === 'none';
+  corpo.style.display = abrindo ? '' : 'none';
+  if (chev) chev.textContent = abrindo ? '⌄' : '›';
+}
+
+async function enviarContestacao() {
+  const erroEl = document.getElementById('maj-erro');
   erroEl.style.display = 'none';
-  const data_viagem = v('ci-data').value;
-  const valor_frete  = parseFloat(v('ci-frete').value);
-  if (!data_viagem || isNaN(valor_frete) || valor_frete < 0) {
-    erroEl.textContent = 'Preencha ao menos a data e o valor do frete.';
+
+  const porChave = new Map();
+  document.querySelectorAll('#maj-corpo .aj-valor').forEach(el => {
+    const chave = el.dataset.item + '|' + el.dataset.campo;
+    porChave.set(chave, { id_item: el.dataset.item, campo: el.dataset.campo, valor_ajustado: el.value.trim() });
+  });
+  document.querySelectorAll('#maj-corpo .aj-obs').forEach(el => {
+    const chave = el.dataset.item + '|' + el.dataset.campo;
+    const atual = porChave.get(chave) || { id_item: el.dataset.item, campo: el.dataset.campo };
+    atual.observacao = el.value.trim();
+    porChave.set(chave, atual);
+  });
+
+  // Só vai o que ele realmente preencheu.
+  const ajustes = [...porChave.values()]
+    .filter(a => (a.valor_ajustado !== '' && a.valor_ajustado != null) || a.observacao)
+    .map(a => ({ ...a, valor_ajustado: a.valor_ajustado === '' ? null : Number(a.valor_ajustado) }));
+
+  const obs = v('maj-obs-geral').value.trim();
+  if (!ajustes.length && !obs) {
+    erroEl.textContent = 'Preencha ao menos um valor a ajustar ou escreva uma observação.';
     erroEl.style.display = '';
     return;
   }
+  const semMotivo = ajustes.find(a => a.valor_ajustado != null && !a.observacao);
+  if (semMotivo) {
+    erroEl.textContent = 'Todo valor ajustado precisa de uma observação explicando o motivo.';
+    erroEl.style.display = '';
+    return;
+  }
+
   try {
-    await API.addItemFech(fechamentoAtualId, {
-      data_viagem,
-      tipo_solicitacao: v('ci-tipo-solicitacao').value,
-      valor_frete,
-      valor_pedagio: parseFloat(v('ci-pedagio').value) || 0,
-      comprovante_pedagio: comprovanteAtual || undefined,
-      observacoes: v('ci-obs').value.trim() || undefined,
-    });
-    v('ci-data').value = ''; v('ci-frete').value = '';
-    v('ci-pedagio').value = ''; v('ci-obs').value = '';
-    v('ci-comprovante').value = ''; document.getElementById('ci-comprovante-nome').textContent = '';
-    comprovanteAtual = null;
-    toast('ok', 'Rota adicionada!');
-    carregarFechamentoAtual();
+    await API.contestarFech(fechamentoAbertoId, { ajustes, obs_motorista: obs || undefined });
+    fechar('m-ajustes');
+    fechar('m-meu-fech');
+    toast('ok', 'Contestação enviada! O financeiro vai analisar.');
+    carregarMeuFaturamento();
   } catch (e) {
     erroEl.textContent = e.message;
     erroEl.style.display = '';
   }
 }
 
-async function removerItemFechamento(id) {
-  confirmarAcao({
-    titulo: 'Remover rota?', texto: 'Essa rota será removida do fechamento.', icone: '🗑️', textoOk: 'Remover', perigo: true,
-    aoConfirmar: async () => { try { await API.delItemFech(id); carregarFechamentoAtual(); } catch (e) { toast('erro', e.message); } }
+// ── Descontos que o motorista vê ──
+async function carregarMeusDescontos() {
+  const lista = document.getElementById('lista-meus-descontos');
+  if (!lista) return;
+  try {
+    const { total, descontos } = await API.descontos();
+    document.getElementById('meus-descontos-total').textContent = moeda(total);
+    if (!descontos.length) {
+      lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhum desconto lançado. 👍</p>';
+      return;
+    }
+    lista.innerHTML = descontos.map(d => `
+      <div class="card">
+        <div class="card-h">
+          <div>
+            <div class="card-nome">${ICONE_DESCONTO[d.tipo] || '💸'} ${esc(rotuloDesconto(d.tipo))}</div>
+            <div class="card-sub">${esc(d.descricao)}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-weight:800;color:var(--verm)">− ${moeda(d.valor)}</div>
+            <span class="badge ${d.status}">${lStatusDesconto(d.status)}</span>
+          </div>
+        </div>
+        <div class="card-meta">
+          <span class="tag">📅 ${fData(d.data_ref)}</span>
+          ${d.quinzena ? `<span class="tag">🗓️ ${esc(d.quinzena)}</span>` : ''}
+          ${urlSegura(d.comprovante) ? `<a class="tag" style="text-decoration:none" href="${urlSegura(d.comprovante)}" target="_blank" rel="noopener noreferrer">📎 Comprovante</a>` : ''}
+        </div>
+        ${d.contestacao ? `<div class="ajuste-obs" style="margin-top:8px"><strong>Sua contestação:</strong> ${esc(d.contestacao)}</div>` : ''}
+        ${d.resposta ? `<div class="ocor-resposta"><div class="ocor-resposta-tit">Resposta do financeiro</div><div style="font-size:13px">${esc(d.resposta)}</div></div>` : ''}
+        ${d.status === 'ativo' ? `
+          <div class="card-acoes">
+            <button class="btn ghost sm" onclick="abrirContestarDesconto('${jsStr(d.id)}','${jsStr(d.descricao)}')">⚖️ Não concordo</button>
+          </div>` : ''}
+      </div>`).join('');
+  } catch (e) {
+    lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+const ICONE_DESCONTO = {
+  avaria: '📦', falta: '📅', combustivel: '⛽', adiantamento: '💵',
+  multa: '🚨', epi: '🦺', manutencao: '🔧', sla: '🎯', outro: '💸',
+};
+const rotuloDesconto = t => ({
+  avaria: 'Avaria', falta: 'Falta', combustivel: 'Combustível', adiantamento: 'Adiantamento',
+  multa: 'Multa', epi: 'EPI', manutencao: 'Manutenção', sla: 'Meta SLA', outro: 'Outro',
+}[t] || t);
+const lStatusDesconto = s => ({
+  ativo: 'Ativo', contestado: 'Contestado', cancelado: 'Cancelado', aplicado: 'Aplicado',
+}[s] || s);
+
+function abrirContestarDesconto(id, descricao) {
+  v('mcd-id').value = id;
+  v('mcd-texto').value = '';
+  document.getElementById('mcd-desc').textContent = descricao;
+  document.getElementById('mcd-erro').style.display = 'none';
+  abrirModal('m-contestar-desconto');
+}
+
+async function enviarContestacaoDesconto() {
+  const erroEl = document.getElementById('mcd-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.contestarDesconto(v('mcd-id').value, v('mcd-texto').value.trim());
+    fechar('m-contestar-desconto');
+    toast('ok', 'Contestação enviada.');
+    carregarMeusDescontos();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+// ══════════════════════════════════════════════════════════
+//  LADO DO ESCRITÓRIO — montar e enviar o faturamento
+// ══════════════════════════════════════════════════════════
+let fechamentoEmEdicao = null;
+
+function tabOperacaoFin(btn, operacao) {
+  S.operacaoFin = operacao;
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  carregarFechamentos();
+}
+
+async function abrirNovoFaturamento() {
+  document.getElementById('mnf-erro').style.display = 'none';
+  const hoje = new Date();
+  const dia = hoje.getDate();
+  // Sugere a quinzena corrente — é o que o financeiro vai fechar em 9 de 10 vezes.
+  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), dia <= 15 ? 1 : 16);
+  const fim = dia <= 15
+    ? new Date(hoje.getFullYear(), hoje.getMonth(), 15)
+    : new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
+  const iso = d => d.toISOString().slice(0, 10);
+  v('mnf-inicio').value = iso(ini);
+  v('mnf-fim').value    = iso(fim);
+
+  const sel = v('mnf-mot');
+  sel.innerHTML = '<option>Carregando…</option>';
+  abrirModal('m-novo-fat');
+  try {
+    const { dados } = await API.motoristas({ limit: 500, status: 'aprovado' });
+    const doTipo = dados.filter(m => (m.operacao_tipo || 'last') === (S.operacaoFin || 'last'));
+    sel.innerHTML = doTipo.length
+      ? doTipo.map(m => `<option value="${m.id}">${esc(m.nome)}${m.operacao ? ' · ' + esc(m.operacao) : ''}</option>`).join('')
+      : '<option value="">Nenhum motorista aprovado nesta operação</option>';
+  } catch { sel.innerHTML = '<option value="">Erro ao carregar</option>'; }
+}
+
+async function criarFaturamento() {
+  const erroEl = document.getElementById('mnf-erro');
+  erroEl.style.display = 'none';
+  try {
+    const f = await API.criarFechamento({
+      id_motorista:   v('mnf-mot').value,
+      periodo_inicio: v('mnf-inicio').value,
+      periodo_fim:    v('mnf-fim').value,
+    });
+    fechar('m-novo-fat');
+    toast('ok', 'Faturamento aberto. Agora importe as rotas.');
+    abrirEdicaoFaturamento(f.id);
+  } catch (e) {
+    // Já existe um rascunho para essa quinzena: em vez de barrar, leva para ele.
+    if (e.dados?.id) {
+      fechar('m-novo-fat');
+      toast('aviso', e.message);
+      abrirEdicaoFaturamento(e.dados.id);
+      return;
+    }
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+
+async function abrirEdicaoFaturamento(id) {
+  pStart();
+  try {
+    const f = await API.fechamento(id);
+    fechamentoEmEdicao = id;
+    S.fechamentoEdicao = f;
+    document.getElementById('mef-titulo').innerHTML =
+      `Faturamento <span>${esc(f.motorista_nome)}</span>`;
+    renderEdicaoFaturamento(f);
+    abrirModal('m-editar-fat');
+  } catch (e) { toast('erro', e.message); }
+  finally { pEnd(); }
+}
+
+function renderEdicaoFaturamento(f) {
+  const editavel = f.status === 'rascunho';
+  document.getElementById('mef-corpo').innerHTML = `
+    <div class="card-meta" style="margin-bottom:12px">
+      ${selosOperacao({ operacao: f.operacao_nome, operacao_tipo: f.operacao_tipo,
+                        cod_hub: f.cod_hub, hub_cidade: f.hub_cidade, hub_uf: f.hub_uf })}
+      <span class="tag">🗓️ ${esc(f.quinzena || f.mes_ref)}</span>
+      <span class="tag">📅 ${f.periodo_inicio ? fData(f.periodo_inicio) + ' a ' + fData(f.periodo_fim) : '—'}</span>
+      <span class="badge ${f.status}">${lFechStatusCurto(f.status)}</span>
+    </div>
+
+    ${editavel ? `
+      <div class="bloco" style="border-left:3px solid var(--brand-green)">
+        <div class="bloco-titulo">📥 Importar as rotas da quinzena</div>
+        <p style="font-size:12.5px;color:var(--txt-sec);line-height:1.6;margin-bottom:10px">
+          Aceita <strong>.csv</strong> e <strong>.xlsx</strong>. A primeira linha precisa ser o cabeçalho.
+          Colunas reconhecidas: rota, data, placa, tipo_viagem, km, qt_paradas, valor_km, valor_parada,
+          valor_frete, valor_pedagio, valor_dom_feriado, valor_deslocamento, valor_ajudante, valor_total.
+          <button class="btn-link" onclick="baixarModeloPlanilha()">Baixar planilha modelo</button>
+        </p>
+        <div class="upload-drop" id="drop-mef-arquivo" onclick="document.getElementById('mef-arquivo').click()">
+          <input type="file" id="mef-arquivo" accept=".csv,.xlsx,.xls" onchange="lerPlanilhaRotas(this)" style="display:none">
+          <i data-lucide="upload-cloud"></i>
+          <div class="upload-drop-txt" id="mef-arquivo-nome">Clique ou arraste a planilha aqui</div>
+        </div>
+        <div id="mef-import-res" style="display:none;margin-top:10px"></div>
+      </div>` : ''}
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0 8px">
+      <div class="bloco-titulo" style="margin:0">Rotas (${f.itens.length})</div>
+      <div style="text-align:right">
+        <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em">Total</div>
+        <div style="font-size:22px;font-weight:800;color:var(--lima)" id="mef-total">${moeda(f.valor_total)}</div>
+      </div>
+    </div>
+
+    ${f.itens.length ? `
+      <div class="tabela-rolagem">
+        <table class="tabela-frete tabela-rotas">
+          <thead>
+            <tr><th>Rota</th><th>Data</th><th>Placa</th><th>KM</th><th>Paradas</th>
+                <th>Frete</th><th>Pedágio</th><th>Dom/Fer.</th><th>Desloc.</th><th>Total</th>
+                ${editavel ? '<th></th>' : ''}</tr>
+          </thead>
+          <tbody>
+            ${f.itens.map(i => `
+              <tr>
+                <td>${esc(i.num_rota || '—')}</td>
+                <td>${fData(i.data_viagem)}</td>
+                <td>${esc(i.placa || '—')}</td>
+                <td>${i.km != null ? Number(i.km).toLocaleString('pt-BR') : '—'}</td>
+                <td>${i.qt_paradas ?? '—'}</td>
+                <td>${moeda(i.valor_frete)}</td>
+                <td>${moeda(i.valor_pedagio)}</td>
+                <td>${moeda(i.valor_dom_feriado)}</td>
+                <td>${moeda(i.valor_deslocamento)}</td>
+                <td><strong>${moeda(i.valor_calculado)}</strong></td>
+                ${editavel ? `<td><button class="btn-x" title="Remover" onclick="removerRotaFaturamento('${jsStr(i.id)}')">✕</button></td>` : ''}
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>` : '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota ainda. Importe a planilha acima.</p>'}
+
+    ${f.ajustes?.length ? `
+      <hr class="sep">
+      <div class="bloco-titulo">⚖️ Ajustes pedidos pelo motorista</div>
+      ${f.obs_motorista ? `<div class="alerta" style="font-size:12.5px">💬 ${esc(f.obs_motorista)}</div>` : ''}
+      <div style="display:grid;gap:8px;margin-top:8px">
+        ${f.ajustes.map(a => `
+          <div class="ajuste-linha ${a.status}">
+            <div>
+              <strong>${esc(rotuloCampoAjuste(a.campo))}</strong>
+              ${a.num_rota ? `<span class="tag">Rota ${esc(a.num_rota)}</span>` : ''}
+              <div class="ajuste-valores">${moeda(a.valor_original)} → <strong>${a.valor_ajustado != null ? moeda(a.valor_ajustado) : '—'}</strong></div>
+              ${a.observacao ? `<div class="ajuste-obs">${esc(a.observacao)}</div>` : ''}
+              ${a.resposta ? `<div class="ajuste-resposta"><strong>Resposta:</strong> ${esc(a.resposta)}</div>` : ''}
+            </div>
+            ${a.status === 'aberto' ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn ghost sm" onclick="responderAjuste('${jsStr(a.id)}','recusado')">Recusar</button>
+                <button class="btn sm" style="background:var(--verde);color:#fff" onclick="responderAjuste('${jsStr(a.id)}','aceito')">Aceitar</button>
+              </div>`
+              : `<span class="badge ${a.status === 'aceito' ? 'aprovado' : 'reprovado'}">${a.status === 'aceito' ? 'Aceito' : 'Recusado'}</span>`}
+          </div>`).join('')}
+      </div>` : ''}
+
+    <div id="mef-erro" class="alerta erro" style="display:none;margin-top:12px"></div>`;
+
+  const acoes = document.getElementById('mef-acoes');
+  if (f.status === 'rascunho') {
+    acoes.innerHTML = `
+      <button class="btn ghost" onclick="fechar('m-editar-fat')">Fechar</button>
+      <button class="btn ghost" onclick="apagarFaturamento('${jsStr(f.id)}')">🗑️ Apagar</button>
+      <button class="btn primario" onclick="enviarFaturamento('${jsStr(f.id)}')">📤 Enviar ao motorista</button>`;
+  } else if (['conferido', 'em_analise', 'enviado'].includes(f.status)) {
+    acoes.innerHTML = `
+      <button class="btn ghost" onclick="fechar('m-editar-fat')">Fechar</button>
+      <button class="btn primario" onclick="mudarStatusFechamento('${jsStr(f.id)}','aprovado')">✅ Aprovar</button>`;
+  } else if (f.status === 'aprovado') {
+    acoes.innerHTML = `
+      <button class="btn ghost" onclick="fechar('m-editar-fat')">Fechar</button>
+      <button class="btn primario" onclick="mudarStatusFechamento('${jsStr(f.id)}','pago')">💰 Marcar como pago</button>`;
+  } else {
+    acoes.innerHTML = `<button class="btn primario" onclick="fechar('m-editar-fat')">Fechar</button>`;
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+// ── Leitura da planilha, no navegador ──
+// CSV é lido aqui mesmo; XLSX precisa da biblioteca, carregada só quando alguém
+// escolhe um arquivo desses — não faz sentido pesar o carregamento da página
+// inteira por causa de uma tela que a maioria dos perfis nem abre.
+async function lerPlanilhaRotas(input) {
+  const arq = input.files[0];
+  if (!arq) return;
+  const caixa = document.getElementById('mef-import-res');
+  document.getElementById('mef-arquivo-nome').textContent = arq.name;
+  caixa.style.display = '';
+  caixa.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Lendo a planilha…</p>';
+
+  try {
+    let linhas;
+    if (/\.csv$/i.test(arq.name)) {
+      linhas = lerCsv(await arq.text());
+    } else {
+      linhas = await lerXlsx(arq);
+    }
+    if (!linhas.length) throw new Error('A planilha não tem nenhuma linha de dados.');
+    S.linhasImportar = linhas;
+    caixa.innerHTML = `
+      <div class="alerta ok" style="font-size:12.5px">
+        ${linhas.length} linha(s) lida(s). Confira a primeira antes de importar:
+        <div style="margin-top:6px;font-family:monospace;font-size:11.5px;word-break:break-all">
+          ${esc(JSON.stringify(linhas[0]).slice(0, 240))}
+        </div>
+      </div>
+      <button class="btn primario sm" style="margin-top:8px" onclick="importarRotas()">📥 Importar ${linhas.length} rota(s)</button>`;
+  } catch (e) {
+    caixa.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+    S.linhasImportar = null;
+  }
+}
+
+// Cabeçalhos que a operação usa, traduzidos para os nomes do sistema.
+const COLUNAS_PLANILHA = {
+  'rota': 'num_rota', 'num_rota': 'num_rota', 'numero da rota': 'num_rota', 'nº rota': 'num_rota',
+  'data': 'data_viagem', 'data_viagem': 'data_viagem', 'data da viagem': 'data_viagem',
+  'placa': 'placa', 'tipo de viagem': 'tipo_viagem', 'tipo_viagem': 'tipo_viagem',
+  'indicador': 'indicador', 'km': 'km', 'km rodado': 'km',
+  'paradas': 'qt_paradas', 'qt paradas': 'qt_paradas', 'qt_paradas': 'qt_paradas',
+  'vlr km': 'valor_km', 'valor_km': 'valor_km', 'vlr parada': 'valor_parada', 'valor_parada': 'valor_parada',
+  'frete': 'valor_frete', 'valor_frete': 'valor_frete',
+  'pedagio': 'valor_pedagio', 'pedágio': 'valor_pedagio', 'valor_pedagio': 'valor_pedagio',
+  'dom/feriado': 'valor_dom_feriado', 'dom feriado': 'valor_dom_feriado', 'valor_dom_feriado': 'valor_dom_feriado',
+  'deslocamento': 'valor_deslocamento', 'valor_deslocamento': 'valor_deslocamento',
+  'ajudante': 'valor_ajudante', 'valor_ajudante': 'valor_ajudante',
+  'total': 'valor_total', 'valor_total': 'valor_total', 'valor total': 'valor_total',
+  'observacao': 'observacoes', 'observação': 'observacoes', 'obs': 'observacoes',
+};
+
+const normalizarCabecalho = h => {
+  const chave = String(h || '').trim().toLowerCase();
+  return COLUNAS_PLANILHA[chave] || chave.replace(/\s+/g, '_');
+};
+
+// Datas na planilha vêm de tudo quanto é jeito: 27/08/2026, 2026-08-27, ou o
+// número de série do Excel. Aqui viram sempre AAAA-MM-DD.
+function normalizarData(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  const s = String(v).trim();
+  const br = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (br) return `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[0];
+  const serie = Number(s);
+  if (isFinite(serie) && serie > 20000 && serie < 80000) {
+    // Serial do Excel: dias desde 30/12/1899.
+    return new Date(Date.UTC(1899, 11, 30) + serie * 86400000).toISOString().slice(0, 10);
+  }
+  return s;
+}
+
+function lerCsv(texto) {
+  const linhas = texto.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+  if (linhas.length < 2) return [];
+  // Separador: quem exporta do Excel no Brasil costuma sair com ponto e vírgula.
+  const sep = (linhas[0].match(/;/g) || []).length > (linhas[0].match(/,/g) || []).length ? ';' : ',';
+  const partir = linha => {
+    const out = []; let atual = ''; let aspas = false;
+    for (let i = 0; i < linha.length; i++) {
+      const c = linha[i];
+      if (c === '"') { if (aspas && linha[i + 1] === '"') { atual += '"'; i++; } else aspas = !aspas; }
+      else if (c === sep && !aspas) { out.push(atual); atual = ''; }
+      else atual += c;
+    }
+    out.push(atual);
+    return out.map(x => x.trim());
+  };
+  const cab = partir(linhas[0]).map(normalizarCabecalho);
+  return linhas.slice(1).map(l => {
+    const cel = partir(l);
+    const obj = {};
+    cab.forEach((c, i) => { obj[c] = cel[i] ?? ''; });
+    obj.data_viagem = normalizarData(obj.data_viagem);
+    return obj;
   });
 }
 
-// Grava o período assim que o motorista mexe nas datas — sem depender de um
-// botão "salvar" que ele pode esquecer de clicar.
-async function salvarPeriodoFechamento() {
-  if (!fechamentoAtualId) return;
-  const ini = v('calc-periodo-inicio').value;
-  const fim = v('calc-periodo-fim').value;
-  const dica = document.getElementById('calc-periodo-dica');
-  if (!ini || !fim) return;
-
-  if (fim < ini) {
-    dica.textContent = 'A data final não pode ser anterior à inicial.';
-    dica.className = 'dica erro';
-    return;
+async function lerXlsx(arq) {
+  if (!window.XLSX) {
+    await new Promise((ok, falha) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.onload = ok;
+      s.onerror = () => falha(new Error('Não consegui carregar o leitor de Excel. Salve a planilha como .csv e tente de novo.'));
+      document.head.appendChild(s);
+    });
   }
+  const buf = await arq.arrayBuffer();
+  const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+  const aba = wb.Sheets[wb.SheetNames[0]];
+  const bruto = XLSX.utils.sheet_to_json(aba, { defval: '', raw: false });
+  return bruto.map(linha => {
+    const obj = {};
+    for (const [k, v] of Object.entries(linha)) obj[normalizarCabecalho(k)] = v;
+    obj.data_viagem = normalizarData(obj.data_viagem);
+    return obj;
+  });
+}
+
+async function importarRotas(ignorarDuplicadas) {
+  const caixa = document.getElementById('mef-import-res');
+  if (!S.linhasImportar?.length) return;
+  caixa.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Importando…</p>';
   try {
-    await API.periodoFechamento(fechamentoAtualId, ini, fim);
-    dica.textContent = '✅ Período salvo.';
-    dica.className = 'dica ok';
+    const r = await API.importarRotas(fechamentoEmEdicao, {
+      linhas: S.linhasImportar,
+      ignorar_duplicadas: !!ignorarDuplicadas,
+    });
+    toast('ok', `${r.importadas} rota(s) importada(s).`);
+    S.linhasImportar = null;
+    abrirEdicaoFaturamento(fechamentoEmEdicao);
   } catch (e) {
-    dica.textContent = e.message;
-    dica.className = 'dica erro';
+    const d = e.dados || {};
+    caixa.innerHTML = `
+      <div class="alerta erro" style="font-size:12.5px">
+        ${esc(e.message)}
+        ${d.problemas?.length ? `<ul class="pol-lista" style="margin-top:8px">${d.problemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+      </div>
+      ${d.duplicadas?.length ? `<button class="btn outline sm" style="margin-top:8px" onclick="importarRotas(true)">Importar mesmo assim, pulando as repetidas</button>` : ''}`;
   }
 }
 
-async function enviarFechamentoAtual() {
-  // Sem o período o financeiro recebe um valor solto, sem saber de quais dias é.
-  const ini = v('calc-periodo-inicio').value;
-  const fim = v('calc-periodo-fim').value;
-  if (!ini || !fim) {
-    toast('aviso', 'Informe o período (início e fim) antes de enviar.');
-    document.getElementById('calc-periodo-inicio').focus();
-    return;
-  }
-  await salvarPeriodoFechamento();
+function baixarModeloPlanilha() {
+  const cab = ['rota', 'data', 'placa', 'tipo_viagem', 'km', 'qt_paradas', 'valor_km', 'valor_parada',
+               'valor_frete', 'valor_pedagio', 'valor_dom_feriado', 'valor_deslocamento', 'valor_ajudante', 'observacao'];
+  const exemplo = ['412284650', '27/08/2026', 'RXO5I31', 'DISTRIBUICAO', '120', '95',
+                   '0', '0', '499,20', '22,49', '0', '0', '0', ''];
+  const csv = '﻿' + cab.join(';') + '\n' + exemplo.join(';') + '\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'modelo-rotas-faturamento.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
+async function removerRotaFaturamento(id) {
+  try {
+    await API.delItemFech(id);
+    abrirEdicaoFaturamento(fechamentoEmEdicao);
+  } catch (e) { toast('erro', e.message); }
+}
+
+function apagarFaturamento(id) {
   confirmarAcao({
-    titulo: 'Enviar fechamento?',
-    texto: 'Depois de enviado você não poderá mais editar as rotas deste mês.',
-    icone: '📤', textoOk: 'Enviar',
+    titulo: 'Apagar este faturamento?',
+    texto: 'As rotas importadas serão perdidas. Só vale para faturamento que ainda não foi enviado.',
+    icone: '🗑️', textoOk: 'Apagar', perigo: true,
     aoConfirmar: async () => {
       try {
-        await API.enviarFech(fechamentoAtualId);
-        toast('ok', 'Fechamento enviado para análise!');
-        carregarFechamentoAtual();
+        await API.apagarFechamento(id);
+        fechar('m-editar-fat');
+        toast('ok', 'Faturamento apagado.');
+        carregarFechamentos();
       } catch (e) { toast('erro', e.message); }
     }
   });
+}
+
+function enviarFaturamento(id) {
+  confirmarAcao({
+    titulo: 'Enviar ao motorista?',
+    texto: 'Ele recebe um aviso e passa a poder conferir. Depois de enviado, as rotas não podem mais ser alteradas.',
+    icone: '📤', textoOk: 'Enviar',
+    aoConfirmar: async () => {
+      try {
+        await API.enviarFech(id);
+        fechar('m-editar-fat');
+        toast('ok', 'Enviado! O motorista já foi avisado.');
+        carregarFechamentos();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
+}
+
+async function responderAjuste(id, status) {
+  if (status === 'aceito') {
+    try {
+      await API.responderAjuste(id, { status, resposta: 'Ajuste aceito.' });
+      toast('ok', 'Ajuste aceito — o valor foi corrigido.');
+      abrirEdicaoFaturamento(fechamentoEmEdicao);
+    } catch (e) { toast('erro', e.message); }
+    return;
+  }
+  // Recusar sem dizer por quê deixa o motorista sem saber o que fazer.
+  abrirMotivoReprovacao({
+    nome: 'este ajuste', oQue: 'o ajuste pedido',
+    aoConfirmar: async motivo => {
+      try {
+        await API.responderAjuste(id, { status: 'recusado', resposta: motivo });
+        toast('ok', 'Ajuste recusado com o motivo registrado.');
+        abrirEdicaoFaturamento(fechamentoEmEdicao);
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
+}
+
+// ── Tabela de frete (consulta) ──
+// Continua útil dos dois lados: o motorista confere o valor da coleta e o
+// financeiro monta o faturamento do First com a mesma referência.
+async function abrirTabelaFrete(qual) {
+  abrirModal('m-frete');
+  const box = document.getElementById('mf-conteudo');
+  box.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    const t = await API.freteFirst(qual || S.tabelaFrete);
+    document.getElementById('mf-titulo').textContent = `Frete · ${t.nome}`;
+
+    // Reagrupa por faixa para desenhar a planilha do jeito que a operação conhece.
+    const faixas = new Map();
+    t.linhas.forEach(l => {
+      const chave = `${l.km_min}-${l.km_max}`;
+      if (!faixas.has(chave)) faixas.set(chave, { km_min: l.km_min, km_max: l.km_max, valores: {} });
+      faixas.get(chave).valores[l.perfil] = l.valor;
+    });
+
+    const p4 = n => String(n).padStart(4, '0');
+    box.innerHTML = `
+      <table class="tabela-frete">
+        <thead><tr><th>Faixa KM</th>${t.perfis.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${[...faixas.values()].sort((a, b) => a.km_min - b.km_min).map(f => `
+            <tr>
+              <td>${p4(f.km_min)}-${p4(f.km_max)}</td>
+              ${t.perfis.map(x => `<td>${f.valores[x] != null ? moeda(f.valores[x]) : '—'}</td>`).join('')}
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+  } catch (e) {
+    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+// ── Descontos, do lado do escritório ──
+let comprovanteDesconto = null;
+
+async function abrirNovoDesconto() {
+  document.getElementById('mds-erro').style.display = 'none';
+  ['mds-valor', 'mds-desc'].forEach(id => { v(id).value = ''; });
+  v('mds-data').value = new Date().toISOString().slice(0, 10);
+  v('mds-comp').value = '';
+  document.getElementById('mds-comp-nome').textContent = 'Clique ou arraste um arquivo aqui';
+  document.getElementById('drop-mds-comp').classList.remove('preenchido');
+  comprovanteDesconto = null;
+
+  const sel = v('mds-mot');
+  sel.innerHTML = '<option>Carregando…</option>';
+  abrirModal('m-desconto');
+  try {
+    const { dados } = await API.motoristas({ limit: 500 });
+    sel.innerHTML = dados.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('');
+  } catch { sel.innerHTML = '<option value="">Erro ao carregar</option>'; }
+}
+
+function prepararComprovanteDesconto(input) {
+  const f = input.files[0];
+  if (!f) { comprovanteDesconto = null; return; }
+  if (f.size > 5 * 1024 * 1024) {
+    toast('erro', 'Arquivo muito grande (máx. 5MB).');
+    input.value = '';
+    comprovanteDesconto = null;
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    comprovanteDesconto = reader.result;
+    document.getElementById('mds-comp-nome').textContent = f.name;
+    document.getElementById('drop-mds-comp').classList.add('preenchido');
+  };
+  reader.readAsDataURL(f);
+}
+
+async function salvarDesconto() {
+  const erroEl = document.getElementById('mds-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.criarDesconto({
+      id_motorista: v('mds-mot').value,
+      tipo:         v('mds-tipo').value,
+      valor:        parseFloat(v('mds-valor').value),
+      data_ref:     v('mds-data').value,
+      descricao:    v('mds-desc').value.trim(),
+      comprovante:  comprovanteDesconto || undefined,
+    });
+    fechar('m-desconto');
+    toast('ok', 'Desconto lançado. O motorista já foi avisado.');
+    carregarDescontosAdmin();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+async function carregarDescontosAdmin() {
+  const lista = document.getElementById('lista-desc-admin');
+  if (!lista) return;
+  try {
+    const { descontos } = await API.descontos();
+    S.descontosAdmin = descontos;
+    renderDescontosAdmin();
+  } catch (e) {
+    lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+function renderDescontosAdmin() {
+  const lista = document.getElementById('lista-desc-admin');
+  if (!lista) return;
+  const termo = normalizar(document.getElementById('busca-desc')?.value || '');
+  let dados = S.descontosAdmin || [];
+  // Segue a aba de operação escolhida, para não misturar Last e First.
+  if (S.operacaoFin) dados = dados.filter(d => (d.operacao_tipo || 'last') === S.operacaoFin);
+  if (termo) dados = dados.filter(d =>
+    normalizar(d.motorista_nome).includes(termo) || normalizar(d.descricao).includes(termo));
+
+  if (!dados.length) {
+    lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhum desconto lançado.</p>';
+    return;
+  }
+  lista.innerHTML = dados.map(d => `
+    <div class="card ${d.status === 'contestado' ? 'contestado' : ''}">
+      <div class="card-h">
+        <div>
+          <div class="card-nome">${ICONE_DESCONTO[d.tipo] || '💸'} ${esc(d.motorista_nome)}</div>
+          <div class="card-sub">${esc(d.descricao)}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-weight:800;color:var(--verm)">− ${moeda(d.valor)}</div>
+          <span class="badge ${d.status}">${lStatusDesconto(d.status)}</span>
+        </div>
+      </div>
+      <div class="card-meta">
+        <span class="tag">📅 ${fData(d.data_ref)}</span>
+        ${d.quinzena ? `<span class="tag">🗓️ ${esc(d.quinzena)}</span>` : ''}
+        <span class="tag">${esc(rotuloDesconto(d.tipo))}</span>
+        ${d.criado_por_nome ? `<span class="tag">👤 ${esc(d.criado_por_nome)}</span>` : ''}
+      </div>
+      ${d.contestacao ? `<div class="ajuste-obs" style="margin-top:8px"><strong>Contestação:</strong> ${esc(d.contestacao)}</div>` : ''}
+      ${d.resposta ? `<div class="ajuste-resposta"><strong>Resposta:</strong> ${esc(d.resposta)}</div>` : ''}
+      <div class="card-acoes">
+        ${d.status === 'contestado' ? `<button class="btn primario sm" onclick="abrirResponderDesconto('${jsStr(d.id)}','${jsStr(d.contestacao || '')}')">💬 Responder</button>` : ''}
+        ${d.status !== 'cancelado' ? `<button class="btn ghost sm" onclick="cancelarDesconto('${jsStr(d.id)}')">🗑️ Cancelar</button>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function abrirResponderDesconto(id, contestacao) {
+  v('mrd-id').value = id;
+  v('mrd-texto').value = '';
+  document.getElementById('mrd-cancelar').checked = false;
+  document.getElementById('mrd-contestacao').textContent = contestacao || '—';
+  document.getElementById('mrd-erro').style.display = 'none';
+  abrirModal('m-resp-desconto');
+}
+
+async function salvarRespostaDesconto() {
+  const erroEl = document.getElementById('mrd-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.responderDesconto(v('mrd-id').value, {
+      resposta: v('mrd-texto').value.trim(),
+      manter: !document.getElementById('mrd-cancelar').checked,
+    });
+    fechar('m-resp-desconto');
+    toast('ok', 'Resposta enviada.');
+    carregarDescontosAdmin();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+function cancelarDesconto(id) {
+  confirmarAcao({
+    titulo: 'Cancelar este desconto?',
+    texto: 'Ele deixa de valer e o motorista é avisado.',
+    icone: '🗑️', textoOk: 'Cancelar desconto', perigo: true,
+    aoConfirmar: async () => {
+      try {
+        await API.editarDesconto(id, { status: 'cancelado' });
+        toast('ok', 'Desconto cancelado.');
+        carregarDescontosAdmin();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
+}
+
+async function mudarStatusFechamento(id, status) {
+  try {
+    await API.statusFech(id, { status });
+    fechar('m-editar-fat');
+    toast('ok', status === 'pago' ? 'Marcado como pago.' : 'Fechamento aprovado.');
+    carregarFechamentos();
+  } catch (e) { toast('erro', e.message); }
 }
 
 // ── CONTEÚDO PARA MOTORISTAS (Treinamentos / Política de Valores / Sobre a Empresa) ──
@@ -2696,11 +3999,428 @@ const carregarTreinamentos    = () => {
   })), 'slide');
   carregarConteudoTimeline('treinamentos', 'treinamentos-conteudo', 'Nenhum treinamento publicado ainda.');
 };
-function carregarPoliticaValores() {
+// ══════════════════════════════════════════════════════════
+//  POLÍTICA DE VALORES — uma por operação
+// ══════════════════════════════════════════════════════════
+// Last e First pagam de formas diferentes, e dentro do Last cada região tem a
+// própria tabela. O motorista abre a tela e já cai na política DELE; as outras
+// ficam à mão para quem precisa consultar.
+//
+// Os valores do Last não são copiados para cá: vêm da operação cadastrada, que
+// é a mesma fonte que o financeiro usa. Copiar número de tabela para dentro do
+// código é como uma tabela ficar desatualizada.
+
+const POLITICAS = {
+  'last-sp': {
+    nome: 'Last · Interior de São Paulo',
+    sub: 'SSP22 São Carlos · SSP26 Franca · SSP55 Ribeirão Preto · SSP4 Cravinhos',
+    tipo: 'last',
+    cds: ['Last - São Carlos', 'Last - Franca', 'Last - Ribeirão Preto', 'Last - Cravinhos'],
+    pdf: '/docs/politica-valores-last-sp.pdf',
+    epis: true,
+  },
+  'last-contagem': {
+    nome: 'Last · Contagem',
+    sub: 'SMG1 — Contagem/MG',
+    tipo: 'last',
+    cds: ['Last - Contagem'],
+    pdf: '/docs/politica-valores-last-contagem.pdf',
+  },
+  'last-parana': {
+    nome: 'Last · Paraná',
+    sub: 'SPR8 Campina Grande do Sul · SPR1 Curitiba · SPR3 Cascavel',
+    tipo: 'last',
+    cds: ['Last - Curitiba', 'Last - Campina Grande do Sul', 'Last - Cascavel'],
+    pdf: '/docs/politica-valores-last-parana.pdf',
+  },
+  'last-sc': {
+    nome: 'Last · Santa Catarina',
+    sub: 'SSC1 Joinville · SSC3 Gaspar · SSC8 Itajaí · SSC9 Governador Celso Ramos',
+    tipo: 'last',
+    cds: ['Last - Joinville', 'Last - Gaspar', 'Last - Itajaí', 'Last - Governador Celso Ramos'],
+    pdf: '/docs/politica-valores-last-santa-catarina.pdf',
+  },
+  'last-outros': {
+    nome: 'Last · Demais CDs',
+    sub: 'Brasília · Flores da Cunha — mesmas regras, valores do próprio CD',
+    tipo: 'last',
+    cds: ['Last - Brasília', 'Last - Flores da Cunha'],
+  },
+  'first': {
+    nome: 'First · Coletas',
+    sub: 'Pagamento por faixa de KM rodado — todas as regiões',
+    tipo: 'first',
+    pdf: '/docs/politica-valores-first.pdf',
+  },
+};
+
+// Descobre a política do motorista a partir do CD/operação dele.
+function politicaDaOperacao(nomeOperacao, tipo) {
+  if (tipo === 'first' || /^First/i.test(nomeOperacao || '')) return 'first';
+  if (!nomeOperacao) return null;
+  for (const [chave, p] of Object.entries(POLITICAS)) {
+    if (p.cds?.includes(nomeOperacao)) return chave;
+  }
+  return 'last-outros';
+}
+
+async function carregarPoliticaValores() {
   document.getElementById('pv-grupos').style.display = '';
   document.getElementById('pv-detalhe').style.display = 'none';
-  animarModulosGrid('grid-politica-grupos');
   iniciarParalaxeDecorativa('s-politica-valores');
+
+  const lista = document.getElementById('pv-lista');
+  const minha = document.getElementById('pv-minha');
+  const intro = document.getElementById('pv-intro');
+
+  let chaveMinha = null;
+  if (S.user?.perfil === 'motorista') {
+    try {
+      const op = await API.minhaOperacao();
+      S.minhaOperacao = op;
+      chaveMinha = politicaDaOperacao(op?.nome, op?.tipo);
+    } catch {}
+  }
+
+  const cartao = (chave, destaque) => {
+    const p = POLITICAS[chave];
+    return `
+      <div class="card" style="cursor:pointer${destaque ? ';border-left:3px solid var(--brand-green)' : ''}"
+           onclick="abrirPoliticaGrupo('${chave}')">
+        <div class="card-h">
+          <div>
+            <div class="card-nome">${p.tipo === 'first' ? '📦' : '🚚'} ${esc(p.nome)}</div>
+            <div class="card-sub">${esc(p.sub)}</div>
+          </div>
+          ${destaque ? '<span class="badge aprovado">Sua operação</span>' : '<span class="card-chev">›</span>'}
+        </div>
+      </div>`;
+  };
+
+  if (chaveMinha) {
+    intro.textContent = 'Esta é a política da sua operação. As demais ficam listadas abaixo, para consulta.';
+    minha.style.display = '';
+    minha.innerHTML = cartao(chaveMinha, true);
+  } else {
+    intro.textContent = 'Escolha a operação para ver a política de valores completa.';
+    minha.style.display = 'none';
+  }
+
+  lista.innerHTML = Object.keys(POLITICAS)
+    .filter(k => k !== chaveMinha)
+    .map(k => cartao(k, false)).join('');
+}
+
+function fecharPoliticaGrupo() {
+  trocarTelaHorizontal(
+    document.getElementById('pv-detalhe'),
+    document.getElementById('pv-grupos'),
+    'voltar'
+  );
+}
+
+async function abrirPoliticaGrupo(chave) {
+  const p = POLITICAS[chave];
+  if (!p) return;
+  trocarTelaHorizontal(
+    document.getElementById('pv-grupos'),
+    document.getElementById('pv-detalhe'),
+    'avancar'
+  );
+  const box = document.getElementById('pv-conteudo');
+  box.innerHTML = loading();
+  try {
+    box.innerHTML = p.tipo === 'first'
+      ? await montarPoliticaFirst(p)
+      : await montarPoliticaLast(chave, p);
+  } catch (e) {
+    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+// Blocos que são idênticos nas quatro políticas do Last.
+function blocoRegrasLast() {
+  return `
+    <div class="bloco">
+      <div class="bloco-titulo">📋 Regras</div>
+      <div class="pol-regras">
+        <div class="pol-regra">
+          <div class="pol-regra-ic">🛣️</div>
+          <div><strong>Pedágios</strong><p>Todos os pedágios são pagos <strong>à parte</strong>, não sendo descontados do valor fixo.</p></div>
+        </div>
+        <div class="pol-regra">
+          <div class="pol-regra-ic">📅</div>
+          <div><strong>Faltas</strong><p>Em caso de falta em dia da escala, será descontado o valor da diária correspondente.</p></div>
+        </div>
+        <div class="pol-regra">
+          <div class="pol-regra-ic">🎯</div>
+          <div><strong>Meta de sucesso (SLA)</strong><p>É obrigatório realizar no mínimo <strong>90%</strong> de visitação das entregas da rota. O não cumprimento pode gerar desconto no valor da diária por insucesso nas entregas.</p></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function blocoFluxoPagamento(modo) {
+  const etapas = modo === 'first'
+    ? [['🚛','Execução das coletas','Você coleta nos clientes e leva ao CD.'],
+       ['📅','Fechamento quinzenal','As viagens são consolidadas conforme o período.'],
+       ['📊','Cálculo pela tabela','O KM rodado define a faixa e o valor do frete.'],
+       ['💳','Pagamento no cartão','Via cartão PAGBEM VISA, conforme calendário.'],
+       ['💵','Adiantamento (opcional)','Até 80% do valor a receber, semanalmente.'],
+       ['🔄','Continuidade','Com o pagamento realizado, você segue na operação.']]
+    : [['🚛','Execução das rotas','Você realiza as entregas conforme a programação e escala.'],
+       ['📅','Fechamento quinzenal','As viagens são consolidadas conforme o período de fechamento.'],
+       ['📊','Emissão de relatórios','Relatórios de entregas e indicadores validados pela operação.'],
+       ['💳','Pagamento no cartão','Via cartão PAGBEM VISA, conforme calendário.'],
+       ['💵','Adiantamento (opcional)','Até 80% do valor a receber, semanalmente.'],
+       ['🔄','Continuidade','Com o pagamento realizado, você segue na operação conforme sua escala.']];
+
+  return `
+    <div class="bloco">
+      <div class="bloco-titulo">💳 Fluxo de pagamento</div>
+      <div class="pol-fluxo">
+        ${etapas.map(([ic, t, d], i) => `
+          <div class="pol-etapa">
+            <div class="pol-etapa-n">${String(i + 1).padStart(2, '0')}</div>
+            <div class="pol-etapa-ic">${ic}</div>
+            <div class="pol-etapa-t">${esc(t)}</div>
+            <div class="pol-etapa-d">${esc(d)}</div>
+          </div>`).join('')}
+      </div>
+
+      <div class="grid-2" style="margin-top:16px">
+        <div>
+          <div class="sub-titulo">🗓️ Calendário</div>
+          <table class="tabela-frete" style="min-width:0">
+            <thead><tr><th>Fechamento</th><th>Data de pagamento</th></tr></thead>
+            <tbody>
+              <tr><td>Viagens de 01 a 15</td><td>Dia 05 do mês seguinte</td></tr>
+              <tr><td>Viagens de 16 a 31</td><td>Dia 20 do mês seguinte</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <div class="sub-titulo">💵 Adiantamento semanal (opcional)</div>
+          <div style="font-size:13px;color:var(--txt-sec);line-height:1.7">
+            Até <strong style="color:var(--brand-green);font-size:19px">80%</strong> do valor a receber.<br>
+            Solicitação opcional, de acordo com o perfil do parceiro.<br>
+            Valor disponível mediante análise e liberação.<br>
+            Ajuda no fluxo de caixa para o dia a dia.
+          </div>
+        </div>
+      </div>
+      <div class="dica" style="margin-top:10px">
+        Sem adiantamento semanal, o pagamento é realizado após 30 dias, conforme a data de
+        fechamento correspondente ao período das viagens.
+      </div>
+    </div>`;
+}
+
+function blocoDocumentacao(modo) {
+  const comum = [
+    'CNH do proprietário e do motorista (necessário exercer atividade remunerada)',
+    'Ajudantes: documentação para cadastro (RG/CPF ou CNH)',
+    'CNH nas categorias C, D, E: exame toxicológico atualizado (obrigatório)',
+    'CRLV com exercício do ano atual',
+    'ANTT e extrato',
+    'Comprovante de residência',
+    'PIS do proprietário e do motorista',
+    'RG, frente e verso',
+  ];
+  const extras = modo === 'first'
+    ? ['Certificado de Treinamento de Direção Defensiva (SEST/SENAT ou outra empresa certificada)']
+    : [];
+
+  return `
+    <div class="bloco">
+      <div class="bloco-titulo">📄 Documentação para cadastro</div>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:10px">
+        Gerenciadora de risco: <strong style="color:var(--txt)">${modo === 'first' ? 'ATLAS GR' : 'GUEP GR'}</strong> ·
+        Veículos ${modo === 'first' ? 'com menos de <strong style="color:var(--txt)">15 anos</strong>' : 'até <strong style="color:var(--txt)">20 anos</strong>'} de fabricação.
+      </p>
+      <ul class="pol-lista">
+        ${[...comum, ...extras].map(d => `<li>${d}</li>`).join('')}
+      </ul>
+      <div class="dica" style="margin-top:8px">
+        <strong>Pessoa Jurídica:</strong> apresentar Cadastro de Contribuintes de ICMS.
+        ${modo === 'first' ? '<br><strong>Diferencial:</strong> veículos com rastreador.' : ''}
+      </div>
+    </div>`;
+}
+
+function blocoAntt() {
+  return `
+    <div class="bloco" style="border-left:3px solid #E05878">
+      <div class="bloco-titulo">⚠️ Aviso — Registro na ANTT (RNTRC)</div>
+      <p style="font-size:13.5px;color:var(--txt);font-weight:700;margin-bottom:10px">
+        A Imediato Nexway não faz pagamento sem vínculo na ANTT.
+      </p>
+      <div style="font-size:13px;color:var(--txt-sec);line-height:1.7">
+        A ANTT regula, supervisiona e fiscaliza as atividades de prestação de serviços e de
+        exploração da infraestrutura de transportes exercidas por terceiros.<br><br>
+        <strong style="color:var(--txt)">O registro é obrigatório para todos os veículos que executem
+        transporte rodoviário de carga com capacidade útil igual ou superior a 500 kg.</strong><br><br>
+        O veículo de carga com placa vermelha precisa estar cadastrado no site da ANTT, assim como
+        o condutor que trabalha no transporte de carga. Quem trabalha com transporte de carga sem
+        possuir o RNTRC está cometendo uma infração.
+      </div>
+      <div class="alerta erro" style="margin-top:12px;font-size:12.5px">
+        Em caso de venda, troca do veículo ou alteração para placa Mercosul, contate nossa equipe
+        <strong>imediatamente</strong> para as orientações de movimentação de cadastro e registro na ANTT.
+      </div>
+    </div>`;
+}
+
+function blocoEpis() {
+  return `
+    <div class="bloco">
+      <div class="bloco-titulo">🦺 Guia de segurança no trabalho</div>
+      <div class="grid-2">
+        <div>
+          <div class="sub-titulo" style="color:var(--brand-green)">✅ EPIs obrigatórios</div>
+          <ul class="pol-lista">
+            <li>Proteção de mão — luva Cut Oil 10.19.041.41 (CA 36606)</li>
+            <li>Proteção de pé — bota Safetline (CA 7589)</li>
+            <li>Proteção de cabeça — casquete Prime Gold (CA 38.352)</li>
+            <li>Visibilidade — colete de alta visibilidade (padrão)</li>
+          </ul>
+        </div>
+        <div>
+          <div class="sub-titulo" style="color:#C23A5C">🚫 Acessórios e itens proibidos</div>
+          <ul class="pol-lista pol-lista-nao">
+            <li><strong>Anéis e jóias</strong> — risco de enroscar em carrocerias, pacotes e paleteiras, causando cortes ou fraturas</li>
+            <li><strong>Brincos, piercings e adornos de corpo</strong> — risco gravíssimo de enroscar, causando cortes profundos, avulsões e mutilações</li>
+            <li><strong>Bonés comuns</strong> — apenas no formato de casquete, pela segurança em caso de queda de pacotes</li>
+            <li><strong>Colete em X</strong> — risco de enroscar em veículos em movimento, causando queda e atropelamento</li>
+          </ul>
+        </div>
+      </div>
+      <div class="dica" style="margin-top:8px">
+        Proibido o uso visível de adereços de orelha, nariz, lábios ou qualquer outro local onde o
+        enroscamento seja um risco.
+      </div>
+    </div>`;
+}
+
+function cabecalhoPolitica(p) {
+  return `
+    <div class="pol-capa">
+      <div class="pol-capa-selo">${p.tipo === 'first' ? '📦 Operação First' : '🚚 Operação Last'}</div>
+      <h3 class="pol-capa-titulo">${esc(p.nome)}</h3>
+      <p class="pol-capa-sub">${esc(p.sub)}</p>
+      <p class="pol-capa-lema">“Servir com paixão, conectando caminhos, pessoas e sonhos.”</p>
+      ${p.pdf ? `<a class="btn outline sm" href="${p.pdf}" download target="_blank" rel="noopener"
+                    style="text-decoration:none;margin-top:12px">⬇️ Baixar a apresentação em PDF</a>` : ''}
+    </div>`;
+}
+
+async function montarPoliticaLast(chave, p) {
+  // Os valores vêm da operação cadastrada — mesma fonte do financeiro.
+  let ops = [];
+  try {
+    const todas = await API.operacoes();
+    ops = p.cds ? todas.filter(o => p.cds.includes(o.nome)) : [];
+  } catch {}
+
+  const tabelas = ops.map(o => `
+    <div style="margin-bottom:14px">
+      ${ops.length > 1 ? `<div class="sub-titulo">${esc(o.nome.replace(/^Last\s*-\s*/, 'CD de '))}</div>` : ''}
+      <div class="tabela-rolagem">
+        <table class="tabela-frete" style="min-width:0">
+          <thead><tr><th>Perfil do veículo</th><th>Ganho fixo mensal</th><th>Valor da diária</th></tr></thead>
+          <tbody>
+            ${(o.valores || []).map(v => `
+              <tr>
+                <td>${esc(v.perfil_veiculo)}</td>
+                <td>${v.valor_fixo_mensal != null ? moeda(v.valor_fixo_mensal) : '—'}</td>
+                <td>${moeda(v.valor_diaria)}</td>
+              </tr>`).join('') || '<tr><td colspan="3">Valores não cadastrados.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>`).join('');
+
+  return `
+    ${cabecalhoPolitica(p)}
+    <div class="bloco">
+      <div class="bloco-titulo">💰 Tabela de valores</div>
+      <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px">
+        Operação Mercado Livre — rota fixa super dedicada. A diária é referência para desconto de
+        falta; o ganho é fixo mensal.
+      </p>
+      ${tabelas || '<p style="font-size:13px;color:var(--txt-sec)">Valores não cadastrados para esta região.</p>'}
+    </div>
+    ${blocoRegrasLast()}
+    ${blocoFluxoPagamento('last')}
+    ${p.epis ? blocoEpis() : ''}
+    ${blocoDocumentacao('last')}
+    ${blocoAntt()}
+    <div class="pol-fim">Obrigado pela parceria!</div>`;
+}
+
+async function montarPoliticaFirst(p) {
+  return `
+    ${cabecalhoPolitica(p)}
+    <div class="bloco" style="border-left:3px solid var(--brand-green)">
+      <div class="bloco-titulo">🚛 Como funciona a operação</div>
+      <div style="font-size:13.5px;color:var(--txt-sec);line-height:1.75">
+        Trabalhamos com o Mercado Livre realizando <strong style="color:var(--txt)">coletas</strong>.
+        O motorista coleta em residências ou empresas e leva as mercadorias até o
+        <strong style="color:var(--txt)">Centro de Distribuição (CD)</strong>.
+      </div>
+      <ul class="pol-lista" style="margin-top:12px">
+        <li>Rotas com carregamento entre uma ou mais cidades</li>
+        <li>Descarregamento no CD</li>
+        <li>Média de dias rodados: <strong>3 a 4 vezes na semana</strong></li>
+        <li>Média de pontos de coleta: <strong>1 a 20 pontos de parada</strong></li>
+        <li>Faixa de KM rodado: varia de acordo com a região</li>
+      </ul>
+    </div>
+
+    <div class="bloco">
+      <div class="bloco-titulo">💰 Como funciona a tabela de fretes</div>
+      <div style="font-size:13.5px;color:var(--txt-sec);line-height:1.75">
+        O pagamento do frete é realizado de acordo com a <strong style="color:var(--txt)">faixa de KM
+        rodado</strong>.
+      </div>
+      <div class="pol-conta">
+        <div class="pol-conta-t">📍 Como contabilizamos o KM rodado</div>
+        <div class="pol-conta-linha">➡️ 1º cliente → Centro de Distribuição (CD)</div>
+        <div class="pol-conta-linha">⬅️ Centro de Distribuição (CD) → 1º cliente</div>
+        <div class="pol-conta-nota">
+          Somamos o KM da ida com o KM da volta para chegar ao KM total da rota.
+        </div>
+        <div class="pol-conta-ex">
+          <strong>Exemplo:</strong> se do 1º cliente até o CD são 100 km,
+          contabilizamos <strong>100 km de ida + 100 km de volta = 200 km rodados</strong>.
+          O pagamento sai da faixa de 200 km da tabela.
+        </div>
+      </div>
+      <div style="font-size:13.5px;color:var(--txt-sec);line-height:1.75;margin-top:12px">
+        Depois de identificar o KM total rodado, aplicamos o valor correspondente à faixa prevista
+        na tabela e cruzamos com o <strong style="color:var(--txt)">perfil do veículo</strong>.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn primario sm" onclick="abrirTabelaFrete('geral')">📊 Tabela · demais regiões</button>
+        <button class="btn outline sm" onclick="abrirTabelaFrete('mg')">📊 Tabela · Minas Gerais</button>
+      </div>
+    </div>
+
+    <div class="bloco">
+      <div class="bloco-titulo">💳 Forma de pagamento</div>
+      <div style="font-size:13.5px;color:var(--txt-sec);line-height:1.75">
+        Pagamento feito via <strong style="color:var(--txt)">cartão PAGBEM VISA</strong>, de forma
+        <strong style="color:var(--txt)">quinzenal</strong>, com fechamento no dia 05 ou dia 20,
+        podendo optar por adiantamento de 80% semanal.<br>
+        <strong style="color:#C23A5C">O adiantamento semanal é opcional</strong>, podendo ser
+        solicitado de acordo com o perfil do freteiro.
+      </div>
+    </div>
+
+    ${blocoFluxoPagamento('first')}
+    ${blocoDocumentacao('first')}
+    ${blocoAntt()}
+    <div class="pol-fim">Obrigado pela parceria!</div>`;
 }
 
 // Troca horizontal entre duas telas dentro da mesma seção (fade + translateX)
@@ -2715,41 +4435,6 @@ function trocarTelaHorizontal(elSai, elEntra, direcao) {
   }});
 }
 
-function abrirPoliticaGrupo(grupo) {
-  const grupos = document.getElementById('pv-grupos');
-  const detalhe = document.getElementById('pv-detalhe');
-  trocarTelaHorizontal(grupos, detalhe, 'avancar');
-
-  const btnSlidesWrap = document.getElementById('pv-btn-slides-wrap');
-  const storyEl = document.getElementById('story-politica');
-
-  if (grupo === 'last') {
-    btnSlidesWrap.style.display = '';
-    storyEl.style.display = '';
-    criarSlideStory('story-politica', [
-      { imagem:'/img/slides/brasilia-1.jpg', numero:'1 de 7', titulo:'Política de Valores', texto:'Conheça a proposta de parceria completa da operação Last.' },
-      { imagem:'/img/slides/brasilia-2.jpg', numero:'2 de 7', titulo:'Regras Gerais', texto:'Pedágios pagos à parte, meta de 90% de entregas e o que acontece em caso de falta.' },
-      { imagem:'/img/slides/brasilia-3.jpg', numero:'3 de 7', titulo:'Fluxo de Pagamento', texto:'Fechamento quinzenal, adiantamento de até 80% semanal e pagamento em cartão corporativo.' },
-      { imagem:'/img/slides/brasilia-4.jpg', numero:'4 de 7', titulo:'Guia de Segurança', texto:'Equipamentos obrigatórios e itens proibidos durante a operação.' },
-      { imagem:'/img/slides/brasilia-5.jpg', numero:'5 de 7', titulo:'Documentação para Cadastro', texto:'CNH, CRLV, comprovante de residência e demais documentos necessários.' },
-      { imagem:'/img/slides/brasilia-6.jpg', numero:'6 de 7', titulo:'Aviso Importante — ANTT', texto:'O registro na ANTT (RNTRC) é obrigatório para receber pagamentos.' },
-      { imagem:'/img/slides/brasilia-7.jpg', numero:'7 de 7', titulo:'Vamos juntos', texto:'Conte com o time de Gestão do Imediato Nexway para qualquer dúvida sobre sua operação.' },
-    ], 'slide');
-  } else {
-    btnSlidesWrap.style.display = 'none';
-    storyEl.style.display = 'none';
-    storyEl.innerHTML = '';
-  }
-
-  const nomes = { last: 'Last', first: 'First' };
-  carregarConteudoTimeline(`politica_valores_${grupo}`, 'politica-valores-conteudo', `Política de ${nomes[grupo]} ainda não publicada. Fale com o administrador.`);
-}
-
-function fecharPoliticaGrupo() {
-  const grupos = document.getElementById('pv-grupos');
-  const detalhe = document.getElementById('pv-detalhe');
-  trocarTelaHorizontal(detalhe, grupos, 'voltar');
-}
 
 // ── ANIMAÇÕES DE SCROLL REUTILIZÁVEIS (GSAP + ScrollTrigger) ──
 let stGenericos = [];
@@ -3003,11 +4688,6 @@ function abrirSlideViewerModulo(id, total, titulo) {
   if (S.user?.perfil === 'motorista') {
     API.marcarModuloVisto(id).then(() => carregarModulosTreinamento()).catch(() => {});
   }
-}
-function abrirSlideViewerPolitica() {
-  const imagens = [];
-  for (let i = 1; i <= 7; i++) imagens.push(`/img/slides/brasilia-${i}.jpg`);
-  abrirSlideViewerGenerico(imagens, 'Política de Valores');
 }
 function abrirSlideViewerGenerico(imagens, titulo) {
   slideState = { imagens, atual: 0 };
@@ -3598,34 +5278,6 @@ async function baixarEspelho(id, titulo) {
 }
 
 // ── MEU FATURAMENTO (motorista) ───────────────────────────
-async function carregarMeuFaturamento() {
-  carregarEspelhos();
-  const lista = document.getElementById('lista-meu-faturamento');
-  lista.innerHTML = loading();
-  pStart();
-  try {
-    const p = {};
-    const mes = document.getElementById('mf-mes')?.value;
-    if (mes) p.mes = mes;
-    const { totais, registros } = await API.financeiro(p);
-
-    document.getElementById('mf-totais').innerHTML = `
-      <div class="fin-card receita"><div class="fin-label">Recebido</div><div class="fin-valor" style="color:var(--verde)">${moeda(totais.receitas)}</div></div>
-      <div class="fin-card lucro"><div class="fin-label">Pendente</div><div class="fin-valor" style="color:var(--laranja)">${moeda(totais.pendentes)}</div></div>
-      <div class="fin-card despesa"><div class="fin-label">Descontos</div><div class="fin-valor" style="color:var(--verm)">${moeda(totais.despesas)}</div></div>`;
-
-    if (!registros.length) { lista.innerHTML = vazio('💰','Nenhum lançamento ainda.'); return; }
-    lista.innerHTML = registros.map(r => `
-      <div class="card" style="border-left-color:${r.tipo==='receita'?'var(--verde)':'var(--verm)'}">
-        <div class="card-h">
-          <div><div class="card-nome">${r.tipo==='receita'?'💚':'🔴'} ${esc(r.descricao)}</div><div class="card-sub">${esc(r.categoria)} · ${fData(r.data)}</div></div>
-          <div style="text-align:right"><div style="font-size:17px;font-weight:800;color:${r.tipo==='receita'?'var(--verde)':'var(--verm)'}">${moeda(r.valor)}</div>
-          <span class="badge ${r.status==='pago'?'pago':'pendente-b'}">${r.status}</span></div>
-        </div>
-      </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
-  finally { pEnd(); }
-}
 
 
 // ══════════════════════════════════════════════════════════
@@ -3890,11 +5542,13 @@ const TUTORIAL = {
   motoristas: {
     icone: 'users',
     titulo: 'Motoristas: o cadastro',
-    texto: `Aqui você cadastra, edita, aprova e suspende motoristas. As abas no topo separam por
-            situação; a busca aceita nome, CPF ou telefone completo.<br><br>
-            No cadastro, o sistema confere <strong>CPF, CNH, telefone e e-mail</strong> enquanto você
-            digita, e o <strong>CEP preenche o endereço sozinho</strong>.`,
-    dica: 'Um motorista só entra no aplicativo depois que você define uma senha para ele e aprova o cadastro.',
+    texto: `O jeito rápido é <strong>Convidar motorista</strong>: gere o link, mande no WhatsApp e o
+            próprio motorista preenche a ficha dele — CPF, telefone, CNH e a senha que vai usar.
+            O link vale 7 dias e serve para um cadastro só.<br><br>
+            Se preferir cadastrar você mesmo, o botão <strong>Cadastro manual</strong> abre a ficha
+            completa. Nos dois caminhos o sistema confere <strong>CPF, CNH, telefone e e-mail</strong>,
+            e o <strong>CEP preenche o endereço sozinho</strong>.`,
+    dica: 'Quem se cadastra pelo link entra como PENDENTE. Aprovar continua sendo decisão de vocês — o link cadastra, não aprova. No First, lembre de definir o HUB: é ele que decide de qual tabela de frete sai o pagamento.',
   },
   rotas: {
     icone: 'map',
@@ -3916,11 +5570,17 @@ const TUTORIAL = {
   financeiro: {
     icone: 'wallet',
     titulo: 'Financeiro e Fechamentos',
-    texto: `Em <strong>Lançamentos</strong> ficam as receitas e despesas da operação.<br><br>
-            Na aba <strong>Fechamentos</strong> chegam os pedidos de pagamento que os motoristas
-            enviam pela calculadora deles. Você confere os itens, aprova ou reprova, e envia
-            o <strong>espelho de pagamento</strong> em PDF.`,
-    dica: 'Ao aprovar um fechamento, o lançamento correspondente é criado sozinho no Financeiro — sem digitar duas vezes.',
+    texto: `É aqui que o faturamento nasce. O caminho é:<br><br>
+            <strong>1. Novo faturamento</strong> — escolha o motorista e o período (a quinzena sai sozinha).<br>
+            <strong>2. Importe a planilha</strong> da operação com as rotas: rota, data, KM, paradas,
+            frete, pedágio, dom/feriado. Aceita .csv e .xlsx.<br>
+            <strong>3. Envie ao motorista</strong> — ele recebe o aviso e confere.<br>
+            <strong>4. Se ele contestar</strong>, os ajustes chegam aqui para você aceitar ou recusar,
+            um por um. Aceitar corrige o valor da rota na hora.<br>
+            <strong>5. Aprove e marque como pago.</strong><br><br>
+            As abas <strong>Last</strong> e <strong>First</strong> separam as duas operações, que se
+            pagam por contas diferentes. Na mesma tela ficam os <strong>descontos</strong>.`,
+    dica: 'A importação confere a planilha inteira antes de gravar: se uma linha estiver errada, nada entra e o sistema diz qual é. Depois de enviado ao motorista, as rotas não podem mais ser alteradas.',
   },
   operacoes: {
     icone: 'briefcase',
@@ -3976,16 +5636,22 @@ const TUTORIAL = {
     titulo: 'Sua tela inicial',
     texto: `A tela inicial tem atalhos para o que você mais usa: valores das rotas, suas rotas,
             faturamento, ocorrências, sua operação e seus dados.<br><br>
-            O botão <strong>verde no canto</strong> abre os atalhos rápidos de qualquer tela.`,
+            O botão <strong>verde no canto</strong> abre os atalhos rápidos de qualquer tela.<br><br>
+            O <strong>sininho 🔔</strong> no topo avisa o que aconteceu com as suas solicitações:
+            quando entram em análise, quando são aprovadas ou reprovadas — e, se reprovadas, o motivo.`,
   },
   motPagamento: {
     icone: 'banknote',
-    titulo: 'Valores das Rotas e Faturamento',
-    texto: `Em <strong>Valores das Rotas</strong> você lança as viagens do mês, anexa o comprovante
-            de pedágio e envia o fechamento para a empresa analisar.<br><br>
-            Em <strong>Meu Faturamento</strong> ficam os espelhos de pagamento e o histórico do
-            que você já recebeu.`,
-    dica: 'Depois de enviado, o fechamento não pode mais ser editado — confira os valores antes.',
+    titulo: 'Meu Faturamento',
+    texto: `Quem monta o fechamento é o <strong>financeiro</strong>. Quando ficar pronto, ele chega
+            em <strong>Meu Faturamento</strong> e o sininho 🔔 avisa você.<br><br>
+            Abra e <strong>confira rota por rota</strong>: data, KM, paradas, frete, pedágio e
+            dom/feriado. Se estiver tudo certo, toque em <strong>"Está tudo certo"</strong>.<br><br>
+            Se algo estiver diferente, use <strong>"Tenho uma divergência"</strong>: para cada rota
+            você informa o valor que acha correto e o motivo. O financeiro analisa cada ponto e
+            responde — aceitando ou explicando por que não.<br><br>
+            Na mesma tela ficam os <strong>descontos</strong> e os <strong>espelhos de pagamento</strong>.`,
+    dica: 'Todo valor que você ajustar precisa de um motivo escrito — é o que o financeiro lê para decidir. Não concordou com um desconto? O botão "Não concordo" abre a contestação.',
   },
   motOperacao: {
     icone: 'route',
@@ -3997,12 +5663,13 @@ const TUTORIAL = {
   },
   motTreinamento: {
     icone: 'graduation-cap',
-    titulo: 'Treinamentos e Ocorrências',
+    titulo: 'Treinamentos, Ocorrências e Feedbacks',
     texto: `Os <strong>Treinamentos</strong> são obrigatórios: cinco módulos sobre início de operação,
             EPIs, pátio seguro, PNR e extravios. A empresa acompanha seu progresso.<br><br>
-            Em <strong>Ocorrências</strong> você registra qualquer problema na rota e recebe a
-            resposta da equipe.`,
-    dica: 'Em Dúvidas você encontra as respostas sobre datas de pagamento, adiantamento e documentação.',
+            <strong>Ocorrências</strong> é para problema que aconteceu <strong>na rota</strong> —
+            atraso, avaria, acidente, problema com a carga ou com o veículo. Dá para anexar foto.<br><br>
+            <strong>Feedbacks</strong> é para o que você acha do serviço: elogio, reclamação ou sugestão.`,
+    dica: 'Em Dúvidas você encontra as respostas sobre datas de pagamento, adiantamento e documentação — inclusive por que rotas SPOT e SDD caem em dias diferentes.',
   },
   motSeguranca: {
     icone: 'shield-check',

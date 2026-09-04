@@ -8,7 +8,7 @@ const {
 } = require('../middleware/auth');
 const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
-const { permissoesDe } = require('../lib/permissoes');
+const { permissoesDe, exigir } = require('../lib/permissoes');
 
 // Microsoft Azure AD config (opcional — só ativa se as env vars existirem)
 const MS_CLIENT_ID     = process.env.MS_CLIENT_ID;
@@ -725,6 +725,169 @@ router.post('/registrar', async (req, res) => {
   } catch (e) {
     console.error('registrar:', e.message);
     res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════
+//  Cadastro de motorista por link
+// ══════════════════════════════════════════════════════════
+// O escritório não preenche mais a ficha inteira: gera um link, manda no
+// WhatsApp e o próprio motorista digita os dados dele. Quem conhece o CPF, o
+// telefone e o número da CNH é ele.
+//
+// O motorista entra sempre como "pendente" — o link cadastra, não aprova.
+
+const URL_BASE = (req) => {
+  const host = req.get('x-forwarded-host') || req.get('host');
+  return (process.env.APP_URL || `${req.protocol}://${host}`).replace(/\/+$/, '');
+};
+
+// POST /api/auth/convidar-motorista — quem cuida de motorista pode convidar
+router.post('/convidar-motorista', autenticar, exigir('motoristas'), async (req, res) => {
+  try {
+    const { id_operacao, observacao } = req.body || {};
+    if (id_operacao && !val.validarUUID(id_operacao)) {
+      return res.status(400).json({ erro: 'Operação inválida.' });
+    }
+    if (id_operacao) {
+      const op = await one('SELECT id FROM operacoes WHERE id = $1', [id_operacao]);
+      if (!op) return res.status(400).json({ erro: 'Operação não encontrada.' });
+    }
+
+    const token  = seg.gerarToken(32);
+    const expira = new Date(Date.now() + 7 * 24 * 3600 * 1000);   // 7 dias
+    const conv = await one(
+      `INSERT INTO convites_motorista (token_hash, id_operacao, observacao, criado_por, expira_em)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id, expira_em`,
+      [seg.hashToken(token), id_operacao || null, val.limpar(observacao || '').slice(0, 200) || null, req.user.id, expira]
+    );
+
+    await auditar(req, 'convite_motorista_gerado', { alvo_tipo: 'motorista', detalhe: observacao || '—' });
+    res.json({
+      id: conv.id,
+      link: `${URL_BASE(req)}/cadastro-motorista?token=${token}`,
+      expira_em: conv.expira_em,
+    });
+  } catch (e) {
+    console.error('convidar-motorista:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// GET /api/auth/convites-motorista — acompanhar os links gerados
+router.get('/convites-motorista', autenticar, exigir('motoristas'), async (req, res) => {
+  try {
+    const lista = await all(
+      `SELECT c.id, c.usado, c.observacao, c.expira_em::text, c.criado_em::text, c.usado_em::text,
+              o.nome AS operacao_nome, m.nome AS motorista_nome, u.nome AS criado_por_nome,
+              (c.usado = false AND c.expira_em > NOW()) AS ativo
+         FROM convites_motorista c
+         LEFT JOIN operacoes  o ON o.id = c.id_operacao
+         LEFT JOIN motoristas m ON m.id = c.id_motorista
+         LEFT JOIN usuarios   u ON u.id = c.criado_por
+        ORDER BY c.criado_em DESC LIMIT 50`
+    );
+    res.json(lista);
+  } catch (e) {
+    console.error('convites-motorista:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// DELETE /api/auth/convites-motorista/:id — cancelar um link ainda não usado
+router.delete('/convites-motorista/:id', autenticar, exigir('motoristas'), async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Convite inválido.' });
+    const r = await one('DELETE FROM convites_motorista WHERE id = $1 AND usado = false RETURNING id', [req.params.id]);
+    if (!r) return res.status(404).json({ erro: 'Convite não encontrado ou já usado.' });
+    res.json({ mensagem: 'Convite cancelado.' });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// GET /api/auth/convite-motorista/:token — a tela de cadastro confere o link
+router.get('/convite-motorista/:token', async (req, res) => {
+  try {
+    const conv = await one(
+      `SELECT c.id, o.nome AS operacao_nome, o.id AS id_operacao
+         FROM convites_motorista c LEFT JOIN operacoes o ON o.id = c.id_operacao
+        WHERE c.token_hash = $1 AND c.usado = false AND c.expira_em > NOW()`,
+      [seg.hashToken(req.params.token)]
+    );
+    if (!conv) return res.status(404).json({ erro: 'Convite inválido ou expirado.' });
+    res.json({ operacao_nome: conv.operacao_nome || null, id_operacao: conv.id_operacao || null });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// POST /api/auth/registrar-motorista — o motorista se cadastra pelo link
+router.post('/registrar-motorista', async (req, res) => {
+  try {
+    const v = val.validar(req.body, {
+      nome:        { obrigatorio: true, tipo: 'nome' },
+      cpf:         { obrigatorio: true, tipo: 'cpf' },
+      telefone:    { obrigatorio: true, tipo: 'telefone' },
+      cidade_base: { obrigatorio: true, tipo: 'texto', max: 80, min: 2 },
+      email:       { tipo: 'email' },
+      cep:         { tipo: 'cep' },
+      endereco:    { tipo: 'texto', max: 200 },
+      cnh:         { tipo: 'cnh' },
+    });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem, campos: v.erros });
+
+    const forca = val.validarSenha(req.body.senha);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
+
+    const conv = await one(
+      'SELECT * FROM convites_motorista WHERE token_hash = $1 AND usado = false AND expira_em > NOW()',
+      [seg.hashToken(req.body.token || '')]
+    );
+    if (!conv) return res.status(400).json({ erro: 'Convite inválido ou expirado. Peça um link novo.' });
+
+    const cpfHash = seg.indice(v.dados.cpf);
+    const existente = await one('SELECT id FROM motoristas WHERE cpf_hash = $1 OR cpf = $2', [cpfHash, v.dados.cpf]);
+    if (existente) return res.status(409).json({ erro: 'Já existe um cadastro com esse CPF. Use "Esqueci minha senha" para entrar.' });
+
+    if (v.dados.email) {
+      const dupEmail = await one('SELECT id FROM motoristas WHERE email = $1', [v.dados.email]);
+      if (dupEmail) return res.status(409).json({ erro: 'Esse e-mail já está em outro cadastro.' });
+    }
+
+    const m = await one(
+      `INSERT INTO motoristas
+         (nome, cpf_enc, cpf_hash, telefone_enc, telefone_hash, email, cidade_base, cep, endereco,
+          senha_hash, id_operacao, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pendente')
+       RETURNING id, nome, email, cidade_base, status`,
+      [
+        v.dados.nome,
+        seg.cifrar(v.dados.cpf), cpfHash,
+        seg.cifrar(v.dados.telefone), seg.indice(v.dados.telefone),
+        v.dados.email || null, v.dados.cidade_base, v.dados.cep || null, v.dados.endereco || null,
+        await seg.hashSenha(req.body.senha),
+        conv.id_operacao || null,
+      ]
+    );
+
+    // A CNH é opcional no link — quem não tiver o documento à mão completa
+    // depois em Configurações. Só grava se veio número E validade.
+    const cnhVal = req.body.cnh_validade && val.validarData(req.body.cnh_validade) ? req.body.cnh_validade : null;
+    if (v.dados.cnh && cnhVal) {
+      const cat = val.validarCategoriaCNH(req.body.cnh_categoria) ? String(req.body.cnh_categoria).toUpperCase() : 'C';
+      await run(
+        `INSERT INTO documentos (id_motorista, numero_cnh_enc, categoria_cnh, validade_cnh)
+         VALUES ($1,$2,$3,$4)`,
+        [m.id, seg.cifrar(v.dados.cnh), cat, cnhVal]
+      );
+    }
+
+    await run('UPDATE convites_motorista SET usado = true, id_motorista = $1, usado_em = NOW() WHERE id = $2', [m.id, conv.id]);
+
+    res.status(201).json({
+      token: emitirToken({ ...m, perfil: 'motorista' }, 'motorista'),
+      usuario: { id: m.id, nome: m.nome, email: m.email, perfil: 'motorista', status: m.status, totp_ativo: false },
+    });
+  } catch (e) {
+    console.error('registrar-motorista:', e.message);
+    res.status(500).json({ erro: 'Não foi possível concluir o cadastro.' });
   }
 });
 

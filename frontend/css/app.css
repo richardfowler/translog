@@ -722,3 +722,191 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .comprov-sub{font-size:11.5px;color:var(--txt-sec);margin-top:2px}
 .comprov-obs{font-size:12px;color:#C23A5C;margin-top:5px;line-height:1.45}
 .comprov-acoes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+/* ── Prêmio Melhores do Ano do Mercado Livre (Sobre a Empresa) ── */
+.premio-bloco{position:relative;margin:26px 0;padding:22px;border-radius:var(--r);
+  background:linear-gradient(150deg,rgba(5,150,105,.07),rgba(240,176,64,.09));
+  border:1px solid rgba(240,176,64,.28);box-shadow:var(--shadow-sm)}
+.premio-selo{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;
+  text-transform:uppercase;color:#93690A;background:var(--lar-dim);
+  border:1px solid rgba(240,176,64,.35);border-radius:999px;padding:5px 12px}
+.premio-titulo{font-size:20px;line-height:1.3;font-weight:800;color:var(--txt);margin:12px 0 4px}
+.premio-titulo span{color:var(--brand-green)}
+.premio-galeria{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0}
+@media(min-width:640px){.premio-galeria{grid-template-columns:repeat(3,1fr)}}
+.premio-foto{border-radius:var(--rs);overflow:hidden;aspect-ratio:1;cursor:pointer;
+  box-shadow:var(--shadow-sm);background:var(--surface)}
+.premio-foto img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
+.premio-foto:hover img{transform:scale(1.05)}
+.premio-texto p{font-size:13.5px;line-height:1.75;color:var(--txt-sec);margin:0 0 12px}
+.premio-texto strong{color:var(--txt)}
+.premio-citacao{margin:16px 0;padding:14px 16px;border-left:3px solid var(--brand-green);
+  border-radius:0 var(--rs) var(--rs) 0;background:var(--verde-dim);
+  font-size:14px;line-height:1.7;color:var(--txt);font-style:italic}
+.premio-citacao cite{display:block;margin-top:8px;font-style:normal;font-weight:700;
+  font-size:12px;color:var(--brand-green);letter-spacing:.02em}
+
+/* ── Ocorrências de rota ── */
+.badge.aberta{background:var(--lar-dim);color:#93690A}
+.badge.resolvida{background:var(--verde-dim);color:var(--brand-green)}
+.badge.alta{background:var(--verm-dim);color:#C23A5C}
+.badge.media{background:var(--lar-dim);color:#93690A}
+.badge.baixa{background:var(--verde-dim);color:var(--brand-green)}
+.ocor-foto{width:80px;height:80px;object-fit:cover;border-radius:var(--rs);
+  border:1px solid var(--border);cursor:pointer;background:var(--surface)}
+.ocor-desc{margin-top:8px;padding:10px 12px;background:var(--surface);
+  border-radius:var(--rs);font-size:13px;line-height:1.6;color:var(--txt);white-space:pre-wrap}
+.ocor-resposta{margin-top:10px;padding:10px 12px;background:var(--verde-dim);
+  border-left:3px solid var(--brand-green);border-radius:0 var(--rs) var(--rs) 0}
+.ocor-resposta-tit{font-size:11px;font-weight:700;color:var(--brand-green);
+  text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+
+/* ── Sininho de notificações ── */
+.sino-wrap{position:relative}
+.sino{position:relative;background:transparent;border:1px solid rgba(255,255,255,.18);color:#fff;
+  border-radius:10px;padding:8px 10px;cursor:pointer;display:flex;align-items:center;
+  transition:background var(--tr),border-color var(--tr)}
+.sino:hover{background:rgba(255,255,255,.10)}
+.sino i,.sino svg{width:19px;height:19px}
+.sino.tem-novas{border-color:rgba(255,255,255,.4)}
+.sino-contador{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;
+  background:var(--verm,#E05878);color:#fff;border-radius:999px;font-size:11px;font-weight:700;
+  line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--brand-blue,#0B1F3F)}
+.sino-painel{display:none;position:absolute;top:calc(100% + 10px);right:0;width:min(380px,calc(100vw - 32px));
+  max-height:min(480px,70vh);overflow-y:auto;background:var(--card);border:1px solid var(--border);
+  border-radius:var(--r);box-shadow:var(--shadow-float);z-index:60}
+.sino-painel.aberto{display:block}
+.sino-painel-h{position:sticky;top:0;background:var(--card);display:flex;align-items:center;
+  justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border);
+  font-size:14px;color:var(--txt)}
+.sino-item{display:flex;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);
+  cursor:pointer;transition:background var(--tr)}
+.sino-item:last-child{border-bottom:none}
+.sino-item:hover{background:var(--surface)}
+.sino-item.nao-lida{background:var(--verde-dim)}
+.sino-item.nao-lida:hover{background:var(--verde-dim);filter:brightness(.98)}
+.sino-ic{flex-shrink:0;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;
+  justify-content:center;font-size:15px;background:var(--surface)}
+.sino-txt{flex:1;min-width:0}
+.sino-titulo{font-size:13px;font-weight:600;color:var(--txt);line-height:1.4}
+.sino-msg{font-size:12.5px;color:var(--txt-sec);margin-top:3px;line-height:1.5}
+.sino-quando{font-size:11px;color:var(--txt-sec);margin-top:5px}
+.sino-vazio{padding:26px 14px;text-align:center;font-size:13px;color:var(--txt-sec)}
+
+/* ── Prévia do frete calculado (First) ── */
+.frete-previa{margin-top:6px;padding:14px 16px;border-radius:var(--rs);background:var(--surface);
+  border:1px solid var(--border)}
+.frete-previa-linha{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding:5px 0;font-size:13px;color:var(--txt-sec)}
+.frete-previa-linha strong{color:var(--txt);font-size:14px}
+.frete-previa-linha.destaque{margin-top:6px;padding-top:10px;border-top:1px solid var(--border)}
+.frete-previa-linha.destaque strong{color:var(--brand-green);font-size:22px;font-weight:800}
+
+/* ── Tabelas largas: rolam dentro do próprio quadro ── */
+.tabela-rolagem{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tabela-frete{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+.tabela-frete th,.tabela-frete td{padding:7px 10px;text-align:right;white-space:nowrap;
+  border-bottom:1px solid var(--border)}
+.tabela-frete th{background:var(--brand-blue,#0B1F3F);color:#fff;font-weight:700;position:sticky;top:0;
+  font-size:11.5px;text-transform:uppercase;letter-spacing:.03em}
+.tabela-frete th:first-child,.tabela-frete td:first-child{text-align:left;font-weight:600;color:var(--txt)}
+.tabela-frete tbody tr:nth-child(even){background:var(--surface)}
+.tabela-frete tbody tr:hover{background:var(--verde-dim)}
+
+/* ── Selo da operação no card do motorista ── */
+.tag.op-last{background:var(--verde-dim);color:var(--brand-green);font-weight:700}
+.tag.op-first{background:rgba(56,132,255,.14);color:#2563EB;font-weight:700}
+
+/* ── Política de Valores ── */
+.pol-capa{padding:24px;border-radius:var(--r);margin-bottom:18px;
+  background:linear-gradient(135deg,var(--brand-blue,#0B1F3F),#123159);color:#fff}
+.pol-capa-selo{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.05em;
+  text-transform:uppercase;background:rgba(255,255,255,.14);border-radius:999px;padding:5px 12px}
+.pol-capa-titulo{font-size:22px;font-weight:800;margin:12px 0 4px;line-height:1.25}
+.pol-capa-sub{font-size:13px;opacity:.82;margin:0}
+.pol-capa-lema{font-size:13.5px;font-style:italic;opacity:.7;margin:14px 0 0}
+.pol-capa .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+.pol-capa .btn:hover{background:rgba(255,255,255,.2)}
+
+.pol-regras{display:grid;gap:14px}
+.pol-regra{display:flex;gap:12px;align-items:flex-start}
+.pol-regra-ic{flex-shrink:0;width:38px;height:38px;border-radius:11px;background:var(--verde-dim);
+  display:flex;align-items:center;justify-content:center;font-size:18px}
+.pol-regra strong{display:block;font-size:13.5px;color:var(--txt);margin-bottom:3px}
+.pol-regra p{margin:0;font-size:13px;color:var(--txt-sec);line-height:1.6}
+.pol-regra p strong{display:inline;color:var(--brand-green)}
+
+.pol-fluxo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.pol-etapa{padding:12px;border-radius:var(--rs);background:var(--surface);border:1px solid var(--border)}
+.pol-etapa-n{font-size:11px;font-weight:800;color:var(--brand-green);letter-spacing:.06em}
+.pol-etapa-ic{font-size:22px;margin:6px 0 4px}
+.pol-etapa-t{font-size:12.5px;font-weight:700;color:var(--txt);line-height:1.35}
+.pol-etapa-d{font-size:11.5px;color:var(--txt-sec);margin-top:4px;line-height:1.5}
+
+.pol-lista{margin:0;padding-left:20px;display:grid;gap:6px}
+.pol-lista li{font-size:13px;color:var(--txt-sec);line-height:1.6}
+.pol-lista li strong{color:var(--txt)}
+.pol-lista-nao li::marker{color:#C23A5C}
+
+.pol-conta{margin-top:14px;padding:16px;border-radius:var(--rs);background:var(--verde-dim);
+  border-left:3px solid var(--brand-green)}
+.pol-conta-t{font-size:13.5px;font-weight:700;color:var(--txt);margin-bottom:10px}
+.pol-conta-linha{font-size:13.5px;color:var(--txt);padding:3px 0}
+.pol-conta-nota{font-size:13px;color:var(--txt-sec);margin-top:8px;line-height:1.6}
+.pol-conta-ex{margin-top:12px;padding-top:12px;border-top:1px solid rgba(5,150,105,.22);
+  font-size:13px;color:var(--txt-sec);line-height:1.7}
+.pol-conta-ex strong{color:var(--txt)}
+
+.pol-fim{text-align:center;padding:26px;font-size:17px;font-weight:700;color:var(--brand-green)}
+
+/* ── Controle de Ajustes de Faturamento ── */
+.modal-ajustes .ajustes-h{background:linear-gradient(135deg,#E8853B,#D9701F);color:#fff;
+  margin:-20px -20px 16px;padding:18px 20px;border-radius:var(--r) var(--r) 0 0}
+.modal-ajustes .ajustes-h h3{color:#fff;font-size:17px;line-height:1.35}
+.modal-ajustes .ajustes-h h3 span{color:#FFE9D6}
+.modal-ajustes .ajustes-h .btn-x{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3);color:#fff}
+
+.ajuste-rota{border:1px solid var(--border);border-radius:var(--rs);margin-bottom:10px;overflow:hidden}
+.ajuste-rota-h{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:11px 14px;cursor:pointer;background:var(--surface);transition:background var(--tr)}
+.ajuste-rota-h:hover{background:var(--verde-dim)}
+.ajuste-rota-h strong{font-size:13.5px;color:var(--txt);display:block}
+.ajuste-rota-h .card-sub{font-size:12px}
+.ajuste-rota-chev{font-size:16px;color:var(--txt-sec)}
+.ajuste-rota-corpo{padding:12px 14px;border-top:1px solid var(--border)}
+.tabela-ajuste{min-width:520px}
+.tabela-ajuste td:first-child{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.tabela-ajuste input{width:100%;padding:7px 9px;font-size:13px;background:var(--card);
+  border:1.5px solid var(--border);border-radius:6px;color:var(--txt);outline:none;font-family:var(--font)}
+.tabela-ajuste input:focus{border-color:var(--brand-green)}
+.tabela-ajuste td{text-align:left}
+
+.ajuste-linha{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:11px 13px;border-radius:var(--rs);background:var(--surface);border-left:3px solid var(--border)}
+.ajuste-linha.aberto{border-left-color:#F0B040;background:var(--lar-dim)}
+.ajuste-linha.aceito{border-left-color:var(--brand-green);background:var(--verde-dim)}
+.ajuste-linha.recusado{border-left-color:#E05878;background:var(--verm-dim)}
+.ajuste-linha strong{font-size:12.5px;color:var(--txt)}
+.ajuste-valores{font-size:13px;color:var(--txt-sec);margin-top:4px}
+.ajuste-valores strong{font-size:14px;color:var(--brand-green)}
+.ajuste-obs{font-size:12.5px;color:var(--txt-sec);margin-top:5px;line-height:1.5}
+.ajuste-resposta{font-size:12.5px;color:var(--txt);margin-top:6px;padding-top:6px;
+  border-top:1px solid var(--border);line-height:1.5}
+
+/* Tabela de rotas do faturamento */
+.tabela-rotas{min-width:760px}
+.tabela-rotas td:nth-child(-n+3){text-align:left}
+.tabela-rotas .btn-x{padding:2px 7px;font-size:13px}
+
+/* Estados do fechamento e do desconto */
+.badge.contestado{background:var(--lar-dim);color:#93690A}
+.badge.conferido{background:var(--verde-dim);color:var(--brand-green)}
+.badge.pago{background:var(--verde-dim);color:var(--brand-green)}
+.badge.rascunho{background:var(--surface);color:var(--txt-sec)}
+.badge.ativo{background:var(--lar-dim);color:#93690A}
+.badge.cancelado{background:var(--surface);color:var(--txt-sec);text-decoration:line-through}
+.badge.aplicado{background:var(--verde-dim);color:var(--brand-green)}
+.card.contestado{border-left-color:#F0B040}
+
+.btn-link{background:none;border:none;padding:0;font:inherit;color:var(--brand-green);
+  font-weight:600;cursor:pointer;text-decoration:underline}

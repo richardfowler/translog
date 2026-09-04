@@ -6,6 +6,7 @@ const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
 const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
 const { exigir } = require('../lib/permissoes');
+const notif = require('../lib/notificacoes');
 
 // Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
 // de pendências que aparece no card de cada motorista.
@@ -64,12 +65,16 @@ router.get('/motoristas', autenticar, async (req, res) => {
       const m = await one(
         `SELECT m.id, m.nome, m.email, m.cidade_base, m.cep, m.endereco, m.status,
                 m.tipo_motorista, m.dias_esporadico, m.obs_esporadico, m.obs_admin_esporadico,
-                m.preferencia_pagamento, m.id_operacao, m.totp_ativo, m.criado_em::text,
+                m.preferencia_pagamento, m.id_operacao, m.id_hub_first, m.totp_ativo, m.criado_em::text,
                 ${COLUNAS_SENSIVEIS},
                 d.numero_cnh, d.numero_cnh_enc, d.categoria_cnh,
-                d.validade_cnh::text, d.validade_toxicologico::text
+                d.validade_cnh::text, d.validade_toxicologico::text,
+                o.nome AS operacao, COALESCE(o.tipo,'last') AS operacao_tipo,
+                hb.cod_hub, hb.cidade_hub AS hub_cidade, hb.uf AS hub_uf
          FROM motoristas m
          LEFT JOIN documentos d ON d.id_motorista = m.id
+         LEFT JOIN operacoes  o  ON o.id  = m.id_operacao
+         LEFT JOIN hubs_first hb ON hb.id = m.id_hub_first
          WHERE m.id = $1`,
         [req.user.id]
       );
@@ -130,7 +135,8 @@ router.get('/motoristas', autenticar, async (req, res) => {
               ${COLUNAS_SENSIVEIS},
               d.validade_cnh::text, d.validade_toxicologico::text,
               v.placa, v.modelo, v.tipo_veiculo,
-              o.nome AS operacao,
+              o.nome AS operacao, COALESCE(o.tipo,'last') AS operacao_tipo,
+              hb.cod_hub, hb.cidade_hub AS hub_cidade, hb.uf AS hub_uf,
               -- Pendências mostradas no card (subqueries evitam multiplicar linhas no JOIN)
               (SELECT COUNT(*)::int FROM treinamento_progresso tp
                 WHERE tp.id_motorista = m.id AND tp.modulo_id = ANY($${pMod}::text[])) AS treino_vistos,
@@ -142,6 +148,7 @@ router.get('/motoristas', autenticar, async (req, res) => {
        LEFT JOIN documentos d ON d.id_motorista = m.id
        LEFT JOIN veiculos   v ON v.id_motorista = m.id AND v.ativo = true
        LEFT JOIN operacoes  o ON o.id = m.id_operacao
+       LEFT JOIN hubs_first hb ON hb.id = m.id_hub_first
        ${where}
        ORDER BY m.criado_em DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -171,9 +178,13 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
     if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
     const m = await one(
       `SELECT m.*, d.numero_cnh, d.numero_cnh_enc, d.categoria_cnh,
-              d.validade_cnh::text, d.validade_toxicologico::text
+              d.validade_cnh::text, d.validade_toxicologico::text,
+              o.nome AS operacao, COALESCE(o.tipo,'last') AS operacao_tipo,
+              hb.cod_hub, hb.cidade_hub AS hub_cidade, hb.uf AS hub_uf
        FROM motoristas m
        LEFT JOIN documentos d ON d.id_motorista = m.id
+       LEFT JOIN operacoes  o  ON o.id  = m.id_operacao
+       LEFT JOIN hubs_first hb ON hb.id = m.id_hub_first
        WHERE m.id = $1`,
       [id]
     );
@@ -260,6 +271,7 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
       cep:           { tipo: 'cep' },
       endereco:      { tipo: 'texto', max: 200 },
       id_operacao:   { tipo: 'uuid' },
+      id_hub_first:  { tipo: 'uuid' },
       status:        { tipo: 'texto', opcoes: ['pendente','aprovado','suspenso','inativo'] },
       preferencia_pagamento: { tipo: 'texto', opcoes: ['quinzenal','semanal'] },
       tipo_motorista:{ tipo: 'texto', opcoes: ['regular','esporadico'] },
@@ -294,16 +306,30 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
 
     vals.push(id);
     const m = await one(
-      `UPDATE motoristas SET ${campos.join(', ')}, atualizado_em = NOW()
-       WHERE id = $${vals.length}
-       RETURNING id, nome, email, cidade_base, cep, endereco, status, id_operacao,
-                 preferencia_pagamento, tipo_motorista, dias_esporadico,
+      // O "AS m" existe por causa do RETURNING: COLUNAS_SENSIVEIS vem com o
+      // prefixo m. (é compartilhada com os SELECTs que dão JOIN). Sem o alias,
+      // este UPDATE quebrava com "missing FROM-clause entry for table m" — ou
+      // seja, editar motorista pela tela devolvia erro 500 sempre.
+      `UPDATE motoristas AS m SET ${campos.join(', ')}, atualizado_em = NOW()
+       WHERE m.id = $${vals.length}
+       RETURNING m.id, m.nome, m.email, m.cidade_base, m.cep, m.endereco, m.status,
+                 m.id_operacao, m.id_hub_first,
+                 m.preferencia_pagamento, m.tipo_motorista, m.dias_esporadico,
                  ${COLUNAS_SENSIVEIS}`,
       vals
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     if ('status' in v.dados) {
       await auditar(req, 'status_motorista_alterado', { alvo_tipo: 'motorista', alvo_id: id, detalhe: v.dados.status });
+      const avisos = {
+        aprovado: ['Cadastro aprovado ✅', 'Você já pode lançar suas rotas e solicitar pagamento.'],
+        suspenso: ['Cadastro suspenso', 'Fale com o escritório para entender o motivo.'],
+        inativo:  ['Cadastro inativado', 'Fale com o escritório para entender o motivo.'],
+      };
+      if (avisos[v.dados.status]) {
+        await notif.avisarMotorista(id, 'cadastro_' + v.dados.status,
+          avisos[v.dados.status][0], avisos[v.dados.status][1], 'config-mot');
+      }
     }
     res.json(prepararMotorista(m, req.user));
   } catch (e) {
@@ -557,7 +583,7 @@ router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async 
 // observação que volta para a tela dele.
 const STATUS_COMPROVANTE = ['aprovado', 'reprovado', 'em_analise'];
 
-async function avaliarComprovante(req, res, { colStatus, colObs, colData, acao, rotulo }) {
+async function avaliarComprovante(req, res, { colStatus, colObs, colData, acao, rotulo, secao }) {
   if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
 
   const { status, observacao } = req.body;
@@ -577,6 +603,18 @@ async function avaliarComprovante(req, res, { colStatus, colObs, colData, acao, 
   if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
 
   await auditar(req, acao, { alvo_tipo: 'motorista', alvo_id: m.id, detalhe: `${rotulo}: ${status}` });
+
+  // Quem mandou a foto fica sabendo do resultado sem precisar ficar
+  // conferindo a tela todo dia — e, se reprovou, já lê o motivo no aviso.
+  if (status !== 'em_analise') {
+    await notif.avisarMotorista(
+      m.id, 'comprovante_' + status,
+      `${rotulo}: ${status === 'aprovado' ? 'aprovado ✅' : 'reprovado ❌'}`,
+      status === 'reprovado' ? observacao : null,
+      secao
+    );
+  }
+
   res.json({ mensagem: `${rotulo} de ${m.nome}: ${status === 'aprovado' ? 'aprovado' : status === 'reprovado' ? 'reprovado' : 'em análise'}.`, status: m.status });
 }
 
@@ -587,6 +625,7 @@ router.patch('/motoristas/:id/treinamento-logistic/avaliar', autenticar, exigir(
       colStatus: 'treino_logistic_status', colObs: 'treino_logistic_obs',
       colData: 'treino_logistic_avaliado_em',
       acao: 'avaliou_treinamento_logistic', rotulo: 'Comprovante do treinamento',
+      secao: 'treinamentos',
     });
   } catch (e) {
     console.error('avaliar treinamento:', e.message);
@@ -601,6 +640,7 @@ router.patch('/motoristas/:id/cartao/avaliar', autenticar, exigir('cartoes'), as
       colStatus: 'cartao_foto_status', colObs: 'cartao_foto_obs',
       colData: 'cartao_foto_avaliado_em',
       acao: 'avaliou_foto_cartao', rotulo: 'Foto do cartão',
+      secao: 'cartao-mot',
     });
   } catch (e) {
     console.error('avaliar cartao:', e.message);

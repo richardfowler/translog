@@ -40,7 +40,14 @@ const API = (() => {
       remToken(); location.reload();
       throw new Error(data.erro || 'Acesso encerrado.');
     }
-    if (!res.ok) throw new Error(data.erro || 'Erro ao comunicar com o servidor.');
+    if (!res.ok) {
+      // O corpo do erro viaja junto: às vezes ele traz o que a tela precisa
+      // para se recuperar sozinha (ex: o id da solicitação que já estava aberta).
+      const err = new Error(data.erro || 'Erro ao comunicar com o servidor.');
+      err.status = res.status;
+      err.dados  = data;
+      throw err;
+    }
     return data;
   }
 
@@ -72,6 +79,11 @@ const API = (() => {
     esqueciSenha:b              => req('POST', '/auth/esqueci-senha', b),
     convite:     token          => req('GET',  `/auth/convite/${token}`),
     convidar:    (email, perfil, setor)=> req('POST', '/auth/convidar', { email, perfil, setor }),
+    conviteMotorista:   token   => req('GET',  `/auth/convite-motorista/${token}`),
+    convidarMotorista:  b       => req('POST', '/auth/convidar-motorista', b),
+    convitesMotorista:  ()      => req('GET',  '/auth/convites-motorista'),
+    cancelarConviteMot: id      => req('DELETE', `/auth/convites-motorista/${id}`),
+    registrarMotorista: b       => req('POST', '/auth/registrar-motorista', b),
     usuarios:    ()             => req('GET',  '/auth/usuarios'),
     criarUsuario:  b            => req('POST', '/auth/usuarios', b),
     editarUsuario: (id, b)      => req('PATCH', `/auth/usuarios/${id}`, b),
@@ -100,6 +112,15 @@ const API = (() => {
     criarFb:         b          => req('POST',  '/feedbacks', b),
     statusFb:        (id, s)    => req('PATCH', `/feedbacks/${id}/status`, { status: s }),
     responderFb:     (id, resposta) => req('PATCH', `/feedbacks/${id}/resposta`, { resposta }),
+    ocorrencias:     p          => req('GET',   '/ocorrencias?'      + new URLSearchParams(p||{})),
+    notificacoes:    ()         => req('GET',   '/notificacoes'),
+    marcarNotifLidas: ids       => req('POST',  '/notificacoes/lidas', ids ? { ids } : {}),
+    hubsFirst:       ()         => req('GET',   '/hubs-first'),
+    freteFirst:      tabela     => req('GET',   '/frete-first' + (tabela ? `?tabela=${tabela}` : '')),
+    calcularFrete:   b          => req('POST',  '/frete-first/calcular', b),
+    criarOcor:       b          => req('POST',  '/ocorrencias', b),
+    statusOcor:      (id, s)    => req('PATCH', `/ocorrencias/${id}/status`, { status: s }),
+    responderOcor:   (id, resposta) => req('PATCH', `/ocorrencias/${id}/resposta`, { resposta }),
     tabela:          p          => req('GET',   '/tabela-valores?'   + new URLSearchParams(p||{})),
     criarTabela:     b          => req('POST',  '/tabela-valores', b),
     delTabela:       id         => req('DELETE',`/tabela-valores/${id}`),
@@ -131,12 +152,27 @@ const API = (() => {
 
     // Fechamentos (calculadora → aprovação)
     fechamentos:     p          => req('GET',   '/fechamentos?' + new URLSearchParams(p||{})),
-    fechamentoAtual: (mes)      => req('GET',   '/fechamentos/atual' + (mes ? `?mes=${mes}` : '')),
+    periodoFech:     (id,b)     => req('PATCH', `/fechamentos/${id}/periodo`, b),
+    meusFechamentos: ()         => req('GET',   '/fechamentos/meus'),
     fechamento:      id         => req('GET',   `/fechamentos/${id}`),
+    criarFechamento: b          => req('POST',  '/fechamentos', b),
+    apagarFechamento: id        => req('DELETE',`/fechamentos/${id}`),
+    importarRotas:   (id,b)     => req('POST',  `/fechamentos/${id}/importar`, b),
     addItemFech:     (id,b)     => req('POST',  `/fechamentos/${id}/itens`, b),
+    editarItemFech:  (id,b)     => req('PATCH', `/fechamentos/itens/${id}`, b),
     delItemFech:     id         => req('DELETE',`/fechamentos/itens/${id}`),
     enviarFech:      id         => req('POST',  `/fechamentos/${id}/enviar`),
+    conferirFech:    id         => req('POST',  `/fechamentos/${id}/conferir`),
+    contestarFech:   (id,b)     => req('POST',  `/fechamentos/${id}/contestar`, b),
+    responderAjuste: (id,b)     => req('PATCH', `/fechamentos/ajustes/${id}`, b),
     statusFech:      (id,b)     => req('PATCH', `/fechamentos/${id}/status`, b),
+
+    // Descontos do cooperado
+    descontos:       p          => req('GET',   '/descontos?' + new URLSearchParams(p||{})),
+    criarDesconto:   b          => req('POST',  '/descontos', b),
+    editarDesconto:  (id,b)     => req('PATCH', `/descontos/${id}`, b),
+    contestarDesconto: (id, contestacao) => req('POST', `/descontos/${id}/contestar`, { contestacao }),
+    responderDesconto: (id,b)   => req('PATCH', `/descontos/${id}/responder`, b),
 
     // Cartões (status de envio/análise)
     meuCartao:       id         => req('GET',   `/motoristas/${id}/cartao`),
@@ -146,7 +182,6 @@ const API = (() => {
     enviarFotoTreinamentoLogistic: (id,foto) => req('PATCH', `/motoristas/${id}/treinamento-logistic`, { foto }),
     avaliarTreinoLogistic: (id, status, observacao) => req('PATCH', `/motoristas/${id}/treinamento-logistic/avaliar`, { status, observacao }),
     avaliarFotoCartao:     (id, status, observacao) => req('PATCH', `/motoristas/${id}/cartao/avaliar`, { status, observacao }),
-    periodoFechamento: (id, periodo_inicio, periodo_fim) => req('PATCH', `/fechamentos/${id}/periodo`, { periodo_inicio, periodo_fim }),
     progressoTreinamento:     ()   => req('GET',  '/treinamentos/progresso'),
     marcarModuloVisto:        (modulo_id) => req('POST', '/treinamentos/progresso', { modulo_id }),
     progressoTreinamentoTodos: ()  => req('GET',  '/treinamentos/progresso-todos'),

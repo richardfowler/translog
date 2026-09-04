@@ -5,6 +5,8 @@ const { autenticar, adminOuOperador, soAdmin, suporteMotorista } = require('../m
 const { prepararMotorista } = require('../lib/apresentacao');
 const val = require('../lib/validacao');
 const { exigir, pode } = require('../lib/permissoes');
+const frete = require('../lib/frete');
+const notif = require('../lib/notificacoes');
 
 // O motorista consulta a tabela para conferir o próprio pagamento; quem edita
 // é só quem tem a permissão `tabela_valores`.
@@ -321,6 +323,227 @@ router.patch('/feedbacks/:id/resposta', autenticar, suporteMotorista, async (req
     );
     if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
     res.json(f);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// ════════════════════════════════════
+//  NOTIFICAÇÕES (o sininho)
+// ════════════════════════════════════
+router.get('/notificacoes', autenticar, async (req, res) => {
+  try {
+    const tipoDono = req.user.perfil === 'motorista' ? 'motorista' : 'usuario';
+    const lista = await all(
+      `SELECT id, tipo, titulo, mensagem, secao, lida, criado_em::text
+         FROM notificacoes WHERE dono_id = $1 AND dono_tipo = $2
+        ORDER BY criado_em DESC LIMIT 50`,
+      [req.user.id, tipoDono]
+    );
+    res.json({ nao_lidas: lista.filter(n => !n.lida).length, notificacoes: lista });
+  } catch (e) {
+    console.error('GET /notificacoes:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/notificacoes/lidas', autenticar, async (req, res) => {
+  try {
+    const tipoDono = req.user.perfil === 'motorista' ? 'motorista' : 'usuario';
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(val.validarUUID) : null;
+    await notif.marcarLidas(req.user.id, tipoDono, ids);
+    res.json({ nao_lidas: await notif.contarNaoLidas(req.user.id, tipoDono) });
+  } catch (e) {
+    console.error('POST /notificacoes/lidas:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ════════════════════════════════════
+//  FIRST — hubs e tabela de frete
+// ════════════════════════════════════
+router.get('/hubs-first', autenticar, async (req, res) => {
+  try {
+    res.json(await all(
+      `SELECT id, cod_hub, cidade_hub, uf FROM hubs_first WHERE ativo = true
+        ORDER BY (uf = 'GERAL'), uf, cidade_hub, cod_hub`
+    ));
+  } catch (e) {
+    console.error('GET /hubs-first:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// A tabela que o motorista consulta antes de lançar, e o financeiro usa para
+// conferir. Sem `?tabela=`, devolve a que vale para quem está pedindo.
+router.get('/frete-first', autenticar, async (req, res) => {
+  try {
+    let tabela = String(req.query.tabela || '').toLowerCase();
+    if (!frete.TABELAS.includes(tabela)) {
+      let uf = null;
+      if (req.user.perfil === 'motorista') {
+        const m = await one(
+          `SELECT h.uf FROM motoristas m LEFT JOIN hubs_first h ON h.id = m.id_hub_first WHERE m.id = $1`,
+          [req.user.id]
+        );
+        uf = m?.uf || null;
+      }
+      tabela = frete.tabelaDoUf(uf);
+    }
+    res.json({
+      tabela,
+      nome: tabela === 'mg' ? 'Minas Gerais' : 'Demais regiões',
+      perfis: await frete.perfisDisponiveis(tabela),
+      linhas: await frete.tabelaCompleta(tabela),
+      km_maximo: frete.KM_MAXIMO,
+    });
+  } catch (e) {
+    console.error('GET /frete-first:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// Simulação: o motorista digita o KM da ida e vê o valor antes de lançar.
+router.post('/frete-first/calcular', autenticar, async (req, res) => {
+  try {
+    let uf = req.body?.uf || null;
+    if (!uf && req.user.perfil === 'motorista') {
+      const m = await one(
+        `SELECT h.uf FROM motoristas m LEFT JOIN hubs_first h ON h.id = m.id_hub_first WHERE m.id = $1`,
+        [req.user.id]
+      );
+      uf = m?.uf || null;
+    }
+    const r = await frete.calcular({ km_ida: req.body?.km_ida, perfil: req.body?.perfil, uf });
+    if (!r.ok) return res.status(400).json({ erro: r.erro });
+    res.json(r);
+  } catch (e) {
+    console.error('POST /frete-first/calcular:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ════════════════════════════════════
+//  OCORRÊNCIAS DE ROTA
+// ════════════════════════════════════
+// Separado de Feedbacks de propósito. Feedback é opinião sobre o serviço;
+// ocorrência é problema NA ROTA — atraso, avaria, acidente, carga, veículo.
+// Enquanto os dois dividiam a mesma lista, o que era urgente sumia no meio de
+// elogio e sugestão.
+const TIPOS_OCOR = ['atraso', 'avaria', 'acidente', 'carga', 'veiculo', 'via', 'cliente', 'roubo', 'outro'];
+const GRAVIDADES = ['baixa', 'media', 'alta'];
+const STATUS_OCOR = ['aberta', 'em_analise', 'resolvida'];
+const MAX_FOTO_OCOR = 7 * 1024 * 1024;   // ~5MB em base64
+
+router.get('/ocorrencias', autenticar, async (req, res) => {
+  try {
+    const { status, tipo, gravidade } = req.query;
+    const params = [];
+    const conds  = [];
+    if (req.user.perfil === 'motorista') { params.push(req.user.id); conds.push(`o.id_motorista = $${params.length}`); }
+    if (STATUS_OCOR.includes(status))    { params.push(status);      conds.push(`o.status = $${params.length}`); }
+    if (TIPOS_OCOR.includes(tipo))       { params.push(tipo);        conds.push(`o.tipo = $${params.length}`); }
+    if (GRAVIDADES.includes(gravidade))  { params.push(gravidade);   conds.push(`o.gravidade = $${params.length}`); }
+    const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+    const dados = await all(
+      `SELECT o.id, o.id_motorista, o.id_rota, o.tipo, o.gravidade,
+              o.data_ocorrencia::text, o.local, o.descricao, o.foto, o.status,
+              o.resposta, o.respondido_em::text, o.criado_em::text,
+              m.nome AS motorista_nome,
+              r.origem AS rota_origem, r.destino AS rota_destino, r.data_viagem::text AS rota_data,
+              u.nome AS respondido_por_nome
+         FROM ocorrencias o
+         LEFT JOIN motoristas m ON m.id = o.id_motorista
+         LEFT JOIN rotas      r ON r.id = o.id_rota
+         LEFT JOIN usuarios   u ON u.id = o.respondido_por
+         ${where}
+        ORDER BY CASE o.status WHEN 'aberta' THEN 0 WHEN 'em_analise' THEN 1 ELSE 2 END,
+                 CASE o.gravidade WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END,
+                 o.data_ocorrencia DESC, o.criado_em DESC
+        LIMIT 300`,
+      params
+    );
+    res.json(dados);
+  } catch (e) {
+    console.error('GET /ocorrencias:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.post('/ocorrencias', autenticar, async (req, res) => {
+  try {
+    const id_motorista = req.user.perfil === 'motorista' ? req.user.id : req.body.id_motorista;
+    const { tipo, gravidade, data_ocorrencia, local, descricao, id_rota, foto } = req.body;
+
+    if (!id_motorista) return res.status(400).json({ erro: 'Informe o motorista.' });
+    if (!TIPOS_OCOR.includes(tipo)) return res.status(400).json({ erro: 'Escolha o tipo da ocorrência.' });
+    if (!val.validarData(data_ocorrencia)) return res.status(400).json({ erro: 'Informe a data da ocorrência.' });
+    if (data_ocorrencia > new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ erro: 'A data não pode ser no futuro.' });
+    }
+    const texto = val.limpar(descricao || '', 4000);
+    if (texto.length < 10) return res.status(400).json({ erro: 'Descreva o que aconteceu (pelo menos 10 caracteres).' });
+    if (foto && foto.length > MAX_FOTO_OCOR) return res.status(400).json({ erro: 'Foto muito grande (máx. ~5MB).' });
+    if (id_rota && !val.validarUUID(id_rota)) return res.status(400).json({ erro: 'Rota inválida.' });
+
+    // Motorista só anexa ocorrência às rotas dele.
+    if (id_rota) {
+      const r = await one('SELECT id_motorista FROM rotas WHERE id = $1', [id_rota]);
+      if (!r) return res.status(400).json({ erro: 'Rota não encontrada.' });
+      if (req.user.perfil === 'motorista' && r.id_motorista !== req.user.id) {
+        return res.status(403).json({ erro: 'Essa rota não é sua.' });
+      }
+    }
+
+    const o = await one(
+      `INSERT INTO ocorrencias (id_motorista, id_rota, tipo, gravidade, data_ocorrencia, local, descricao, foto)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING *, data_ocorrencia::text, criado_em::text`,
+      [
+        id_motorista, id_rota || null, tipo,
+        GRAVIDADES.includes(gravidade) ? gravidade : 'media',
+        data_ocorrencia, val.limpar(local || '', 160) || null, texto, foto || null,
+      ]
+    );
+    res.status(201).json(o);
+  } catch (e) {
+    console.error('POST /ocorrencias:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+router.patch('/ocorrencias/:id/status', autenticar, exigir('ocorrencias'), async (req, res) => {
+  try {
+    if (!STATUS_OCOR.includes(req.body.status)) return res.status(400).json({ erro: 'Status inválido.' });
+    const o = await one(
+      `UPDATE ocorrencias SET status=$1, atualizado_em=NOW() WHERE id=$2
+       RETURNING *, data_ocorrencia::text, criado_em::text`,
+      [req.body.status, req.params.id]
+    );
+    if (!o) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
+    const avisos = {
+      em_analise: 'Sua ocorrência entrou em análise',
+      resolvida:  'Sua ocorrência foi resolvida',
+    };
+    if (avisos[o.status]) {
+      await notif.avisarMotorista(o.id_motorista, 'ocorrencia_' + o.status,
+        avisos[o.status], null, 'ocorrencias');
+    }
+    res.json(o);
+  } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+router.patch('/ocorrencias/:id/resposta', autenticar, exigir('ocorrencias'), async (req, res) => {
+  try {
+    const resposta = val.limpar(req.body.resposta || '', 4000);
+    if (resposta.length < 2) return res.status(400).json({ erro: 'Escreva uma resposta.' });
+    const o = await one(
+      `UPDATE ocorrencias SET resposta=$1, respondido_em=NOW(), respondido_por=$2, atualizado_em=NOW()
+        WHERE id=$3 RETURNING *, data_ocorrencia::text, respondido_em::text`,
+      [resposta, req.user.id, req.params.id]
+    );
+    if (!o) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
+    await notif.avisarMotorista(o.id_motorista, 'ocorrencia_respondida',
+      'Sua ocorrência foi respondida', resposta, 'ocorrencias');
+    res.json(o);
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
