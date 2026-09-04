@@ -437,46 +437,26 @@
     <section id="s-financeiro" class="sec">
       <div class="sec-header">
         <h2 class="titulo">Financeiro</h2>
-        <div style="display:flex;gap:8px">
-          <button class="btn ghost sm" id="fin-btn-espelho" onclick="abrirEnvioEspelho()" style="display:none"><i data-lucide="file-up"></i> Enviar Espelho</button>
-          <button class="btn primario sm" id="fin-btn-lancamento" onclick="abrirFin()">+ Lançamento</button>
-        </div>
+        <button class="btn ghost sm" onclick="abrirEnvioEspelho()"><i data-lucide="file-up"></i> Enviar Espelho</button>
       </div>
-      <div class="tabs">
-        <button class="tab ativo" onclick="finSubTab(this,'lancamentos')">Lançamentos</button>
-        <button class="tab" onclick="finSubTab(this,'fechamentos')">Fechamentos</button>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">
+        Fechamentos enviados pelos motoristas. Confira o período e o valor, aprove ou reprove,
+        e envie o espelho de pagamento.
+      </p>
+      <div class="tabs" id="tabs-fech">
+        <button class="tab ativo" onclick="tabFech(this,'')">Todos</button>
+        <button class="tab" onclick="tabFech(this,'enviado')">Enviados</button>
+        <button class="tab" onclick="tabFech(this,'em_analise')">Em Análise</button>
+        <button class="tab" onclick="tabFech(this,'aprovado')">Aprovados</button>
+        <button class="tab" onclick="tabFech(this,'reprovado')">Reprovados</button>
       </div>
-
-      <div id="fin-view-lancamentos">
-        <p style="font-size:13px;color:var(--txt-sec);margin:14px 0">Analise e aprove os valores lançados. Marque como pago quando o pagamento for efetuado.</p>
-        <div class="tabs">
-          <button class="tab ativo" onclick="tabFin(this,'')">Todos</button>
-          <button class="tab" onclick="tabFin(this,'receita')">Receitas</button>
-          <button class="tab" onclick="tabFin(this,'despesa')">Despesas</button>
-          <button class="tab" onclick="tabFin(this,'pendente')">Pendentes</button>
-        </div>
-        <div class="filtros">
-          <select id="fin-mes" class="select-f" onchange="carregarFin()">
-            <option value="">Todo período</option>
-          </select>
-        </div>
-        <div id="lista-fin" class="cards"></div>
+      <div class="filtros">
+        <input type="text" id="busca-fech" placeholder="🔍 Buscar motorista…" class="busca" oninput="filtrarFechamentos()">
       </div>
-
-      <div id="fin-view-fechamentos" style="display:none">
-        <p style="font-size:13px;color:var(--txt-sec);margin:14px 0">Revise e aprove os fechamentos mensais enviados pelos motoristas.</p>
-        <div class="tabs" id="tabs-fech">
-          <button class="tab ativo" onclick="tabFech(this,'')">Todos</button>
-          <button class="tab" onclick="tabFech(this,'enviado')">Enviados</button>
-          <button class="tab" onclick="tabFech(this,'em_analise')">Em Análise</button>
-          <button class="tab" onclick="tabFech(this,'aprovado')">Aprovados</button>
-          <button class="tab" onclick="tabFech(this,'reprovado')">Reprovados</button>
-        </div>
-        <div id="lista-fech" class="cards"></div>
-      </div>
+      <div id="lista-fech" class="cards"></div>
     </section>
 
-    <!-- TABELA DE VALORES -->
+<!-- TABELA DE VALORES -->
     <section id="s-tabela-valores" class="sec">
       <div class="sec-header">
         <h2 class="titulo">Tabela de Valores</h2>
@@ -654,6 +634,19 @@
         <div id="calc-obs-admin" class="alerta erro" style="display:none;margin-top:12px"></div>
       </div>
 
+      <div class="bloco" id="calc-periodo-bloco">
+        <div class="bloco-titulo">🗓️ Período deste fechamento</div>
+        <p style="font-size:13px;color:var(--txt-sec);line-height:1.6;margin-bottom:12px">
+          Informe de quando até quando são as rotas deste pedido. É por aqui que o financeiro
+          sabe a que dias o valor se refere.
+        </p>
+        <div class="grid-2">
+          <div class="campo"><label>Início *</label><input type="date" id="calc-periodo-inicio" onchange="salvarPeriodoFechamento()"></div>
+          <div class="campo"><label>Fim *</label><input type="date" id="calc-periodo-fim" onchange="salvarPeriodoFechamento()"></div>
+        </div>
+        <div id="calc-periodo-dica" class="dica"></div>
+      </div>
+
       <div class="bloco" id="calc-form-bloco">
         <div class="bloco-titulo">+ Adicionar rota</div>
         <div class="grid-2">
@@ -794,8 +787,8 @@
     </section>
 
     <section id="s-treinamentos" class="sec secao-decorada">
-      <div class="decor-blob" id="blob-a" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
-      <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
+      <div class="decor-blob" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
+      <div class="decor-blob" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="graduation-cap"></i> Treinamentos</h2>
       <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px">Escolha um módulo para ver o passo a passo completo, direto do material oficial.</p>
 
@@ -822,8 +815,8 @@
 
     <!-- POLÍTICA DE VALORES (motorista) -->
     <section id="s-politica-valores" class="sec secao-decorada">
-      <div class="decor-blob" id="blob-a" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
-      <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
+      <div class="decor-blob" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
+      <div class="decor-blob" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="file-text"></i> Política de Valores</h2>
 
       <!-- Passo 1: escolher a operação -->
@@ -857,8 +850,8 @@
 
     <!-- SOBRE A EMPRESA (motorista) -->
     <section id="s-sobre-empresa" class="sec secao-decorada">
-      <div class="decor-blob" id="blob-a" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
-      <div class="decor-blob" id="blob-b" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
+      <div class="decor-blob" style="width:220px;height:220px;background:radial-gradient(circle,rgba(5,150,105,.18),transparent 70%);top:-40px;right:-60px"></div>
+      <div class="decor-blob" style="width:160px;height:160px;background:radial-gradient(circle,rgba(15,23,42,.10),transparent 70%);top:280px;left:-50px"></div>
       <h2 class="titulo"><i data-lucide="building-2"></i> Sobre a Empresa</h2>
 
       <div class="slide-story" id="story-empresa"></div>
@@ -1100,25 +1093,6 @@
 </div>
 
 <!-- Modal Financeiro -->
-<div class="modal-overlay" id="m-fin" style="display:none" onclick="fecharSe(event,'m-fin')">
-  <div class="modal">
-    <div class="modal-h"><h3>Novo <span>Lançamento</span></h3><button class="btn-x" onclick="fechar('m-fin')">✕</button></div>
-    <div class="grid-2">
-      <div class="campo"><label>Tipo *</label><select id="mf-tipo"><option value="receita">💚 Receita</option><option value="despesa">🔴 Despesa</option></select></div>
-      <div class="campo"><label>Status</label><select id="mf-status"><option value="pendente">Pendente</option><option value="pago">Pago</option></select></div>
-    </div>
-    <div class="grid-2">
-      <div class="campo"><label>Categoria *</label><input type="text" id="mf-cat" placeholder="Ex: Frete, Combustível"></div>
-      <div class="campo"><label>Data *</label><input type="date" id="mf-data"></div>
-    </div>
-    <div class="campo"><label>Descrição *</label><input type="text" id="mf-desc"></div>
-    <div class="campo"><label>Valor (R$) *</label><input type="number" id="mf-valor" min="0.01" step="0.01" inputmode="decimal"></div>
-    <div id="mf-erro" class="alerta erro" style="display:none"></div>
-    <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-fin')">Cancelar</button><button class="btn primario" onclick="salvarFin()">Salvar</button></div>
-  </div>
-</div>
-
-<!-- Modal Detalhe do Fechamento (admin) -->
 <div class="modal-overlay" id="m-fech-det" style="display:none" onclick="fecharSe(event,'m-fech-det')">
   <div class="modal">
     <div class="modal-h"><h3>Detalhe do <span>Fechamento</span></h3><button class="btn-x" onclick="fechar('m-fech-det')">✕</button></div>
@@ -1261,6 +1235,22 @@
     <div class="modal-acoes">
       <button class="btn ghost" onclick="fechar('m-2fa-off')">Cancelar</button>
       <button class="btn vermelho" onclick="desativar2fa()">Desligar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: motivo da reprovação de um comprovante -->
+<div class="modal-overlay" id="m-reprovar" style="display:none" onclick="fecharSe(event,'m-reprovar')">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-h"><h3 id="rep-titulo">Reprovar comprovante</h3><button class="btn-x" onclick="fechar('m-reprovar')">✕</button></div>
+    <p id="rep-sub" style="font-size:13px;color:var(--txt-sec);margin-bottom:14px"></p>
+    <div class="campo"><label>Motivo *</label>
+      <textarea id="rep-motivo" rows="3" placeholder="Ex: a foto está cortada, não dá para ler a conclusão do treinamento."></textarea>
+    </div>
+    <div id="rep-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes">
+      <button class="btn ghost" onclick="fechar('m-reprovar')">Cancelar</button>
+      <button class="btn vermelho" onclick="confirmarReprovacao()">Reprovar e avisar</button>
     </div>
   </div>
 </div>

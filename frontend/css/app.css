@@ -709,3 +709,16 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .tut-acoes .btn{flex:1}
 .tut-pular{background:none;border:none;color:var(--txt-muted);font-size:13px;font-family:var(--font);cursor:pointer;padding:8px;text-decoration:underline}
 .tut-pular:hover{color:var(--txt-sec)}
+
+
+/* ═══════════════ COMPROVANTES ENVIADOS PELO MOTORISTA ═══════════════ */
+.comprov{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;
+         border:1px solid var(--border);border-left:3px solid var(--laranja);border-radius:var(--rs);background:var(--surface)}
+.comprov.aprovado{border-left-color:var(--verde)}
+.comprov.reprovado{border-left-color:var(--verm)}
+.comprov-foto{width:56px;height:56px;object-fit:cover;border-radius:var(--rx);border:1px solid var(--border);cursor:zoom-in;flex-shrink:0;background:var(--card)}
+.comprov-txt{flex:1;min-width:150px}
+.comprov-titulo{font-size:13px;font-weight:600;color:var(--txt)}
+.comprov-sub{font-size:11.5px;color:var(--txt-sec);margin-top:2px}
+.comprov-obs{font-size:12px;color:#C23A5C;margin-top:5px;line-height:1.45}
+.comprov-acoes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

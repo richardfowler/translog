@@ -5,6 +5,7 @@ const { autenticar, adminOuOperador, suporteMotorista, auditar, podeVerCompleto 
 const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
 const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
+const { exigir } = require('../lib/permissoes');
 
 // Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
 // de pendências que aparece no card de cada motorista.
@@ -384,7 +385,8 @@ router.get('/motoristas/:id/cartao', autenticar, async (req, res) => {
     }
     const m = await one(
       `SELECT status_pagbem AS status_cartao, obs_pagbem AS obs_cartao,
-              cartao_foto_frente, cartao_confirmado_em::text
+              cartao_foto_frente, cartao_confirmado_em::text,
+              cartao_foto_status, cartao_foto_obs, cartao_foto_avaliado_em::text
        FROM motoristas WHERE id = $1`, [id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
@@ -404,7 +406,9 @@ router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) =>
     const { foto } = req.body;
     if (!foto) return res.status(400).json({ erro: 'Envie a foto da frente do cartão.' });
     const m = await one(
-      `UPDATE motoristas SET cartao_foto_frente=$1, cartao_confirmado_em=NOW(), atualizado_em=NOW()
+      `UPDATE motoristas SET cartao_foto_frente=$1, cartao_confirmado_em=NOW(),
+              cartao_foto_status='em_analise', cartao_foto_obs=NULL, cartao_foto_avaliado_em=NULL,
+              atualizado_em=NOW()
        WHERE id=$2 RETURNING id, cartao_foto_frente, cartao_confirmado_em::text`,
       [foto, id]
     );
@@ -441,13 +445,17 @@ router.get('/cartoes', autenticar, suporteMotorista, async (req, res) => {
     const { status } = req.query;
     const params = [];
     let where = '';
-    if (status) { params.push(status); where = 'WHERE status_pagbem = $1'; }
+    if (status) { params.push(status); where = 'WHERE m.status_pagbem = $1'; }
     const dados = await all(
-      `SELECT id, nome, cpf, telefone, status_pagbem AS status_cartao, obs_pagbem AS obs_cartao, atualizado_em::text
-       FROM motoristas ${where} ORDER BY nome`,
+      `SELECT id, nome, cpf, cpf_enc, telefone, telefone_enc,
+              status_pagbem AS status_cartao, obs_pagbem AS obs_cartao,
+              cartao_foto_frente, cartao_confirmado_em::text,
+              cartao_foto_status, cartao_foto_obs, cartao_foto_avaliado_em::text,
+              atualizado_em::text
+       FROM motoristas m ${where} ORDER BY nome`,
       params
     );
-    res.json(dados);
+    res.json(dados.map(d => prepararMotorista(d, req.user)));
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
@@ -463,8 +471,10 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
     const { foto } = req.body;
     if (!foto) return res.status(400).json({ erro: 'Envie a foto do treinamento.' });
     const m = await one(
-      `UPDATE motoristas SET foto_treinamento_logistic=$1, foto_treinamento_enviada_em=NOW(), atualizado_em=NOW()
-       WHERE id=$2 RETURNING id, foto_treinamento_enviada_em::text`,
+      `UPDATE motoristas SET foto_treinamento_logistic=$1, foto_treinamento_enviada_em=NOW(),
+              treino_logistic_status='em_analise', treino_logistic_obs=NULL,
+              treino_logistic_avaliado_em=NULL, atualizado_em=NOW()
+       WHERE id=$2 RETURNING id, foto_treinamento_enviada_em::text, treino_logistic_status`,
       [foto, id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
@@ -480,7 +490,17 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
 router.get('/treinamentos/progresso', autenticar, async (req, res) => {
   try {
     const rows = await all('SELECT modulo_id FROM treinamento_progresso WHERE id_motorista = $1', [req.user.id]);
-    res.json({ modulos_vistos: rows.map(r => r.modulo_id), total_modulos: MODULOS_VALIDOS.length });
+    // Junto vai a situação do comprovante do app Logistic, para o motorista
+    // saber se foi aprovado ou se precisa reenviar — e por quê.
+    const m = await one(
+      `SELECT treino_logistic_status, treino_logistic_obs, treino_logistic_avaliado_em::text,
+              foto_treinamento_enviada_em::text
+         FROM motoristas WHERE id = $1`, [req.user.id]);
+    res.json({
+      modulos_vistos: rows.map(r => r.modulo_id),
+      total_modulos: MODULOS_VALIDOS.length,
+      comprovante: m || null,
+    });
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
@@ -506,13 +526,19 @@ router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async 
     const rows = await all(`
       SELECT m.id, m.nome, m.status, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc,
              o.nome AS operacao,
+             m.foto_treinamento_logistic,
+             m.foto_treinamento_enviada_em::text,
+             m.treino_logistic_status, m.treino_logistic_obs,
+             m.treino_logistic_avaliado_em::text,
              COUNT(tp.modulo_id)::int AS modulos_vistos
       FROM motoristas m
       LEFT JOIN operacoes o ON o.id = m.id_operacao
       LEFT JOIN treinamento_progresso tp
              ON tp.id_motorista = m.id AND tp.modulo_id = ANY($1::text[])
       WHERE m.status IN ('aprovado','pendente','suspenso')
-      GROUP BY m.id, m.nome, m.status, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc, o.nome
+      GROUP BY m.id, m.nome, m.status, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc, o.nome,
+               m.foto_treinamento_logistic, m.foto_treinamento_enviada_em,
+               m.treino_logistic_status, m.treino_logistic_obs, m.treino_logistic_avaliado_em
       ORDER BY m.nome
     `, [MODULOS_VALIDOS]);
     res.json(rows.map(r => ({
@@ -521,6 +547,65 @@ router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async 
       completo: r.modulos_vistos >= MODULOS_VALIDOS.length,
     })));
   } catch (e) { res.status(500).json({ erro: e.message }); }
+});
+
+// ══════════════════════════════════════════════════════════
+//  VALIDAÇÃO DOS COMPROVANTES ENVIADOS PELO MOTORISTA
+// ══════════════════════════════════════════════════════════
+// Antes a foto do treinamento e a do cartão sumiam dentro do banco: o motorista
+// enviava e ninguém do escritório via. Agora as duas passam por aprovação, com
+// observação que volta para a tela dele.
+const STATUS_COMPROVANTE = ['aprovado', 'reprovado', 'em_analise'];
+
+async function avaliarComprovante(req, res, { colStatus, colObs, colData, acao, rotulo }) {
+  if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+  const { status, observacao } = req.body;
+  if (!STATUS_COMPROVANTE.includes(status)) {
+    return res.status(400).json({ erro: 'Status inválido.' });
+  }
+  // Reprovar sem dizer por quê deixa o motorista sem saber o que corrigir.
+  if (status === 'reprovado' && !String(observacao || '').trim()) {
+    return res.status(400).json({ erro: 'Explique o motivo da reprovação — o motorista vê essa mensagem.' });
+  }
+
+  const m = await one(
+    `UPDATE motoristas SET ${colStatus} = $1, ${colObs} = $2, ${colData} = NOW(), atualizado_em = NOW()
+      WHERE id = $3 RETURNING id, nome, ${colStatus} AS status`,
+    [status, val.limpar(observacao, 400) || null, req.params.id]
+  );
+  if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+
+  await auditar(req, acao, { alvo_tipo: 'motorista', alvo_id: m.id, detalhe: `${rotulo}: ${status}` });
+  res.json({ mensagem: `${rotulo} de ${m.nome}: ${status === 'aprovado' ? 'aprovado' : status === 'reprovado' ? 'reprovado' : 'em análise'}.`, status: m.status });
+}
+
+// PATCH /api/motoristas/:id/treinamento-logistic/avaliar
+router.patch('/motoristas/:id/treinamento-logistic/avaliar', autenticar, exigir('treinamentos'), async (req, res) => {
+  try {
+    await avaliarComprovante(req, res, {
+      colStatus: 'treino_logistic_status', colObs: 'treino_logistic_obs',
+      colData: 'treino_logistic_avaliado_em',
+      acao: 'avaliou_treinamento_logistic', rotulo: 'Comprovante do treinamento',
+    });
+  } catch (e) {
+    console.error('avaliar treinamento:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// PATCH /api/motoristas/:id/cartao/avaliar
+router.patch('/motoristas/:id/cartao/avaliar', autenticar, exigir('cartoes'), async (req, res) => {
+  try {
+    await avaliarComprovante(req, res, {
+      colStatus: 'cartao_foto_status', colObs: 'cartao_foto_obs',
+      colData: 'cartao_foto_avaliado_em',
+      acao: 'avaliou_foto_cartao', rotulo: 'Foto do cartão',
+    });
+  } catch (e) {
+    console.error('avaliar cartao:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
 });
 
 module.exports = router;

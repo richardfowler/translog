@@ -368,7 +368,6 @@ function mostrarApp() {
     aplicarPermissoesNoMenu();
   }
 
-  preencherMeses('fin-mes');
   preencherMeses('mf-mes');
   ir('dashboard');
 
@@ -559,7 +558,7 @@ function ir(secao) {
     motoristas: () => carregarMot(1),
     veiculos: carregarVei,
     rotas: () => carregarRotas(1),
-    financeiro: carregarFin,
+    financeiro: carregarFechamentos,
     'tabela-valores': carregarVal,
     feedbacks: carregarFb,
     config:    carregarConfig,
@@ -1004,7 +1003,7 @@ async function abrirRota() {
   const sel = v('mr-mot');
   sel.innerHTML = '<option>Carregando…</option>';
   v('mr-data').value = new Date().toISOString().split('T')[0];
-  document.getElementById('mr-erro').style.display = 'none';
+  document.getElementById('rep-erro').style.display = 'none';
   abrirModal('m-rota');
   try {
     const { dados } = await API.motoristas({ status: 'aprovado', limit: 500 });
@@ -1024,7 +1023,7 @@ async function carregarVeicDoMot() {
 }
 
 async function salvarRota() {
-  const erroEl = document.getElementById('mr-erro');
+  const erroEl = document.getElementById('rep-erro');
   erroEl.style.display = 'none';
   try {
     await API.criarRota({
@@ -1045,12 +1044,6 @@ async function salvarRota() {
 }
 
 // ── FINANCEIRO ────────────────────────────────────────────
-function tabFin(btn, tipo) {
-  S.filtroFin = tipo;
-  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
-  btn.classList.add('ativo');
-  carregarFin();
-}
 
 function preencherMeses(id = 'fin-mes') {
   const sel = document.getElementById(id);
@@ -1065,65 +1058,7 @@ function preencherMeses(id = 'fin-mes') {
   }
 }
 
-function finSubTab(btn, view) {
-  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
-  btn.classList.add('ativo');
-  document.getElementById('fin-view-lancamentos').style.display = view === 'lancamentos' ? '' : 'none';
-  document.getElementById('fin-view-fechamentos').style.display = view === 'fechamentos' ? '' : 'none';
-  document.getElementById('fin-btn-lancamento').style.display = view === 'lancamentos' ? '' : 'none';
-  document.getElementById('fin-btn-espelho').style.display = view === 'fechamentos' ? '' : 'none';
-  if (view === 'fechamentos') carregarFechamentos();
-}
 
-async function carregarFin() {
-  const lista = document.getElementById('lista-fin');
-  lista.innerHTML = loading();
-  pStart();
-  try {
-    const p = {};
-    const mes = document.getElementById('fin-mes')?.value;
-    if (mes)            p.mes    = mes;
-    if (S.filtroFin === 'receita' || S.filtroFin === 'despesa') p.tipo = S.filtroFin;
-    if (S.filtroFin === 'pendente') p.status = 'pendente';
-
-    const { totais, registros } = await API.financeiro(p);
-
-    if (!registros.length) { lista.innerHTML = vazio('💰','Nenhum lançamento.'); return; }
-    lista.innerHTML = registros.map(r => `
-      <div class="card" style="border-left-color:${r.tipo==='receita'?'var(--verde)':'var(--verm)'}">
-        <div class="card-h">
-          <div><div class="card-nome">${r.tipo==='receita'?'💚':'🔴'} ${esc(r.descricao)}</div><div class="card-sub">${esc(r.categoria)} · ${fData(r.data)}</div></div>
-          <div style="text-align:right"><div style="font-size:17px;font-weight:800;color:${r.tipo==='receita'?'var(--verde)':'var(--verm)'}">${moeda(r.valor)}</div>
-          <span class="badge ${r.status==='pago'?'pago':'pendente-b'}">${r.status}</span></div>
-        </div>
-        <div class="card-acoes">
-          ${r.status==='pendente'?`<button class="btn sm" style="background:var(--verde);color:#fff" onclick="pagarFin('${r.id}')">✅ Pago</button>`:''}
-          <button class="btn ghost sm" onclick="delFin('${r.id}')">🗑️</button>
-        </div>
-      </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
-  finally { pEnd(); }
-}
-
-function abrirFin() {
-  v('mf-data').value = new Date().toISOString().split('T')[0];
-  document.getElementById('mf-erro').style.display = 'none';
-  abrirModal('m-fin');
-}
-async function salvarFin() {
-  const erroEl = document.getElementById('mf-erro'); erroEl.style.display = 'none';
-  try {
-    await API.criarFin({ tipo: v('mf-tipo').value, categoria: v('mf-cat').value.trim(), descricao: v('mf-desc').value.trim(), valor: v('mf-valor').value, data: v('mf-data').value, status: v('mf-status').value });
-    fecharModal('m-fin'); toast('ok','Lançamento salvo!'); carregarFin();
-  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
-}
-async function pagarFin(id) { try { await API.statusFin(id,'pago'); toast('ok','Marcado como pago!'); carregarFin(); } catch (e) { toast('erro',e.message); } }
-async function delFin(id) {
-  confirmarAcao({
-    titulo: 'Remover lançamento?', texto: 'Essa ação não pode ser desfeita.', icone: '🗑️', textoOk: 'Remover', perigo: true,
-    aoConfirmar: async () => { try { await API.delFin(id); toast('ok','Removido.'); carregarFin(); } catch (e) { toast('erro',e.message); } }
-  });
-}
 
 // ── FECHAMENTOS (admin — revisão dos envios dos motoristas) ──
 async function tabFech(btn, status) {
@@ -1133,6 +1068,34 @@ async function tabFech(btn, status) {
   carregarFechamentos();
 }
 
+// Como o motorista pediu para receber. Vem do que ele marcou em cada rota; se
+// misturou os dois tipos no mesmo fechamento, os dois aparecem.
+function tagsTipoSolicitacao(f) {
+  const tipos = (f.tipos_solicitacao || []).filter(Boolean);
+  if (!tipos.length) {
+    // Fechamento sem item marcado: mostra a preferência do cadastro dele.
+    return f.preferencia_pagamento
+      ? `<span class="tag">💳 Preferência: ${f.preferencia_pagamento === 'semanal' ? 'Semanal' : 'Quinzenal'}</span>`
+      : '';
+  }
+  return tipos.map(t => t === 'semanal'
+    ? '<span class="tag lar">⚡ Semanal (adiantamento)</span>'
+    : '<span class="tag lima">📅 Quinzenal</span>').join('');
+}
+
+// Período a que o valor se refere — é o que o financeiro precisa para saber de
+// quais dias é aquele dinheiro.
+function tagPeriodo(f) {
+  if (f.periodo_inicio && f.periodo_fim) {
+    return `<span class="tag">🗓️ ${fData(f.periodo_inicio)} a ${fData(f.periodo_fim)}</span>`;
+  }
+  if (f.primeira_viagem && f.ultima_viagem) {
+    return `<span class="tag lar">🗓️ ${fData(f.primeira_viagem)} a ${fData(f.ultima_viagem)} (pelas rotas)</span>`;
+  }
+  return '<span class="tag lar">🗓️ Período não informado</span>';
+}
+
+let fechamentosCache = [];
 async function carregarFechamentos() {
   const lista = document.getElementById('lista-fech');
   lista.innerHTML = loading();
@@ -1140,18 +1103,40 @@ async function carregarFechamentos() {
   try {
     const p = {};
     if (S.filtroFech) p.status = S.filtroFech;
-    const registros = await API.fechamentos(p);
-    if (!registros.length) { lista.innerHTML = vazio('🧾','Nenhum fechamento.'); return; }
-    lista.innerHTML = registros.map(f => `
-      <div class="card" onclick="abrirDetalheFechamento('${f.id}')" style="cursor:pointer">
-        <div class="card-h">
-          <div><div class="card-nome">👤 ${esc(f.motorista_nome)}</div><div class="card-sub">${fCpf(f.motorista_cpf)} · ${f.mes_ref} · ${f.total_itens} rota(s)</div></div>
-          <div style="text-align:right"><div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
-          <span class="badge ${f.status}">${lFechStatus(f.status)}</span></div>
-        </div>
-      </div>`).join('');
+    fechamentosCache = await API.fechamentos(p);
+    renderFechamentos(fechamentosCache);
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
+}
+
+function filtrarFechamentos() {
+  const termo = normalizar(v('busca-fech').value);
+  renderFechamentos(termo
+    ? fechamentosCache.filter(f => normalizar(f.motorista_nome).includes(termo))
+    : fechamentosCache);
+}
+
+function renderFechamentos(registros) {
+  const lista = document.getElementById('lista-fech');
+  if (!lista) return;
+  if (!registros.length) { lista.innerHTML = vazio('🧾', 'Nenhum fechamento.'); return; }
+  lista.innerHTML = registros.map(f => `
+    <div class="card ${f.status}" onclick="abrirDetalheFechamento('${f.id}')" style="cursor:pointer">
+      <div class="card-h">
+        <div>
+          <div class="card-nome">👤 ${esc(f.motorista_nome)}</div>
+          <div class="card-sub">CPF ${fCpf(f.motorista_cpf)} · ${esc(f.mes_ref)} · ${f.total_itens} rota(s)</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+          <span class="badge ${f.status}">${lFechStatus(f.status)}</span>
+        </div>
+      </div>
+      <div class="card-meta">
+        ${tagPeriodo(f)}
+        ${tagsTipoSolicitacao(f)}
+      </div>
+    </div>`).join('');
 }
 
 async function abrirDetalheFechamento(id) {
@@ -2476,6 +2461,21 @@ async function carregarFechamentoAtual() {
     document.getElementById('calc-form-bloco').style.display = editavel ? '' : 'none';
     document.getElementById('calc-btn-enviar').style.display = editavel ? '' : 'none';
 
+    // ── Período do fechamento ──
+    // Se o motorista ainda não informou, sugere o intervalo das rotas já
+    // lançadas — é quase sempre o que ele ia digitar mesmo.
+    const datas = fech.itens.map(i => String(i.data_viagem).slice(0, 10)).sort();
+    const ini = document.getElementById('calc-periodo-inicio');
+    const fim = document.getElementById('calc-periodo-fim');
+    ini.value = fech.periodo_inicio || datas[0] || '';
+    fim.value = fech.periodo_fim || datas[datas.length - 1] || '';
+    ini.disabled = fim.disabled = !editavel;
+    document.getElementById('calc-periodo-dica').textContent =
+      editavel
+        ? (fech.periodo_inicio ? '' : 'Sugerido pelas rotas lançadas — ajuste se precisar.')
+        : 'Fechamento já enviado: o período não pode mais ser alterado.';
+    document.getElementById('calc-periodo-dica').className = 'dica';
+
     if (!fech.itens.length) {
       lista.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota lançada ainda.</p>';
     } else {
@@ -2540,7 +2540,41 @@ async function removerItemFechamento(id) {
   });
 }
 
+// Grava o período assim que o motorista mexe nas datas — sem depender de um
+// botão "salvar" que ele pode esquecer de clicar.
+async function salvarPeriodoFechamento() {
+  if (!fechamentoAtualId) return;
+  const ini = v('calc-periodo-inicio').value;
+  const fim = v('calc-periodo-fim').value;
+  const dica = document.getElementById('calc-periodo-dica');
+  if (!ini || !fim) return;
+
+  if (fim < ini) {
+    dica.textContent = 'A data final não pode ser anterior à inicial.';
+    dica.className = 'dica erro';
+    return;
+  }
+  try {
+    await API.periodoFechamento(fechamentoAtualId, ini, fim);
+    dica.textContent = '✅ Período salvo.';
+    dica.className = 'dica ok';
+  } catch (e) {
+    dica.textContent = e.message;
+    dica.className = 'dica erro';
+  }
+}
+
 async function enviarFechamentoAtual() {
+  // Sem o período o financeiro recebe um valor solto, sem saber de quais dias é.
+  const ini = v('calc-periodo-inicio').value;
+  const fim = v('calc-periodo-fim').value;
+  if (!ini || !fim) {
+    toast('aviso', 'Informe o período (início e fim) antes de enviar.');
+    document.getElementById('calc-periodo-inicio').focus();
+    return;
+  }
+  await salvarPeriodoFechamento();
+
   confirmarAcao({
     titulo: 'Enviar fechamento?',
     texto: 'Depois de enviado você não poderá mais editar as rotas deste mês.',
@@ -2843,16 +2877,33 @@ async function carregarStatusTreinoLogistic() {
   if (!el) return;
   try {
     const m = await API.motorista(S.user.id);
-    if (m.foto_treinamento_enviada_em) {
+    const { comprovante } = await API.progressoTreinamento().catch(() => ({}));
+    const situacao = comprovante?.treino_logistic_status || 'nao_enviado';
+
+    // Reprovado volta ao formulário de envio, com o motivo à vista — senão o
+    // motorista fica olhando "enviado" sem saber que precisa mandar de novo.
+    if (m.foto_treinamento_enviada_em && situacao !== 'reprovado') {
+      const rot = situacao === 'aprovado'
+        ? { ic: 'check-circle-2', cor: 'var(--brand-green)', txt: 'Comprovante aprovado' }
+        : { ic: 'clock',          cor: 'var(--laranja)',     txt: 'Comprovante enviado — aguardando validação' };
       el.innerHTML = `
         <div style="display:flex;gap:10px;align-items:center">
-          <i data-lucide="check-circle-2" style="width:18px;height:18px;color:var(--brand-green);flex-shrink:0"></i>
-          <div style="font-size:12.5px;color:var(--txt)">Comprovante enviado em ${fDataH(m.foto_treinamento_enviada_em)}</div>
+          <i data-lucide="${rot.ic}" style="width:18px;height:18px;color:${rot.cor};flex-shrink:0"></i>
+          <div style="font-size:12.5px;color:var(--txt)">
+            ${rot.txt}<br>
+            <span style="color:var(--txt-sec)">Enviado em ${fDataH(m.foto_treinamento_enviada_em)}</span>
+          </div>
           ${urlSegura(m.foto_treinamento_logistic) ? `<img src="${urlSegura(m.foto_treinamento_logistic)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${jsStr(urlSegura(m.foto_treinamento_logistic))}')">` : ''}
         </div>`;
       if (window.lucide) lucide.createIcons();
     } else {
-      el.innerHTML = `
+      const aviso = situacao === 'reprovado' && comprovante?.treino_logistic_obs
+        ? `<div class="alerta erro" style="margin-bottom:10px">
+             ❌ <strong>Comprovante reprovado.</strong><br>${esc(comprovante.treino_logistic_obs)}<br>
+             <span style="font-size:12px">Corrija e envie novamente.</span>
+           </div>`
+        : '';
+      el.innerHTML = aviso + `
         <div class="upload-drop" id="drop-treino-logistic" onclick="document.getElementById('treino-logistic-input').click()">
           <input type="file" id="treino-logistic-input" accept="image/*" onchange="prepararFotoTreinoLogistic(this)" style="display:none">
           <i data-lucide="camera"></i>
@@ -3270,7 +3321,8 @@ async function carregarCartaoMot() {
   const el = document.getElementById('cartao-mot-conteudo');
   el.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
   try {
-    const { status_cartao, obs_cartao, cartao_foto_frente, cartao_confirmado_em } = await API.meuCartao(S.user.id);
+    const { status_cartao, obs_cartao, cartao_foto_frente, cartao_confirmado_em,
+            cartao_foto_status, cartao_foto_obs } = await API.meuCartao(S.user.id);
     const etapas = ['nao_iniciado', 'em_analise', 'em_envio', 'enviado'];
     const idxAtual = etapas.indexOf(status_cartao);
 
@@ -3286,20 +3338,27 @@ async function carregarCartaoMot() {
       </div>`;
 
     let blocoConfirmacao = '';
-    if (status_cartao === 'enviado' && cartao_confirmado_em) {
+    // Foto reprovada volta ao formulário, com o motivo à vista.
+    const fotoReprovada = cartao_foto_status === 'reprovado';
+
+    if (status_cartao === 'enviado' && cartao_confirmado_em && !fotoReprovada) {
+      const aprovada = cartao_foto_status === 'aprovado';
       blocoConfirmacao = `
-        <div class="alerta ok" style="display:flex;gap:12px;align-items:center;margin-top:10px">
-          <i data-lucide="check-circle-2" style="width:20px;height:20px;flex-shrink:0"></i>
+        <div class="alerta ${aprovada ? 'ok' : 'aviso'}" style="display:flex;gap:12px;align-items:center;margin-top:10px">
+          <i data-lucide="${aprovada ? 'check-circle-2' : 'clock'}" style="width:20px;height:20px;flex-shrink:0"></i>
           <div>
-            <div style="font-weight:700">Recebimento confirmado!</div>
-            <div style="font-size:12px">Confirmado em ${fDataH(cartao_confirmado_em)}</div>
+            <div style="font-weight:700">${aprovada ? 'Recebimento confirmado!' : 'Foto enviada — aguardando validação'}</div>
+            <div style="font-size:12px">Enviada em ${fDataH(cartao_confirmado_em)}</div>
           </div>
           ${urlSegura(cartao_foto_frente) ? `<img src="${urlSegura(cartao_foto_frente)}" style="width:56px;height:36px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${jsStr(urlSegura(cartao_foto_frente))}')">` : ''}
         </div>`;
-    } else if (status_cartao === 'enviado' && !cartao_confirmado_em) {
+    } else if (status_cartao === 'enviado') {
       blocoConfirmacao = `
         <div class="bloco" style="margin-top:14px;border-left:3px solid var(--brand-green)">
           <div class="bloco-titulo">📬 Você recebeu o cartão?</div>
+          ${fotoReprovada && cartao_foto_obs ? `<div class="alerta erro" style="margin-bottom:10px">
+            ❌ <strong>Foto reprovada.</strong><br>${esc(cartao_foto_obs)}<br>
+            <span style="font-size:12px">Envie uma nova foto.</span></div>` : ''}
           <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:10px">Confirme o recebimento enviando uma foto da <strong>frente do cartão</strong>.</p>
           <div class="upload-drop" id="drop-cartao-foto" onclick="document.getElementById('cartao-foto-input').click()">
             <input type="file" id="cartao-foto-input" accept="image/*" onchange="prepararFotoCartao(this)" style="display:none">
@@ -3411,6 +3470,16 @@ function renderTreinamentosAdmin(dados, termo = '') {
           ${m.operacao ? `<span class="tag">🏷️ ${esc(m.operacao)}</span>` : '<span class="tag lar">🏷️ Sem operação</span>'}
           ${m.status !== 'aprovado' ? `<span class="tag lar">${lStatus(m.status)}</span>` : ''}
         </div>
+        ${blocoComprovante({
+          titulo: 'Comprovante do treinamento no app Logistic',
+          foto: m.foto_treinamento_logistic,
+          enviadoEm: m.foto_treinamento_enviada_em,
+          status: m.treino_logistic_status,
+          obs: m.treino_logistic_obs,
+          acao: 'avaliarTreinoLogistic',
+          id: m.id,
+          nome: m.nome,
+        })}
         <div style="margin-top:8px">
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt-sec);margin-bottom:4px">
             <span>${m.modulos_vistos} de ${total} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
@@ -3436,6 +3505,16 @@ async function carregarCartoesAdmin() {
           <span class="badge ${m.status_cartao}">${lCartao(m.status_cartao)}</span>
         </div>
         ${m.obs_cartao ? `<div class="card-meta"><span class="tag">${esc(m.obs_cartao)}</span></div>` : ''}
+        ${blocoComprovante({
+          titulo: 'Foto do cartão recebida',
+          foto: m.cartao_foto_frente,
+          enviadoEm: m.cartao_confirmado_em,
+          status: m.cartao_foto_status,
+          obs: m.cartao_foto_obs,
+          acao: 'avaliarFotoCartao',
+          id: m.id,
+          nome: m.nome,
+        })}
         <div class="card-meta" style="margin-top:8px">
           <select onchange="atualizarStatusCartaoAdmin('${m.id}', this.value)" style="font-size:12px;padding:6px 8px;border-radius:var(--rx);border:1px solid var(--border);background:var(--surface)">
             <option value="">Mudar status…</option>
@@ -3553,13 +3632,16 @@ async function carregarMeuFaturamento() {
 //  SEGURANÇA — verificação em duas etapas na própria conta
 // ══════════════════════════════════════════════════════════
 async function carregarBloco2fa() {
-  // O mesmo bloco aparece em Configurações (equipe) e em Configurações do
-  // motorista — todo perfil precisa poder ligar o próprio 2FA.
-  const box = document.getElementById('bloco-2fa') || document.getElementById('bloco-2fa-mot');
-  if (!box) return;
+  // O bloco existe em dois lugares: Configurações da equipe e Configurações do
+  // motorista. Os dois estão sempre no HTML (um deles apenas escondido), então
+  // é preciso preencher AMBOS — pegar só o primeiro deixava a tela do motorista
+  // travada em "Carregando…".
+  const caixas = ['bloco-2fa', 'bloco-2fa-mot']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  if (!caixas.length) return;
   try {
     const st = await API.status2fa();
-    box.innerHTML = st.ativo
+    const html = st.ativo
       ? `<div class="alerta ok" style="margin:0 0 12px">🔐 Verificação em duas etapas <strong>ativa</strong>${st.ativado_em ? ' desde ' + fData(st.ativado_em) : ''}.</div>
          <div class="card-meta" style="margin-bottom:12px">
            <span class="tag ${st.codigos_restantes <= 2 ? 'lar' : ''}">🎟️ ${st.codigos_restantes} código(s) de recuperação restantes</span>
@@ -3570,8 +3652,9 @@ async function carregarBloco2fa() {
            aparece no seu celular. Se alguém descobrir sua senha, ainda assim não entra.
          </p>
          <button class="btn primario sm" onclick="abrirAtivar2fa()">🔐 Ativar verificação em duas etapas</button>`;
+    caixas.forEach(c => { c.innerHTML = html; });
   } catch (e) {
-    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+    caixas.forEach(c => { c.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; });
   }
 }
 
@@ -4023,18 +4106,20 @@ document.addEventListener('keydown', e => {
 //  COMPUTADORES LEMBRADOS (dispositivos confiáveis)
 // ══════════════════════════════════════════════════════════
 async function carregarDispositivos() {
-  const box = document.getElementById('lista-dispositivos') || document.getElementById('lista-dispositivos-mot');
-  if (!box) return;
+  const caixas = ['lista-dispositivos', 'lista-dispositivos-mot']
+    .map(id => document.getElementById(id)).filter(Boolean);
+  if (!caixas.length) return;
+  const pintar = h => caixas.forEach(c => { c.innerHTML = h; });
   try {
     const lista = await API.dispositivos();
     if (!lista.length) {
-      box.innerHTML = `<p style="font-size:13px;color:var(--txt-sec);line-height:1.6">
-        Nenhum computador lembrado. Com a verificação em duas etapas ligada, marque
+      pintar(`<p style="font-size:13px;color:var(--txt-sec);line-height:1.6">
+        Nenhum aparelho lembrado. Com a verificação em duas etapas ligada, marque
         "não pedir o código de novo neste computador" ao entrar para deixar de digitar
-        o código toda vez neste aparelho.</p>`;
+        o código toda vez neste aparelho.</p>`);
       return;
     }
-    box.innerHTML = `
+    pintar(`
       <div class="cards">${lista.map(d => `
         <div class="card">
           <div class="card-h">
@@ -4049,9 +4134,9 @@ async function carregarDispositivos() {
       </div>
       <button class="btn ghost sm" style="margin-top:10px" onclick="esquecerDispositivo('todos')">
         🚫 Esquecer todos os aparelhos
-      </button>`;
+      </button>`);
   } catch (e) {
-    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+    pintar(`<div class="alerta erro">${esc(e.message)}</div>`);
   }
 }
 
@@ -4073,4 +4158,112 @@ function esquecerDispositivo(id) {
       } catch (e) { toast('erro', e.message); }
     }
   });
+}
+
+// ══════════════════════════════════════════════════════════
+//  COMPROVANTES ENVIADOS PELO MOTORISTA
+// ══════════════════════════════════════════════════════════
+// Antes, a foto do treinamento do app Logistic e a do cartão ficavam guardadas
+// no banco e ninguém do escritório via — o motorista enviava e o comprovante
+// morria ali. Agora as duas aparecem no card, com o mesmo fluxo de aprovação.
+
+const ROTULO_COMPROVANTE = {
+  nao_enviado: { txt: '⏳ Aguardando envio',   cls: 'lar'  },
+  em_analise:  { txt: '🔎 Aguardando validação', cls: 'lar'  },
+  aprovado:    { txt: '✅ Aprovado',            cls: 'lima' },
+  reprovado:   { txt: '❌ Reprovado',           cls: 'verm' },
+};
+
+function blocoComprovante({ titulo, foto, enviadoEm, status, obs, acao, id, nome }) {
+  const st = ROTULO_COMPROVANTE[status] || ROTULO_COMPROVANTE.nao_enviado;
+  const url = urlSegura(foto);
+
+  if (!url) {
+    return `<div class="comprov">
+      <div class="comprov-txt">
+        <div class="comprov-titulo">${esc(titulo)}</div>
+        <div class="comprov-sub">Nada enviado ainda.</div>
+      </div>
+      <span class="tag lar">⏳ Aguardando envio</span>
+    </div>`;
+  }
+
+  const podeAvaliar = status !== 'aprovado';
+  return `<div class="comprov ${status === 'reprovado' ? 'reprovado' : (status === 'aprovado' ? 'aprovado' : '')}">
+    <img class="comprov-foto" src="${url}" alt="Comprovante enviado"
+         onclick="event.stopPropagation();abrirLightbox('${jsStr(url)}')" title="Clique para ampliar">
+    <div class="comprov-txt">
+      <div class="comprov-titulo">${esc(titulo)}</div>
+      <div class="comprov-sub">Enviado em ${enviadoEm ? fDataH(enviadoEm) : '—'}</div>
+      ${obs ? `<div class="comprov-obs">💬 ${esc(obs)}</div>` : ''}
+    </div>
+    <div class="comprov-acoes">
+      <span class="tag ${st.cls}">${st.txt}</span>
+      ${podeAvaliar ? `
+        <button class="btn sm" style="background:var(--verde);color:#fff"
+                onclick="event.stopPropagation();${acao}('${id}','aprovado','${jsStr(nome)}')">✅ Aprovar</button>
+        <button class="btn ghost sm"
+                onclick="event.stopPropagation();${acao}('${id}','reprovado','${jsStr(nome)}')">❌ Reprovar</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function avaliarTreinoLogistic(id, status, nome) {
+  avaliarComprovante(id, status, nome, API.avaliarTreinoLogistic, carregarTreinamentosAdmin,
+    'comprovante do treinamento');
+}
+function avaliarFotoCartao(id, status, nome) {
+  avaliarComprovante(id, status, nome, API.avaliarFotoCartao, carregarCartoesAdmin,
+    'foto do cartão');
+}
+
+// Aprovar é um clique. Reprovar pede o motivo — é ele que aparece na tela do
+// motorista, senão a pessoa fica sem saber o que corrigir.
+function avaliarComprovante(id, status, nome, chamada, recarregar, oQue) {
+  if (status === 'aprovado') {
+    return confirmarAcao({
+      titulo: `Aprovar o ${oQue}?`,
+      texto: `${nome} vai ver o comprovante como aprovado.`,
+      icone: '✅', textoOk: 'Aprovar',
+      aoConfirmar: async () => {
+        try {
+          const r = await chamada(id, 'aprovado');
+          toast('ok', r.mensagem);
+          recarregar();
+        } catch (e) { toast('erro', e.message); }
+      },
+    });
+  }
+
+  abrirMotivoReprovacao({ nome, oQue, aoConfirmar: async motivo => {
+    try {
+      const r = await chamada(id, 'reprovado', motivo);
+      toast('ok', r.mensagem);
+      recarregar();
+    } catch (e) { toast('erro', e.message); }
+  }});
+}
+
+let reprovacaoPendente = null;
+function abrirMotivoReprovacao({ nome, oQue, aoConfirmar }) {
+  reprovacaoPendente = aoConfirmar;
+  document.getElementById('rep-titulo').textContent = `Reprovar o ${oQue}`;
+  document.getElementById('rep-sub').textContent =
+    `${nome} vai ver esta mensagem e poderá enviar de novo.`;
+  v('rep-motivo').value = '';
+  document.getElementById('rep-erro').style.display = 'none';
+  abrirModal('m-reprovar');
+  setTimeout(() => v('rep-motivo').focus(), 120);
+}
+async function confirmarReprovacao() {
+  const motivo = v('rep-motivo').value.trim();
+  const erroEl = document.getElementById('rep-erro');
+  if (motivo.length < 5) {
+    erroEl.textContent = 'Escreva o motivo — o motorista precisa saber o que corrigir.';
+    erroEl.style.display = '';
+    return;
+  }
+  fechar('m-reprovar');
+  if (reprovacaoPendente) await reprovacaoPendente(motivo);
+  reprovacaoPendente = null;
 }

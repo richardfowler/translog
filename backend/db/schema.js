@@ -794,6 +794,42 @@ async function initSchema() {
     // Limpeza dos vencidos a cada boot — a tabela não cresce para sempre.
     await client.query(`DELETE FROM dispositivos_confiaveis WHERE expira_em < NOW()`);
 
+    // ── Validação do comprovante do treinamento do app Logistic ──
+    // A foto sozinha não bastava: ninguém do escritório via o que o motorista
+    // mandou. Agora ela tem status e passa por aprovação.
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS treino_logistic_status TEXT NOT NULL DEFAULT 'nao_enviado'`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS treino_logistic_obs TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS treino_logistic_avaliado_em TIMESTAMPTZ`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS treino_logistic_avaliado_por UUID`);
+    // Quem já tinha mandado a foto antes desta versão entra como "em análise".
+    await client.query(`
+      UPDATE motoristas SET treino_logistic_status = 'em_analise'
+       WHERE foto_treinamento_logistic IS NOT NULL AND treino_logistic_status = 'nao_enviado'
+    `);
+
+    // ── Validação da foto do cartão ─────────────────────────
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cartao_foto_status TEXT NOT NULL DEFAULT 'nao_enviado'`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cartao_foto_obs TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cartao_foto_avaliado_em TIMESTAMPTZ`);
+    await client.query(`
+      UPDATE motoristas SET cartao_foto_status = 'em_analise'
+       WHERE cartao_foto_frente IS NOT NULL AND cartao_foto_status = 'nao_enviado'
+    `);
+
+    // ── Período de referência do fechamento ─────────────────
+    // Sem isto o financeiro recebia um valor sem saber de quais dias ele era.
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS periodo_inicio DATE`);
+    await client.query(`ALTER TABLE fechamentos ADD COLUMN IF NOT EXISTS periodo_fim DATE`);
+    // Preenche o histórico com o intervalo real das viagens já lançadas.
+    await client.query(`
+      UPDATE fechamentos f SET
+        periodo_inicio = sub.ini,
+        periodo_fim    = sub.fim
+      FROM (SELECT id_fechamento, MIN(data_viagem) AS ini, MAX(data_viagem) AS fim
+              FROM fechamento_itens GROUP BY id_fechamento) sub
+      WHERE sub.id_fechamento = f.id AND f.periodo_inicio IS NULL
+    `);
+
     // ── Tutorial de primeiro acesso ─────────────────────────
     for (const tabela of ['usuarios', 'motoristas']) {
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tutorial_visto BOOLEAN NOT NULL DEFAULT false`);

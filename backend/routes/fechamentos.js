@@ -3,6 +3,9 @@ const router = require('express').Router();
 const { one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador } = require('../middleware/auth');
 const { exigir, pode } = require('../lib/permissoes');
+const val = require('../lib/validacao');
+const seg = require('../lib/seguranca');
+const { podeVerCompleto } = require('../lib/acesso');
 
 const MAX_ANEXO_CHARS = 7 * 1024 * 1024; // ~5MB de arquivo em base64
 
@@ -131,6 +134,16 @@ router.delete('/operacoes/valores/:valorId', autenticar, exigir('operacoes_valor
 
 // ══════════════════ FECHAMENTOS (calculadora → aprovação) ══════════════════
 
+// O CPF do motorista vive cifrado; aqui ele é decifrado e mascarado conforme o
+// perfil de quem consulta, igual ao resto do sistema.
+function comCpf(f, user) {
+  if (!f) return f;
+  const cpf = seg.decifrar(f.motorista_cpf_enc) || f.motorista_cpf || null;
+  delete f.motorista_cpf_enc;
+  f.motorista_cpf = podeVerCompleto(user, f.id_motorista) ? cpf : seg.mascararCpf(cpf);
+  return f;
+}
+
 // Leitura de dinheiro do motorista. O próprio motorista sempre vê o que é dele;
 // entre os perfis internos, só quem tem a permissão. Esconder o botão no menu
 // não bastaria — sem isto, o operador ainda conseguiria consultar pela URL.
@@ -159,15 +172,25 @@ router.get('/fechamentos', autenticar, exigirLeituraDinheiro, async (req, res) =
 
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
     const lista = await all(
-      `SELECT f.*, f.valor_total::float, m.nome AS motorista_nome, m.cpf AS motorista_cpf, m.cpf_enc AS motorista_cpf_enc,
-              (SELECT COUNT(*)::int FROM fechamento_itens WHERE id_fechamento = f.id) AS total_itens
+      `SELECT f.*, f.valor_total::float,
+              f.periodo_inicio::text AS periodo_inicio, f.periodo_fim::text AS periodo_fim,
+              m.nome AS motorista_nome, m.cpf AS motorista_cpf, m.cpf_enc AS motorista_cpf_enc,
+              m.preferencia_pagamento,
+              (SELECT COUNT(*)::int FROM fechamento_itens WHERE id_fechamento = f.id) AS total_itens,
+              -- Como o motorista pediu para receber: vem do que ele marcou em
+              -- cada rota. Se misturou, os dois aparecem.
+              (SELECT ARRAY_AGG(DISTINCT COALESCE(tipo_solicitacao,'quinzenal'))
+                 FROM fechamento_itens WHERE id_fechamento = f.id) AS tipos_solicitacao,
+              -- Intervalo real das viagens lançadas, para conferir contra o período informado
+              (SELECT MIN(data_viagem)::text FROM fechamento_itens WHERE id_fechamento = f.id) AS primeira_viagem,
+              (SELECT MAX(data_viagem)::text FROM fechamento_itens WHERE id_fechamento = f.id) AS ultima_viagem
        FROM fechamentos f
        JOIN motoristas m ON m.id = f.id_motorista
        ${where}
        ORDER BY f.mes_ref DESC, f.criado_em DESC`,
       params
     );
-    res.json(lista);
+    res.json(lista.map(f => comCpf(f, req.user)));
   } catch (e) {
     console.error('GET /fechamentos:', e.message);
     res.status(500).json({ erro: e.message });
@@ -181,13 +204,19 @@ router.get('/fechamentos/atual', autenticar, async (req, res) => {
       return res.status(403).json({ erro: 'Apenas motoristas.' });
     }
     const mes = req.query.mes || mesAtual();
+    // As colunas de data vêm com ::text de propósito: sem isso o driver devolve
+    // um objeto Date do JS e a tela mostrava "Tue Sep 01" no lugar de 01/09/2026.
+    const COLUNAS_FECH = `id, id_motorista, mes_ref, status, valor_total::float,
+                          obs_admin, enviado_em::text, analisado_em::text,
+                          periodo_inicio::text, periodo_fim::text,
+                          criado_em::text, atualizado_em::text`;
     let fech = await one(
-      'SELECT * FROM fechamentos WHERE id_motorista = $1 AND mes_ref = $2',
+      `SELECT ${COLUNAS_FECH} FROM fechamentos WHERE id_motorista = $1 AND mes_ref = $2`,
       [req.user.id, mes]
     );
     if (!fech) {
       fech = await one(
-        `INSERT INTO fechamentos (id_motorista, mes_ref) VALUES ($1,$2) RETURNING *`,
+        `INSERT INTO fechamentos (id_motorista, mes_ref) VALUES ($1,$2) RETURNING ${COLUNAS_FECH}`,
         [req.user.id, mes]
       );
     }
@@ -208,7 +237,10 @@ router.get('/fechamentos/atual', autenticar, async (req, res) => {
 router.get('/fechamentos/:id', autenticar, exigirLeituraDinheiro, async (req, res) => {
   try {
     const fech = await one(
-      `SELECT f.*, f.valor_total::float, m.nome AS motorista_nome, m.cpf AS motorista_cpf, m.cpf_enc AS motorista_cpf_enc
+      `SELECT f.*, f.valor_total::float,
+              f.periodo_inicio::text AS periodo_inicio, f.periodo_fim::text AS periodo_fim,
+              m.nome AS motorista_nome, m.cpf AS motorista_cpf, m.cpf_enc AS motorista_cpf_enc,
+              m.preferencia_pagamento
        FROM fechamentos f JOIN motoristas m ON m.id = f.id_motorista WHERE f.id = $1`,
       [req.params.id]
     );
@@ -221,7 +253,7 @@ router.get('/fechamentos/:id', autenticar, exigirLeituraDinheiro, async (req, re
       [fech.id]
     );
     fech.itens = itens.map(i => ({ ...i, valor_frete: parseFloat(i.valor_frete), valor_pedagio: parseFloat(i.valor_pedagio) }));
-    res.json(fech);
+    res.json(comCpf(fech, req.user));
   } catch (e) {
     console.error('GET /fechamentos/:id:', e.message);
     res.status(500).json({ erro: e.message });
@@ -290,6 +322,41 @@ router.delete('/fechamentos/itens/:itemId', autenticar, async (req, res) => {
   }
 });
 
+// PATCH /api/fechamentos/:id/periodo — motorista informa de quando até quando
+// é este fechamento. É o que faltava para o financeiro saber a que dias o valor
+// se refere sem precisar abrir item por item.
+router.patch('/fechamentos/:id/periodo', autenticar, async (req, res) => {
+  try {
+    if (req.user.perfil !== 'motorista') return res.status(403).json({ erro: 'Apenas motoristas.' });
+
+    const v = val.validar(req.body, {
+      periodo_inicio: { obrigatorio: true, tipo: 'data' },
+      periodo_fim:    { obrigatorio: true, tipo: 'data' },
+    });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem, campos: v.erros });
+    if (v.dados.periodo_fim < v.dados.periodo_inicio) {
+      return res.status(400).json({ erro: 'A data final não pode ser anterior à inicial.' });
+    }
+    // Um "período" de meses não é fechamento, é erro de digitação.
+    const dias = (new Date(v.dados.periodo_fim) - new Date(v.dados.periodo_inicio)) / 86400000;
+    if (dias > 62) return res.status(400).json({ erro: 'O período não pode passar de dois meses.' });
+
+    const fech = await one('SELECT id_motorista, status FROM fechamentos WHERE id = $1', [req.params.id]);
+    if (!fech || fech.id_motorista !== req.user.id) return res.status(404).json({ erro: 'Fechamento não encontrado.' });
+    if (fech.status !== 'rascunho') return res.status(400).json({ erro: 'Este fechamento já foi enviado e não pode mais ser alterado.' });
+
+    const f = await one(
+      `UPDATE fechamentos SET periodo_inicio = $1, periodo_fim = $2, atualizado_em = NOW()
+        WHERE id = $3 RETURNING periodo_inicio::text AS periodo_inicio, periodo_fim::text AS periodo_fim`,
+      [v.dados.periodo_inicio, v.dados.periodo_fim, req.params.id]
+    );
+    res.json(f);
+  } catch (e) {
+    console.error('PATCH /fechamentos/:id/periodo:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
 // POST /api/fechamentos/:id/enviar — motorista envia para análise (rascunho → enviado)
 router.post('/fechamentos/:id/enviar', autenticar, async (req, res) => {
   try {
@@ -303,13 +370,23 @@ router.post('/fechamentos/:id/enviar', autenticar, async (req, res) => {
     if (fech.status !== 'rascunho') {
       return res.status(400).json({ erro: 'Este fechamento já foi enviado.' });
     }
-    const itens = await all('SELECT id FROM fechamento_itens WHERE id_fechamento = $1', [fech.id]);
+    const itens = await all('SELECT id, data_viagem FROM fechamento_itens WHERE id_fechamento = $1 ORDER BY data_viagem', [fech.id]);
     if (!itens.length) {
       return res.status(400).json({ erro: 'Adicione ao menos uma rota antes de enviar.' });
     }
+
+    // Se o motorista não informou o período, usa o intervalo real das viagens —
+    // melhor um período correto preenchido sozinho do que campo vazio chegando
+    // no financeiro.
+    const ini = fech.periodo_inicio || itens[0].data_viagem;
+    const fim = fech.periodo_fim    || itens[itens.length - 1].data_viagem;
+
     const atualizado = await one(
-      `UPDATE fechamentos SET status='enviado', enviado_em=NOW(), atualizado_em=NOW() WHERE id=$1 RETURNING *, valor_total::float`,
-      [fech.id]
+      `UPDATE fechamentos SET status='enviado', enviado_em=NOW(), atualizado_em=NOW(),
+              periodo_inicio = $2, periodo_fim = $3
+        WHERE id=$1 RETURNING *, valor_total::float,
+                  periodo_inicio::text AS periodo_inicio, periodo_fim::text AS periodo_fim`,
+      [fech.id, ini, fim]
     );
     res.json(atualizado);
   } catch (e) {
