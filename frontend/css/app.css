@@ -123,6 +123,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .btn-eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:16px;color:var(--txt-sec);padding:4px;transition:color var(--tr)}
 .btn-eye:hover{color:var(--brand-green)}
 .sep{border:none;border-top:1px solid var(--border);margin:18px 0}
+/* Aviso de validação embaixo do campo */
+.dica{display:block;font-size:11.5px;margin-top:5px;min-height:14px;color:var(--txt-sec);font-weight:500}
+.dica.erro{color:#C23A5C}
+.dica.ok{color:#047857}
+.campo input.invalido,.campo select.invalido{border-color:rgba(224,88,120,.75)}
+.campo input.invalido:focus{box-shadow:0 0 0 3px rgba(224,88,120,.14)}
+.campo input.valido{border-color:rgba(5,150,105,.55)}
+.campo input:disabled{background:var(--hover);color:var(--txt-sec);cursor:not-allowed}
 .sub-titulo{font-size:11px;font-weight:600;color:var(--brand-green);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
 
 /* BOTÕES */
@@ -216,7 +224,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .stat{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px 14px;text-align:center;position:relative;overflow:hidden;transition:all var(--tr);cursor:pointer;border-top:3px solid var(--border);box-shadow:var(--shadow-md)}
 .stat:hover{border-color:var(--border);transform:translateY(-4px);box-shadow:var(--shadow-float)}
 .stat.destaque{border-top-color:var(--brand-green)}
-.stat.alerta{border-top-color:var(--laranja)}
+.stat.atencao{border-top-color:var(--laranja)}
 .stat-ic{font-size:24px;display:block;margin-bottom:8px}
 .stat-v{font-size:28px;font-weight:700;color:var(--txt)}
 .stat-l{font-size:11px;color:var(--txt-sec);margin-top:4px;text-transform:uppercase;letter-spacing:.05em;font-weight:500}
@@ -387,11 +395,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 /* ═══════════════ INTERAÇÕES DINÂMICAS ═══════════════ */
 
 /* Cards / stats: hover mais expressivo (lift + scale sutil) */
-.stat,.nav-card,.card{will-change:transform}
-.stat:hover{transform:translateY(-4px) scale(1.015)}
-.nav-card:hover{transform:translateY(-4px) scale(1.02)}
-.nav-card:active,.stat:active{transform:translateY(-1px) scale(.98);transition:transform .08s ease}
-.card:hover{transform:translateX(3px) scale(1.005)}
+/* Sem scale() no hover: escalar um card de texto por 1.005 obriga o navegador a
+   redesenhar as letras num tamanho fracionado, e elas saem borradas. O lift +
+   sombra dão a mesma sensação de profundidade sem mexer no texto. */
+.stat:hover{transform:translateY(-4px)}
+.nav-card:hover{transform:translateY(-4px)}
+.nav-card:active,.stat:active{transform:translateY(-1px);transition:transform .08s ease}
+.card:hover{transform:translateX(3px)}
 .nav-card-ic{transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
 .nav-card:hover .nav-card-ic{transform:scale(1.15) rotate(-4deg)}
 .nav-card:hover .nav-card-chev{transform:translateX(3px);color:var(--brand-green)}
@@ -623,14 +633,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 
 /* ═══════════════ MOTION DESIGN — microinterações de hover ═══════════════ */
 .modulo-card{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .35s ease}
-.modulo-card:hover{transform:translateY(-6px) scale(1.02) rotate(-.3deg);box-shadow:var(--shadow-float)}
+.modulo-card:hover{transform:translateY(-6px);box-shadow:var(--shadow-float)}
 .modulo-card img{transition:transform .5s cubic-bezier(.22,1,.36,1)}
 .modulo-card:hover img{transform:scale(1.06)}
 .modulo-card-num{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 .modulo-card:hover .modulo-card-num{transform:scale(1.15) rotate(8deg)}
 
 .valor-card{transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .28s ease,border-color .28s ease}
-.valor-card:hover{transform:translateY(-4px) scale(1.015);box-shadow:var(--shadow-md);border-color:var(--brand-green)}
+.valor-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-md);border-color:var(--brand-green)}
 .valor-card-ic{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
 .valor-card:hover .valor-card-ic{transform:scale(1.15) rotate(-6deg)}
 
@@ -646,7 +656,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .timeline-card:hover{transform:translateX(4px);box-shadow:var(--shadow-md);border-color:var(--brand-green)}
 
 .card-destaque{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
-.card-destaque:hover{transform:translateY(-8px) scale(1.02)!important}
+.card-destaque:hover{transform:translateY(-8px)!important}
 
 .slide-dot,.tab{transition:all .25s cubic-bezier(.34,1.56,.64,1)}
 .tab:hover:not(.ativo){transform:translateY(-1px)}
@@ -663,3 +673,39 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .treino-progresso-preenchido{height:100%;background:linear-gradient(90deg,var(--brand-green),var(--brand-green-light));border-radius:4px;transition:width .6s cubic-bezier(.22,1,.36,1)}
 .modulo-card-check{position:absolute;top:12px;right:12px;width:26px;height:26px;border-radius:50%;background:var(--brand-green);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:1}
 .modulo-card-check [data-lucide]{width:15px;height:15px;stroke-width:3}
+
+
+/* ═══════════════ PROSPECÇÃO ═══════════════ */
+.bi-reservado{border:2px dashed var(--border);border-radius:var(--r);padding:44px 24px;text-align:center;background:var(--surface)}
+.bi-reservado-ic{width:52px;height:52px;margin:0 auto 14px;border-radius:14px;background:var(--verde-dim);color:var(--brand-green);display:flex;align-items:center;justify-content:center}
+.bi-reservado-ic svg{width:26px;height:26px}
+.bi-reservado-titulo{font-size:15px;font-weight:600;color:var(--txt);margin-bottom:6px}
+.bi-reservado-txt{font-size:13px;color:var(--txt-sec);line-height:1.6;max-width:460px;margin:0 auto}
+
+.prospec-lista{display:grid;gap:12px}
+@media(min-width:760px){.prospec-lista{grid-template-columns:1fr 1fr}}
+.prospec-item{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:var(--rs);background:var(--card)}
+.prospec-item-ic{flex-shrink:0;width:36px;height:36px;border-radius:10px;background:var(--surface);color:var(--brand-green);display:flex;align-items:center;justify-content:center}
+.prospec-item-ic svg{width:18px;height:18px}
+.prospec-item-titulo{font-size:14px;font-weight:600;color:var(--txt);margin-bottom:3px}
+.prospec-item-txt{font-size:12.5px;color:var(--txt-sec);line-height:1.55}
+
+/* ═══════════════ TUTORIAL DE PRIMEIRO ACESSO ═══════════════ */
+#tutorial-overlay{position:fixed;inset:0;z-index:900;background:rgba(0,15,32,.62);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px}
+#tutorial-overlay.aberto{display:flex}
+.tut-card{background:var(--card);border-radius:20px;max-width:520px;width:100%;padding:32px 30px 24px;box-shadow:0 24px 70px rgba(0,0,0,.34);animation:modalFade .25s ease;max-height:92vh;overflow-y:auto}
+.tut-etapa{font-size:11px;font-weight:700;color:var(--brand-green);text-transform:uppercase;letter-spacing:.1em;margin-bottom:10px}
+.tut-ic{width:60px;height:60px;border-radius:18px;background:var(--verde-dim);color:var(--brand-green);display:flex;align-items:center;justify-content:center;margin-bottom:16px}
+.tut-ic svg{width:30px;height:30px}
+.tut-titulo{font-size:21px;font-weight:700;color:var(--txt);margin-bottom:10px;line-height:1.3}
+.tut-texto{font-size:14.5px;color:var(--txt-sec);line-height:1.7;margin-bottom:14px}
+.tut-texto strong{color:var(--txt)}
+.tut-dica{background:var(--surface);border-left:3px solid var(--brand-green);border-radius:var(--rx);padding:11px 14px;font-size:13px;color:var(--txt-sec);line-height:1.55;margin-bottom:18px}
+.tut-pontos{display:flex;gap:6px;justify-content:center;margin-bottom:18px;flex-wrap:wrap}
+.tut-ponto{width:7px;height:7px;border-radius:50%;background:var(--border);transition:all var(--tr)}
+.tut-ponto.ativo{background:var(--brand-green);width:22px;border-radius:4px}
+.tut-ponto.visto{background:var(--brand-green-light)}
+.tut-acoes{display:flex;gap:10px;align-items:center}
+.tut-acoes .btn{flex:1}
+.tut-pular{background:none;border:none;color:var(--txt-muted);font-size:13px;font-family:var(--font);cursor:pointer;padding:8px;text-decoration:underline}
+.tut-pular:hover{color:var(--txt-sec)}

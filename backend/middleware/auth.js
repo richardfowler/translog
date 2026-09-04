@@ -1,18 +1,90 @@
 // backend/middleware/auth.js
 const jwt = require('jsonwebtoken');
-const SECRET = process.env.JWT_SECRET || 'dev_secret_troque_em_producao';
+const crypto = require('crypto');
+const { one, run } = require('../db/index');
+const { podeVerCompleto } = require('../lib/acesso');
 
-function autenticar(req, res, next) {
+const SECRET  = process.env.JWT_SECRET || 'dev_secret_troque_em_producao';
+const EXPIRES = process.env.JWT_EXPIRES_IN || '7d';
+const ISS = 'translog.nexway';
+const AUD = 'translog.app';
+
+if (!process.env.JWT_SECRET) {
+  console.warn('⚠️  JWT_SECRET não definida — usando segredo de desenvolvimento. Defina no ambiente antes de publicar.');
+}
+
+// ── Emissão ───────────────────────────────────────────────
+// Além do id e do perfil, o token carrega:
+//   tv  → versão do token do dono. Trocar senha, resetar 2FA ou desativar a
+//         conta incrementa esse número no banco e derruba todas as sessões
+//         antigas na hora, sem precisar de tabela de sessão.
+//   jti → identificador único, útil na auditoria.
+function emitirToken(dono, tipo) {
+  return jwt.sign(
+    {
+      id: dono.id,
+      nome: dono.nome,
+      email: dono.email || null,
+      perfil: tipo === 'motorista' ? 'motorista' : dono.perfil,
+      tv: dono.token_versao || 1,
+      jti: crypto.randomBytes(12).toString('hex'),
+    },
+    SECRET,
+    { expiresIn: EXPIRES, issuer: ISS, audience: AUD }
+  );
+}
+
+// Token curto e de uso único, emitido depois da senha correta e antes do
+// código 2FA. Sozinho não abre nada: só serve para o passo de verificação.
+function emitirTokenParcial(dono, tipo) {
+  return jwt.sign(
+    { id: dono.id, tipo, etapa: '2fa' },
+    SECRET,
+    { expiresIn: '5m', issuer: ISS, audience: AUD }
+  );
+}
+function lerTokenParcial(token) {
+  try {
+    const p = jwt.verify(token, SECRET, { issuer: ISS, audience: AUD });
+    return p.etapa === '2fa' ? p : null;
+  } catch { return null; }
+}
+
+// ── Verificação ───────────────────────────────────────────
+async function autenticar(req, res, next) {
   const h = req.headers.authorization;
   if (!h || !h.startsWith('Bearer ')) {
-    return res.status(401).json({ erro: 'Não autenticado.' });
+    return res.status(401).json({ erro: 'Não autenticado.', sessao_invalida: true });
   }
+  let payload;
   try {
-    req.user = jwt.verify(h.slice(7), SECRET);
-    next();
+    payload = jwt.verify(h.slice(7), SECRET, { issuer: ISS, audience: AUD });
   } catch {
-    res.status(401).json({ erro: 'Token inválido ou expirado.' });
+    return res.status(401).json({ erro: 'Token inválido ou expirado.', sessao_invalida: true });
   }
+  if (payload.etapa === '2fa') {
+    return res.status(401).json({ erro: 'Verificação em duas etapas pendente.', sessao_invalida: true });
+  }
+
+  // Confere a versão do token contra o banco. É uma consulta por requisição,
+  // e é o que permite cortar o acesso de alguém no mesmo segundo.
+  try {
+    const tabela = payload.perfil === 'motorista' ? 'motoristas' : 'usuarios';
+    const dono = tabela === 'usuarios'
+      ? await one('SELECT token_versao, ativo FROM usuarios WHERE id = $1', [payload.id])
+      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo FROM motoristas WHERE id = $1`, [payload.id]);
+
+    if (!dono)                                   return res.status(401).json({ erro: 'Conta não encontrada.', sessao_invalida: true });
+    if (dono.ativo === false)                    return res.status(403).json({ erro: 'Conta desativada. Fale com o administrador.', sessao_invalida: true });
+    if ((dono.token_versao || 1) !== (payload.tv || 1)) {
+      return res.status(401).json({ erro: 'Sessão encerrada. Entre novamente.', sessao_invalida: true });
+    }
+  } catch {
+    return res.status(500).json({ erro: 'Erro interno.' });
+  }
+
+  req.user = payload;
+  next();
 }
 
 function soAdmin(req, res, next) {
@@ -29,8 +101,27 @@ function adminOuOperador(req, res, next) {
   next();
 }
 
-// Alias mantido por compatibilidade — colaborador tem o mesmo acesso funcional que
-// admin/operador, exceto onde soAdmin é usado explicitamente (convidar, criar/editar contas).
 const suporteMotorista = adminOuOperador;
 
-module.exports = { autenticar, soAdmin, adminOuOperador, suporteMotorista };
+// ── Auditoria ─────────────────────────────────────────────
+// Registrar quem viu ou mudou dado sensível. Nunca derruba a requisição:
+// falhar o log não pode impedir o trabalho de quem está usando o sistema.
+async function auditar(req, acao, { alvo_tipo = null, alvo_id = null, detalhe = null } = {}) {
+  try {
+    await run(
+      `INSERT INTO auditoria (ator_id, ator_nome, ator_perfil, acao, alvo_tipo, alvo_id, detalhe, ip)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [
+        req.user?.id || null, req.user?.nome || null, req.user?.perfil || null,
+        acao, alvo_tipo, alvo_id, detalhe,
+        (req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
+      ]
+    );
+  } catch { /* auditoria é best-effort */ }
+}
+
+module.exports = {
+  autenticar, soAdmin, adminOuOperador, suporteMotorista,
+  emitirToken, emitirTokenParcial, lerTokenParcial,
+  auditar, podeVerCompleto, EXPIRES,
+};

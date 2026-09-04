@@ -2,6 +2,58 @@
 const router = require('express').Router();
 const { one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador, soAdmin, suporteMotorista } = require('../middleware/auth');
+const { prepararMotorista } = require('../lib/apresentacao');
+const val = require('../lib/validacao');
+const { exigir, pode } = require('../lib/permissoes');
+
+// O motorista consulta a tabela para conferir o próprio pagamento; quem edita
+// é só quem tem a permissão `tabela_valores`.
+function exigirLeituraValores(req, res, next) {
+  if (req.user?.perfil === 'motorista' || pode(req.user?.perfil, 'tabela_valores')) return next();
+  return res.status(403).json({ erro: 'Seu perfil não tem acesso a esta área.' });
+}
+
+// ════════════════════════════════════
+//  CEP
+// ════════════════════════════════════
+// A consulta passa a sair do servidor, não do navegador de cada pessoa. Ganhos:
+// o endereço IP do usuário não vai para um terceiro, o ViaCEP some do CSP, e
+// funciona mesmo em rede corporativa que bloqueia domínio externo no navegador.
+const cacheCep = new Map();   // CEP não muda; cache simples poupa a chamada
+
+router.get('/cep/:cep', autenticar, async (req, res) => {
+  const cep = String(req.params.cep || '').replace(/\D/g, '');
+  if (!val.validarCEP(cep)) return res.status(400).json({ erro: 'CEP inválido.' });
+
+  if (cacheCep.has(cep)) return res.json(cacheCep.get(cep));
+
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);   // não deixa o formulário travar
+    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!r.ok) return res.status(502).json({ erro: 'Serviço de CEP indisponível.' });
+
+    const d = await r.json();
+    if (d.erro) return res.status(404).json({ erro: 'CEP não encontrado.' });
+
+    // Devolve só o que o formulário usa, já limpo — não repassa o JSON do
+    // terceiro direto para dentro do app.
+    const saida = {
+      cep,
+      logradouro: val.limpar(d.logradouro, 120),
+      bairro:     val.limpar(d.bairro, 80),
+      cidade:     val.limpar(d.localidade, 80),
+      uf:         val.limpar(d.uf, 2).toUpperCase(),
+      endereco:   [val.limpar(d.logradouro, 120), val.limpar(d.bairro, 80)].filter(Boolean).join(', '),
+    };
+    if (cacheCep.size > 5000) cacheCep.clear();
+    cacheCep.set(cep, saida);
+    res.json(saida);
+  } catch (e) {
+    res.status(502).json({ erro: 'Não foi possível consultar o CEP agora.' });
+  }
+});
 
 // ════════════════════════════════════
 //  VEÍCULOS
@@ -42,10 +94,20 @@ router.post('/veiculos', autenticar, async (req, res) => {
     if (req.user.perfil !== 'motorista' && !['admin','operador','colaborador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    if (!id_motorista || !placa || !modelo || !tipo_veiculo) {
-      return res.status(400).json({ erro: 'Campos obrigatórios faltando.' });
+    const vv = val.validar(req.body, {
+      id_motorista: { obrigatorio: true, tipo: 'uuid' },
+      placa:        { obrigatorio: true, tipo: 'placa' },
+      modelo:       { obrigatorio: true, tipo: 'texto', max: 80, min: 2 },
+      ano:          { tipo: 'inteiro' },
+    });
+    if (!vv.ok) return res.status(400).json({ erro: vv.mensagem, campos: vv.erros });
+    if (!['caminhao','carreta','bitruck','van','utilitario','outros'].includes(tipo_veiculo)) {
+      return res.status(400).json({ erro: 'Tipo de veículo inválido.' });
     }
-    const placaLimpa = placa.toUpperCase().replace(/\s/g,'');
+    if (vv.dados.ano && (vv.dados.ano < 1970 || vv.dados.ano > new Date().getFullYear() + 1)) {
+      return res.status(400).json({ erro: 'Ano do veículo fora do intervalo.' });
+    }
+    const placaLimpa = vv.dados.placa;
     const existente = await one('SELECT id FROM veiculos WHERE placa = $1', [placaLimpa]);
     if (existente) return res.status(409).json({ erro: 'Placa já cadastrada.' });
     const v = await one(
@@ -73,7 +135,7 @@ router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) =>
       one(`SELECT COUNT(*)::int as v FROM rotas WHERE status = 'entregue' AND TO_CHAR(data_viagem,'YYYY-MM') = TO_CHAR(NOW(),'YYYY-MM')`),
       // Lista completa dos aprovados já com o grupo e as pendências — o dashboard
       // mostra os motoristas de Last e First no lugar das últimas rotas.
-      all(`SELECT m.id, m.nome, m.cpf, m.telefone, m.cidade_base,
+      all(`SELECT m.id, m.nome, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc, m.cidade_base,
                   m.tipo_motorista, m.dias_esporadico,
                   o.nome AS operacao,
                   CASE WHEN o.nome LIKE 'Last%'  THEN 'Last'
@@ -95,10 +157,10 @@ router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) =>
       one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'inativo'`),
     ]);
 
-    ativos.forEach(m => { m.treino_total = MODULOS.length; });
-    const last  = ativos.filter(m => m.grupo === 'Last');
-    const first = ativos.filter(m => m.grupo === 'First');
-    const semOperacao = ativos.filter(m => m.grupo !== 'Last' && m.grupo !== 'First');
+    const prontos = ativos.map(m => ({ ...prepararMotorista(m, req.user), treino_total: MODULOS.length, grupo: m.grupo }));
+    const last  = prontos.filter(m => m.grupo === 'Last');
+    const first = prontos.filter(m => m.grupo === 'First');
+    const semOperacao = prontos.filter(m => m.grupo !== 'Last' && m.grupo !== 'First');
 
     res.json({
       stats: {
@@ -265,7 +327,7 @@ router.patch('/feedbacks/:id/resposta', autenticar, suporteMotorista, async (req
 // ════════════════════════════════════
 //  TABELA DE VALORES
 // ════════════════════════════════════
-router.get('/tabela-valores', autenticar, async (req, res) => {
+router.get('/tabela-valores', autenticar, exigirLeituraValores, async (req, res) => {
   try {
     const { regiao } = req.query;
     const params = [];
@@ -283,7 +345,7 @@ router.get('/tabela-valores', autenticar, async (req, res) => {
   }
 });
 
-router.post('/tabela-valores', autenticar, adminOuOperador, async (req, res) => {
+router.post('/tabela-valores', autenticar, exigir('tabela_valores'), async (req, res) => {
   try {
     const { tipo_veiculo, tipo_carroceria, regiao, valor_base, valor_por_km, descricao } = req.body;
     const v = await one(
@@ -295,7 +357,7 @@ router.post('/tabela-valores', autenticar, adminOuOperador, async (req, res) => 
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
-router.delete('/tabela-valores/:id', autenticar, adminOuOperador, async (req, res) => {
+router.delete('/tabela-valores/:id', autenticar, exigir('tabela_valores'), async (req, res) => {
   try {
     await run('UPDATE tabela_valores SET ativo = false WHERE id = $1', [req.params.id]);
     res.json({ mensagem: 'Removido.' });
@@ -365,7 +427,7 @@ router.delete('/metas/:id', autenticar, adminOuOperador, async (req, res) => {
 // ════════════════════════════════════
 //  FINANCEIRO
 // ════════════════════════════════════
-router.get('/financeiro', autenticar, async (req, res) => {
+router.get('/financeiro', autenticar, exigir('financeiro'), async (req, res) => {
   try {
     if (req.user.perfil !== 'motorista' && !['admin','operador','colaborador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
@@ -402,7 +464,7 @@ router.get('/financeiro', autenticar, async (req, res) => {
   }
 });
 
-router.post('/financeiro', autenticar, adminOuOperador, async (req, res) => {
+router.post('/financeiro', autenticar, exigir('financeiro'), async (req, res) => {
   try {
     const { tipo, categoria, descricao, valor, data, id_motorista, status = 'pendente' } = req.body;
     const f = await one(
@@ -414,7 +476,7 @@ router.post('/financeiro', autenticar, adminOuOperador, async (req, res) => {
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
-router.patch('/financeiro/:id/status', autenticar, adminOuOperador, async (req, res) => {
+router.patch('/financeiro/:id/status', autenticar, exigir('financeiro'), async (req, res) => {
   try {
     const f = await one('UPDATE financeiro SET status=$1 WHERE id=$2 RETURNING *, valor::float', [req.body.status, req.params.id]);
     if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
@@ -422,7 +484,7 @@ router.patch('/financeiro/:id/status', autenticar, adminOuOperador, async (req, 
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
-router.delete('/financeiro/:id', autenticar, adminOuOperador, async (req, res) => {
+router.delete('/financeiro/:id', autenticar, exigir('financeiro'), async (req, res) => {
   try { await run('DELETE FROM financeiro WHERE id = $1', [req.params.id]); res.json({ mensagem: 'Removido.' }); }
   catch (e) { res.status(500).json({ erro: e.message }); }
 });
@@ -430,7 +492,7 @@ router.delete('/financeiro/:id', autenticar, adminOuOperador, async (req, res) =
 // ════════════════════════════════════
 //  CONFIG
 // ════════════════════════════════════
-router.get('/config', autenticar, adminOuOperador, async (req, res) => {
+router.get('/config', autenticar, exigir('integracoes'), async (req, res) => {
   try {
     const rows = await all(`SELECT chave, valor FROM config`);
     const cfg = {};
@@ -442,7 +504,7 @@ router.get('/config', autenticar, adminOuOperador, async (req, res) => {
   }
 });
 
-router.post('/config', autenticar, adminOuOperador, async (req, res) => {
+router.post('/config', autenticar, exigir('integracoes'), async (req, res) => {
   try {
     const campos = ['zapi_instance','zapi_token','zapi_client_token','numero_admin'];
     for (const c of campos) {
@@ -458,7 +520,7 @@ router.post('/config', autenticar, adminOuOperador, async (req, res) => {
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 
-router.post('/config/testar-whatsapp', autenticar, adminOuOperador, async (req, res) => {
+router.post('/config/testar-whatsapp', autenticar, exigir('integracoes'), async (req, res) => {
   try {
     const rows = await all(`SELECT chave, valor FROM config`);
     const cfg = {};

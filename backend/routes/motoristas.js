@@ -1,21 +1,24 @@
 // backend/routes/motoristas.js
 const router = require('express').Router();
-const bcrypt = require('bcryptjs');
 const { one, all, run } = require('../db/index');
-const { autenticar, adminOuOperador, suporteMotorista } = require('../middleware/auth');
+const { autenticar, adminOuOperador, suporteMotorista, auditar, podeVerCompleto } = require('../middleware/auth');
+const seg = require('../lib/seguranca');
+const val = require('../lib/validacao');
+const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
 
 // Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
 // de pendências que aparece no card de cada motorista.
 const MODULOS_VALIDOS = ['inicio', 'epis', 'patio', 'pnr', 'extravios'];
+
 
 // GET /api/motoristas
 // GET /api/motoristas/exportar — admin: baixa a relação de motoristas em CSV (abre direto no Excel)
 router.get('/motoristas/exportar', autenticar, adminOuOperador, async (req, res) => {
   try {
     const dados = await all(`
-      SELECT m.nome, m.cpf, m.telefone, m.email, m.cidade_base, m.status,
+      SELECT m.id, m.nome, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc, m.email, m.cidade_base, m.status,
              m.tipo_motorista, m.preferencia_pagamento,
-             o.nome AS operacao, d.numero_cnh, d.categoria_cnh,
+             o.nome AS operacao, d.numero_cnh, d.numero_cnh_enc, d.categoria_cnh,
              d.validade_cnh::text, d.validade_toxicologico::text,
              m.criado_em::text
       FROM motoristas m
@@ -30,8 +33,12 @@ router.get('/motoristas/exportar', autenticar, adminOuOperador, async (req, res)
       return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     }).join(';');
 
+    // A planilha carrega CPF e CNH em claro — por isso a exportação é só de
+    // admin e fica registrada na auditoria, com quantas pessoas foram expostas.
+    await auditar(req, 'exportou_csv_motoristas', { detalhe: `${dados.length} motorista(s)` });
+
     const linhas = [linhaCSV(cab)];
-    dados.forEach(m => linhas.push(linhaCSV([
+    dados.map(m => prepararMotorista(m, req.user)).forEach(m => linhas.push(linhaCSV([
       m.nome, m.cpf, m.telefone, m.email || '', m.cidade_base, m.status,
       m.tipo_motorista, m.preferencia_pagamento, m.operacao || '',
       m.numero_cnh || '', m.categoria_cnh || '',
@@ -54,13 +61,18 @@ router.get('/motoristas', autenticar, async (req, res) => {
   try {
     if (req.user.perfil === 'motorista') {
       const m = await one(
-        `SELECT m.*, d.numero_cnh, d.categoria_cnh, d.validade_cnh::text, d.validade_toxicologico::text
+        `SELECT m.id, m.nome, m.email, m.cidade_base, m.cep, m.endereco, m.status,
+                m.tipo_motorista, m.dias_esporadico, m.obs_esporadico, m.obs_admin_esporadico,
+                m.preferencia_pagamento, m.id_operacao, m.totp_ativo, m.criado_em::text,
+                ${COLUNAS_SENSIVEIS},
+                d.numero_cnh, d.numero_cnh_enc, d.categoria_cnh,
+                d.validade_cnh::text, d.validade_toxicologico::text
          FROM motoristas m
          LEFT JOIN documentos d ON d.id_motorista = m.id
          WHERE m.id = $1`,
         [req.user.id]
       );
-      return res.json({ total: 1, pagina: 1, dados: m ? [m] : [] });
+      return res.json({ total: 1, pagina: 1, dados: m ? [prepararMotorista(m, req.user)] : [] });
     }
 
     const { busca, status, grupo, page = 1, limit = 20 } = req.query;
@@ -80,20 +92,23 @@ router.get('/motoristas', autenticar, async (req, res) => {
       );
     }
     if (busca) {
-      // Aceita "João", "444.658.868-02" ou "(16) 98174-5825" — a busca por CPF/telefone
-      // compara só os dígitos, então a pontuação digitada não atrapalha.
-      params.push(`%${busca}%`);
+      // Nome e cidade continuam com busca parcial. CPF e telefone estão cifrados,
+      // então busca parcial neles deixou de existir — o que casa é o índice cego,
+      // com o número completo. É menos cômodo e bem mais seguro: nem o banco nem
+      // uma consulta solta conseguem varrer CPF por prefixo.
+      const termo = val.limpar(busca, 120);
+      params.push(`%${termo}%`);
       const n = params.length;
-      const digitos = String(busca).replace(/\D/g, '');
-      if (digitos) {
-        params.push(`%${digitos}%`);
-        const d = params.length;
-        conds.push(`(m.nome ILIKE $${n}
-                     OR REGEXP_REPLACE(m.cpf, '\\D', '', 'g') LIKE $${d}
-                     OR REGEXP_REPLACE(COALESCE(m.telefone,''), '\\D', '', 'g') LIKE $${d})`);
-      } else {
-        conds.push(`(m.nome ILIKE $${n} OR COALESCE(m.email,'') ILIKE $${n} OR m.cidade_base ILIKE $${n})`);
+      const alt = [`m.nome ILIKE $${n}`, `COALESCE(m.email,'') ILIKE $${n}`, `m.cidade_base ILIKE $${n}`];
+
+      const d = val.digitos(termo);
+      if (d.length >= 10) {
+        params.push(seg.indice(d));
+        alt.push(`m.cpf_hash = $${params.length}`, `m.telefone_hash = $${params.length}`);
+        params.push(d);
+        alt.push(`m.cpf = $${params.length}`, `m.telefone = $${params.length}`);  // linhas ainda não migradas
       }
+      conds.push(`(${alt.join(' OR ')})`);
     }
 
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
@@ -108,9 +123,10 @@ router.get('/motoristas', autenticar, async (req, res) => {
     const pMod = params.length;
     params.push(parseInt(limit), offset);
     const dados = await all(
-      `SELECT m.id, m.nome, m.cpf, m.telefone, m.email, m.cidade_base, m.status,
+      `SELECT m.id, m.nome, m.email, m.cidade_base, m.status,
               m.tipo_motorista, m.dias_esporadico,
               m.criado_em::text,
+              ${COLUNAS_SENSIVEIS},
               d.validade_cnh::text, d.validade_toxicologico::text,
               v.placa, v.modelo, v.tipo_veiculo,
               o.nome AS operacao,
@@ -131,9 +147,13 @@ router.get('/motoristas', autenticar, async (req, res) => {
       params
     );
 
-    dados.forEach(m => { m.treino_total = MODULOS_VALIDOS.length; });
+    const saida = dados.map(m => {
+      const p = prepararMotorista(m, req.user);
+      p.treino_total = MODULOS_VALIDOS.length;
+      return p;
+    });
 
-    res.json({ total: countRow.total, pagina: parseInt(page), dados });
+    res.json({ total: countRow.total, pagina: parseInt(page), dados: saida });
   } catch (e) {
     console.error('GET /motoristas error:', e.message);
     res.status(500).json({ erro: e.message });
@@ -147,8 +167,9 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
     if (req.user.perfil === 'motorista' && req.user.id !== id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
+    if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
     const m = await one(
-      `SELECT m.*, d.numero_cnh, d.categoria_cnh,
+      `SELECT m.*, d.numero_cnh, d.numero_cnh_enc, d.categoria_cnh,
               d.validade_cnh::text, d.validade_toxicologico::text
        FROM motoristas m
        LEFT JOIN documentos d ON d.id_motorista = m.id
@@ -157,7 +178,10 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     const veiculos = await all('SELECT * FROM veiculos WHERE id_motorista = $1', [id]);
-    res.json({ ...m, veiculos });
+    // Abrir a ficha completa de alguém é justamente o acesso que precisa ficar
+    // registrado — é por aqui que CPF e CNH aparecem inteiros na tela.
+    if (req.user.id !== id) await auditar(req, 'consultou_ficha_motorista', { alvo_tipo: 'motorista', alvo_id: id });
+    res.json({ ...prepararMotorista(m, req.user), veiculos });
   } catch (e) {
     console.error('GET /motoristas/:id error:', e.message);
     res.status(500).json({ erro: e.message });
@@ -167,26 +191,52 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
 // POST /api/motoristas
 router.post('/motoristas', autenticar, suporteMotorista, async (req, res) => {
   try {
-    const { nome, cpf, telefone, email, cidade_base, senha, id_operacao } = req.body;
-    if (!nome || !cpf || !telefone || !cidade_base) {
-      return res.status(400).json({ erro: 'Nome, CPF, telefone e cidade base são obrigatórios.' });
+    const v = val.validar(req.body, {
+      nome:        { obrigatorio: true, tipo: 'nome' },
+      cpf:         { obrigatorio: true, tipo: 'cpf' },
+      telefone:    { obrigatorio: true, tipo: 'telefone' },
+      cidade_base: { obrigatorio: true, tipo: 'texto', max: 80, min: 2 },
+      email:       { tipo: 'email' },
+      cep:         { tipo: 'cep' },
+      endereco:    { tipo: 'texto', max: 200 },
+      id_operacao: { tipo: 'uuid' },
+    });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem, campos: v.erros });
+
+    if (req.body.senha) {
+      const forca = val.validarSenha(req.body.senha);
+      if (!forca.ok) return res.status(400).json({ erro: forca.erro });
     }
-    const cpfLimpo = cpf.replace(/\D/g, '');
-    const existente = await one('SELECT id FROM motoristas WHERE cpf = $1', [cpfLimpo]);
+
+    const cpfHash = seg.indice(v.dados.cpf);
+    const existente = await one('SELECT id FROM motoristas WHERE cpf_hash = $1 OR cpf = $2', [cpfHash, v.dados.cpf]);
     if (existente) return res.status(409).json({ erro: 'CPF já cadastrado.' });
 
-    let senhaHash = null;
-    if (senha) senhaHash = await bcrypt.hash(senha, 12);
+    if (v.dados.email) {
+      const dupEmail = await one('SELECT id FROM motoristas WHERE email = $1', [v.dados.email]);
+      if (dupEmail) return res.status(409).json({ erro: 'Esse e-mail já está em outro cadastro.' });
+    }
 
     const m = await one(
-      `INSERT INTO motoristas (nome, cpf, telefone, email, cidade_base, senha_hash, id_operacao)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [nome.trim(), cpfLimpo, telefone.trim(), email?.toLowerCase()||null, cidade_base.trim(), senhaHash, id_operacao || null]
+      `INSERT INTO motoristas
+         (nome, cpf_enc, cpf_hash, telefone_enc, telefone_hash, email, cidade_base, cep, endereco, senha_hash, id_operacao, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       RETURNING id, nome, email, cidade_base, status, criado_em::text`,
+      [
+        v.dados.nome,
+        seg.cifrar(v.dados.cpf), cpfHash,
+        seg.cifrar(v.dados.telefone), seg.indice(v.dados.telefone),
+        v.dados.email || null, v.dados.cidade_base, v.dados.cep || null, v.dados.endereco || null,
+        req.body.senha ? await seg.hashSenha(req.body.senha) : null,
+        v.dados.id_operacao || null,
+        ['pendente','aprovado'].includes(req.body.status) ? req.body.status : 'pendente',
+      ]
     );
+    await auditar(req, 'motorista_criado', { alvo_tipo: 'motorista', alvo_id: m.id, detalhe: m.nome });
     res.status(201).json(m);
   } catch (e) {
     console.error('POST /motoristas error:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: 'Não foi possível cadastrar o motorista.' });
   }
 });
 
@@ -197,26 +247,64 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
     if (req.user.perfil === 'motorista' && req.user.id !== id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
+    if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+    // Lista fechada de campos por perfil. Sem isso, um PUT com
+    // {"status":"aprovado"} deixaria o próprio motorista se aprovar.
+    const REGRAS = {
+      nome:          { tipo: 'nome' },
+      telefone:      { tipo: 'telefone' },
+      email:         { tipo: 'email' },
+      cidade_base:   { tipo: 'texto', max: 80, min: 2 },
+      cep:           { tipo: 'cep' },
+      endereco:      { tipo: 'texto', max: 200 },
+      id_operacao:   { tipo: 'uuid' },
+      status:        { tipo: 'texto', opcoes: ['pendente','aprovado','suspenso','inativo'] },
+      preferencia_pagamento: { tipo: 'texto', opcoes: ['quinzenal','semanal'] },
+      tipo_motorista:{ tipo: 'texto', opcoes: ['regular','esporadico'] },
+      dias_esporadico:     { tipo: 'texto', max: 120 },
+      obs_esporadico:      { tipo: 'texto', max: 500 },
+      obs_admin_esporadico:{ tipo: 'texto', max: 500 },
+    };
+    const permitidos = req.user.perfil === 'motorista'
+      ? ['telefone','email','cidade_base','cep','endereco','preferencia_pagamento','tipo_motorista','dias_esporadico','obs_esporadico']
+      : Object.keys(REGRAS);
+
+    const regras = {};
+    permitidos.forEach(c => { if (req.body[c] !== undefined) regras[c] = REGRAS[c]; });
+    if (!Object.keys(regras).length) return res.status(400).json({ erro: 'Nada para atualizar.' });
+
+    const v = val.validar(req.body, regras);
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem, campos: v.erros });
+
     const campos = [];
     const vals   = [];
-    const lista  = req.user.perfil === 'motorista'
-      ? ['telefone','email','cidade_base','cep','endereco','preferencia_pagamento','tipo_motorista','dias_esporadico','obs_esporadico']
-      : ['nome','telefone','email','cidade_base','cep','endereco','status','id_operacao','preferencia_pagamento','tipo_motorista','dias_esporadico','obs_esporadico','obs_admin_esporadico'];
-
-    lista.forEach(c => {
-      if (req.body[c] !== undefined) {
-        vals.push(req.body[c]);
-        campos.push(`${c} = $${vals.length}`);
+    for (const [c, valor] of Object.entries(v.dados)) {
+      if (c === 'telefone') {
+        // Telefone é cifrado: grava a versão cifrada + o índice, e zera o texto puro.
+        vals.push(seg.cifrar(valor)); campos.push(`telefone_enc = $${vals.length}`);
+        vals.push(seg.indice(valor)); campos.push(`telefone_hash = $${vals.length}`);
+        campos.push('telefone = NULL');
+        continue;
       }
-    });
-    if (!campos.length) return res.status(400).json({ erro: 'Nada para atualizar.' });
-    vals.push(new Date(), id);
+      vals.push(valor);
+      campos.push(`${c} = $${vals.length}`);
+    }
+
+    vals.push(id);
     const m = await one(
-      `UPDATE motoristas SET ${campos.join(', ')}, atualizado_em = $${vals.length-1}
-       WHERE id = $${vals.length} RETURNING *`,
+      `UPDATE motoristas SET ${campos.join(', ')}, atualizado_em = NOW()
+       WHERE id = $${vals.length}
+       RETURNING id, nome, email, cidade_base, cep, endereco, status, id_operacao,
+                 preferencia_pagamento, tipo_motorista, dias_esporadico,
+                 ${COLUNAS_SENSIVEIS}`,
       vals
     );
-    res.json(m);
+    if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    if ('status' in v.dados) {
+      await auditar(req, 'status_motorista_alterado', { alvo_tipo: 'motorista', alvo_id: id, detalhe: v.dados.status });
+    }
+    res.json(prepararMotorista(m, req.user));
   } catch (e) {
     console.error('PUT /motoristas error:', e.message);
     res.status(500).json({ erro: e.message });
@@ -230,10 +318,18 @@ router.patch('/motoristas/:id/senha', autenticar, async (req, res) => {
     if (req.user.id !== id && !['admin','operador','colaborador'].includes(req.user.perfil)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    const { senha } = req.body;
-    if (!senha || senha.length < 8) return res.status(400).json({ erro: 'Senha mínimo 8 caracteres.' });
-    const hash = await bcrypt.hash(senha, 12);
-    await run('UPDATE motoristas SET senha_hash = $1 WHERE id = $2', [hash, id]);
+    if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    const forca = val.validarSenha(req.body.senha);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
+
+    const m = await one(
+      `UPDATE motoristas SET senha_hash = $1, token_versao = token_versao + 1,
+                             tentativas_falhas = 0, bloqueado_ate = NULL
+        WHERE id = $2 RETURNING nome`,
+      [await seg.hashSenha(req.body.senha), id]
+    );
+    if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    await auditar(req, 'senha_motorista_definida', { alvo_tipo: 'motorista', alvo_id: id, detalhe: m.nome });
     res.json({ mensagem: 'Senha atualizada.' });
   } catch (e) {
     res.status(500).json({ erro: e.message });
@@ -246,23 +342,34 @@ router.post('/motoristas/:id/documentos', autenticar, async (req, res) => {
     if (req.user.perfil === 'motorista' && req.user.id !== req.params.id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    const { numero_cnh, categoria_cnh, validade_cnh, validade_toxicologico } = req.body;
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+    const v = val.validar(req.body, {
+      numero_cnh:    { obrigatorio: true, tipo: 'cnh' },
+      categoria_cnh: { tipo: 'categoria_cnh' },
+      validade_cnh:  { obrigatorio: true, tipo: 'data' },
+      validade_toxicologico: { tipo: 'data' },
+    });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem, campos: v.erros });
+
+    const args = [
+      seg.cifrar(v.dados.numero_cnh),
+      v.dados.categoria_cnh || 'C',
+      v.dados.validade_cnh,
+      v.dados.validade_toxicologico || null,
+      req.params.id,
+    ];
     const existente = await one('SELECT id FROM documentos WHERE id_motorista = $1', [req.params.id]);
-    if (existente) {
-      const d = await one(
-        `UPDATE documentos SET numero_cnh=$1, categoria_cnh=$2, validade_cnh=$3,
-         validade_toxicologico=$4, atualizado_em=NOW()
-         WHERE id_motorista=$5 RETURNING *`,
-        [numero_cnh, categoria_cnh||'C', validade_cnh, validade_toxicologico||null, req.params.id]
-      );
-      return res.json(d);
-    }
-    const d = await one(
-      `INSERT INTO documentos (id_motorista, numero_cnh, categoria_cnh, validade_cnh, validade_toxicologico)
-       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
-      [req.params.id, numero_cnh, categoria_cnh||'C', validade_cnh, validade_toxicologico||null]
-    );
-    res.status(201).json(d);
+    const d = existente
+      ? await one(
+          `UPDATE documentos SET numero_cnh_enc=$1, numero_cnh=NULL, categoria_cnh=$2,
+                                 validade_cnh=$3, validade_toxicologico=$4, atualizado_em=NOW()
+            WHERE id_motorista=$5 RETURNING id, categoria_cnh, validade_cnh::text, validade_toxicologico::text`, args)
+      : await one(
+          `INSERT INTO documentos (numero_cnh_enc, categoria_cnh, validade_cnh, validade_toxicologico, id_motorista)
+           VALUES ($1,$2,$3,$4,$5) RETURNING id, categoria_cnh, validade_cnh::text, validade_toxicologico::text`, args);
+
+    res.status(existente ? 200 : 201).json({ ...d, numero_cnh: seg.mascararCnh(v.dados.numero_cnh) });
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
@@ -397,7 +504,7 @@ router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async 
     // Conta só os módulos que ainda existem — módulos antigos removidos da lista
     // não podem inflar o progresso e dar "completo" pra quem não terminou.
     const rows = await all(`
-      SELECT m.id, m.nome, m.cpf, m.telefone, m.status,
+      SELECT m.id, m.nome, m.status, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc,
              o.nome AS operacao,
              COUNT(tp.modulo_id)::int AS modulos_vistos
       FROM motoristas m
@@ -405,10 +512,14 @@ router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async 
       LEFT JOIN treinamento_progresso tp
              ON tp.id_motorista = m.id AND tp.modulo_id = ANY($1::text[])
       WHERE m.status IN ('aprovado','pendente','suspenso')
-      GROUP BY m.id, m.nome, m.cpf, m.telefone, m.status, o.nome
+      GROUP BY m.id, m.nome, m.status, m.cpf, m.cpf_enc, m.telefone, m.telefone_enc, o.nome
       ORDER BY m.nome
     `, [MODULOS_VALIDOS]);
-    res.json(rows.map(r => ({ ...r, total_modulos: MODULOS_VALIDOS.length, completo: r.modulos_vistos >= MODULOS_VALIDOS.length })));
+    res.json(rows.map(r => ({
+      ...prepararMotorista(r, req.user),
+      total_modulos: MODULOS_VALIDOS.length,
+      completo: r.modulos_vistos >= MODULOS_VALIDOS.length,
+    })));
   } catch (e) { res.status(500).json({ erro: e.message }); }
 });
 

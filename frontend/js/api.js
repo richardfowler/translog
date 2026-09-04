@@ -7,6 +7,12 @@ const API = (() => {
   const getUser  = ()  => { try { return JSON.parse(localStorage.getItem('tl_user')); } catch { return null; } };
   const setUser  = u   => localStorage.setItem('tl_user', JSON.stringify(u));
 
+  // Token do aparelho confiável. Fica separado do token de sessão de propósito:
+  // sair do sistema NÃO deve fazer o computador esquecer que já foi verificado.
+  const getDispositivo = ()  => { try { return localStorage.getItem('tl_dispositivo') || null; } catch { return null; } };
+  const setDispositivo = t   => { try { localStorage.setItem('tl_dispositivo', t); } catch {} };
+  const remDispositivo = ()  => { try { localStorage.removeItem('tl_dispositivo'); } catch {} };
+
   async function req(method, path, body = null) {
     const headers = { 'Content-Type': 'application/json' };
     const token = getToken();
@@ -17,14 +23,22 @@ const API = (() => {
     const res  = await fetch(BASE + path, opts);
     const data = await res.json().catch(() => ({}));
 
+    // Um 401 pode significar duas coisas bem diferentes:
+    //   a) a sessão acabou de verdade (token expirado, conta desativada) — aí
+    //      sim vale limpar e recarregar; o servidor marca isso com sessao_invalida;
+    //   b) uma checagem falhou dentro de uma ação (código 2FA errado, senha
+    //      atual incorreta). Antes esses casos também derrubavam a sessão e
+    //      recarregavam a página, apagando o que a pessoa estava fazendo.
     if (res.status === 401) {
-      if (token) {
-        // Havia uma sessão ativa e o servidor a rejeitou — aí sim expirou de verdade.
+      if (token && data.sessao_invalida) {
         remToken(); location.reload();
         throw new Error('Sessão expirada.');
       }
-      // Sem token = tentativa de login (ou ação não autenticada). Mostra o erro real, sem recarregar a página.
       throw new Error(data.erro || 'CPF/e-mail ou senha incorretos.');
+    }
+    if (res.status === 403 && data.sessao_invalida) {
+      remToken(); location.reload();
+      throw new Error(data.erro || 'Acesso encerrado.');
     }
     if (!res.ok) throw new Error(data.erro || 'Erro ao comunicar com o servidor.');
     return data;
@@ -32,6 +46,7 @@ const API = (() => {
 
   return {
     getToken, setToken, remToken, getUser, setUser,
+    getDispositivo, setDispositivo, remDispositivo,
     get:   (p)    => req('GET',    p),
     post:  (p, b) => req('POST',   p, b),
     put:   (p, b) => req('PUT',    p, b),
@@ -39,7 +54,20 @@ const API = (() => {
     del:   (p)    => req('DELETE', p),
 
     // Auth
-    login:       (email, senha) => req('POST', '/auth/login',    { email, senha }),
+    // O token do aparelho vai junto no login: é ele que permite pular a
+    // verificação em duas etapas neste navegador.
+    login:       (email, senha) => req('POST', '/auth/login', { email, senha, dispositivo: getDispositivo() }),
+    login2fa:    (token_parcial, codigo, lembrar = true) => req('POST', '/auth/login/2fa', { token_parcial, codigo, lembrar }),
+    dispositivos:    ()   => req('GET', '/auth/dispositivos'),
+    esquecerDispositivo: id => req('DELETE', `/auth/dispositivos/${id}`),
+    tutorialVisto:   ()   => req('POST', '/auth/me/tutorial-visto'),
+    tutorialRefazer: ()   => req('POST', '/auth/me/tutorial-refazer'),
+    status2fa:   ()             => req('GET',  '/auth/2fa/status'),
+    iniciar2fa:  ()             => req('POST', '/auth/2fa/iniciar'),
+    ativar2fa:   codigo         => req('POST', '/auth/2fa/ativar', { codigo }),
+    desativar2fa:(senha, codigo)=> req('POST', '/auth/2fa/desativar', { senha, codigo }),
+    reset2fa:    (tipo, id)     => req('POST', `/auth/2fa/reset/${tipo}/${id}`),
+    painelSeguranca: ()         => req('GET',  '/auth/seguranca'),
     registrar:   b              => req('POST', '/auth/registrar', b),
     esqueciSenha:b              => req('POST', '/auth/esqueci-senha', b),
     convite:     token          => req('GET',  `/auth/convite/${token}`),
@@ -138,14 +166,7 @@ const API = (() => {
     enviarEspelho:   b          => req('POST',  '/espelhos', b),
     delEspelho:      id         => req('DELETE',`/espelhos/${id}`),
 
-    // CEP (ViaCEP — fora do padrão /api, chamada direta)
-    buscarCep: async (cep) => {
-      const limpo = String(cep || '').replace(/\D/g, '');
-      if (limpo.length !== 8) throw new Error('CEP deve ter 8 dígitos.');
-      const res = await fetch(`https://viacep.com.br/ws/${limpo}/json/`);
-      const data = await res.json();
-      if (data.erro) throw new Error('CEP não encontrado.');
-      return data;
-    },
+    // CEP — consultado pelo nosso servidor, que fala com o ViaCEP
+    cep: c => req('GET', `/cep/${String(c || '').replace(/\D/g, '')}`),
   };
 })();

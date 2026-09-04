@@ -85,6 +85,7 @@ const S = {
   filtroMot: '', filtroGrupoMot: '', filtroRota: '', filtroFin: '', filtroFb: '', filtroFech: '', filtroCartao: '',
   pagMot: 1, pagRota: 1,
   linkConvite: '',
+  tokenParcial: null,
 };
 const LIMIT = 15;
 
@@ -172,7 +173,16 @@ document.addEventListener('DOMContentLoaded', () => {
     iniciarRegistro(token);
   } else if (API.getToken()) {
     S.user = API.getUser();
-    mostrarApp();
+    // Sessão aberta antes desta versão não tem a lista de permissões guardada.
+    // Busca no servidor antes de montar o menu, senão o menu sai errado.
+    if (S.user && !S.user.permissoes) {
+      API.meuPerfil()
+        .then(({ usuario }) => { S.user = { ...S.user, ...usuario }; API.setUser(S.user); })
+        .catch(() => {})
+        .finally(() => mostrarApp());
+    } else {
+      mostrarApp();
+    }
   } else {
     iniciarParticulas();
     prepararLogin();
@@ -301,18 +311,18 @@ async function fazerLogin() {
   spin.style.display = 'block';
 
   try {
-    const { token, usuario } = await API.login(email, senha);
-    API.setToken(token);
-    API.setUser(usuario);
-    S.user = usuario;
+    const resp = await API.login(email, senha);
 
-    if (document.getElementById('l-lembrar').checked) {
-      localStorage.setItem('tl_email', email);
-    } else {
-      localStorage.removeItem('tl_email');
-    }
+    if (document.getElementById('l-lembrar').checked) localStorage.setItem('tl_email', email);
+    else localStorage.removeItem('tl_email');
 
-    toast('ok', `Bem-vindo, ${usuario.nome}!`);
+    // Conta com verificação em duas etapas: a senha certa ainda não entra.
+    if (resp.etapa === '2fa') { mostrarTela2fa(resp.token_parcial, resp.nome, resp.dias_confianca); return; }
+
+    API.setToken(resp.token);
+    API.setUser(resp.usuario);
+    S.user = resp.usuario;
+    toast('ok', `Bem-vindo, ${resp.usuario.nome}!`);
     mostrarApp();
   } catch (e) {
     erroEl.textContent = '❌ ' + e.message;
@@ -355,11 +365,43 @@ function mostrarApp() {
     if (u?.perfil !== 'admin') {
       document.querySelectorAll('.somente-admin').forEach(el => el.style.display = 'none');
     }
+    aplicarPermissoesNoMenu();
   }
 
   preencherMeses('fin-mes');
   preencherMeses('mf-mes');
   ir('dashboard');
+
+  // O tutorial abre sozinho no primeiro acesso; depois só pelo menu.
+  if (u && u.tutorial_visto === false) setTimeout(() => abrirTutorial(false), 900);
+}
+
+// Esconde do menu o que o perfil não pode abrir. É conveniência de tela — quem
+// realmente bloqueia é o servidor, que recusa a rota mesmo se alguém digitar
+// o endereço na mão.
+function aplicarPermissoesNoMenu() {
+  const p = S.user?.permissoes || {};
+  document.querySelectorAll('.mi[data-recurso]').forEach(item => {
+    const recurso = item.getAttribute('data-recurso');
+    if (p[recurso] === false) item.style.display = 'none';
+  });
+}
+
+// Barreira também na navegação: se alguém chamar ir('financeiro') sem permissão
+// (link antigo, atalho salvo), avisa em vez de mostrar uma tela vazia.
+const RECURSO_DA_SECAO = {
+  motoristas: 'motoristas', veiculos: 'veiculos', rotas: 'rotas',
+  prospeccao: 'prospeccao', financeiro: 'financeiro',
+  'operacoes-admin': 'operacoes', 'tabela-valores': 'tabela_valores',
+  feedbacks: 'feedbacks', 'treinamentos-admin': 'treinamentos',
+  'cartoes-admin': 'cartoes', config: 'configuracoes',
+};
+function podeAbrir(secao) {
+  const recurso = RECURSO_DA_SECAO[secao];
+  if (!recurso) return true;
+  const p = S.user?.permissoes;
+  if (!p || S.user?.perfil === 'motorista') return true;
+  return p[recurso] !== false;
 }
 
 function sair() { abrirModal('m-sair'); }
@@ -488,6 +530,10 @@ async function fazerRegistro() {
 // ── NAVEGAÇÃO ─────────────────────────────────────────────
 function ir(secao) {
   fecharMenu();
+  if (!podeAbrir(secao)) {
+    toast('aviso', 'Seu perfil não tem acesso a esta área.');
+    return;
+  }
   document.querySelectorAll('.sec').forEach(s => s.classList.remove('ativa'));
   const sec = document.getElementById('s-' + secao);
   if (sec) sec.classList.add('ativa');
@@ -616,7 +662,7 @@ function renderDashMotoristas() {
       <div class="card-h">
         <div>
           <div class="card-nome">${esc(m.nome)}</div>
-          <div class="card-sub">CPF ${fCpf(m.cpf)} · ${esc(m.telefone || '–')}</div>
+          <div class="card-sub">CPF ${fCpf(m.cpf)} · ${esc(fTel(m.telefone) || '–')}</div>
         </div>
         <span class="badge ${m.operacao ? 'aprovado' : 'pendente'}">${esc(m.operacao || 'Sem operação')}</span>
       </div>
@@ -677,7 +723,7 @@ async function carregarMot(pag = 1) {
     lista.innerHTML = dados.map(m => `
       <div class="card ${m.status}" onclick="editarMot('${m.id}')">
         <div class="card-h">
-          <div><div class="card-nome">${esc(m.nome)}</div><div class="card-sub">CPF ${fCpf(m.cpf)} · ${esc(m.telefone)}</div></div>
+          <div><div class="card-nome">${esc(m.nome)}</div><div class="card-sub">CPF ${fCpf(m.cpf)} · ${esc(fTel(m.telefone))}</div></div>
           <span class="badge ${m.status}">${lStatus(m.status)}</span>
         </div>
         <div class="card-meta">
@@ -696,12 +742,13 @@ async function carregarMot(pag = 1) {
       </div>`).join('');
 
     renderPag('pag-mot', pag, Math.ceil(total / LIMIT), carregarMot);
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
 function abrirMot() {
-  limpar(['mm-id','mm-nome','mm-cpf','mm-tel','mm-email','mm-cidade','mm-cnh','mm-cnh-val','mm-tox','mm-senha']);
+  limpar(['mm-id','mm-nome','mm-cpf','mm-tel','mm-email','mm-cidade','mm-cep','mm-endereco','mm-cnh','mm-cnh-val','mm-tox','mm-senha']);
+  ['mm-nome','mm-cpf','mm-tel','mm-email','mm-cep','mm-cnh'].forEach(limparDica);
   document.getElementById('mm-cpf').disabled = false;
   document.getElementById('mm-status-campo').style.display = 'none';
   document.getElementById('mm-esp-titulo').style.display = 'none';
@@ -736,12 +783,25 @@ async function editarMot(id) {
     v('mm-tel').value      = d.telefone || '';
     v('mm-email').value    = d.email || '';
     v('mm-cidade').value   = d.cidade_base || '';
+    v('mm-cep').value      = d.cep ? String(d.cep).replace(/(\d{5})(\d{0,3})/, '$1-$2') : '';
+    v('mm-endereco').value = d.endereco || '';
     v('mm-status').value   = d.status || 'pendente';
     v('mm-operacao').value = d.id_operacao || '';
     v('mm-cnh').value      = d.numero_cnh || '';
     v('mm-cat').value      = d.categoria_cnh || 'C';
     v('mm-cnh-val').value  = d.validade_cnh ? d.validade_cnh.split('T')[0] : '';
     v('mm-tox').value      = d.validade_toxicologico ? d.validade_toxicologico.split('T')[0] : '';
+    ['mm-nome','mm-cpf','mm-tel','mm-email','mm-cep','mm-cnh'].forEach(limparDica);
+
+    // CPF e CNH podem ter chegado mascarados (perfil sem permissão de ver o
+    // número inteiro). Nesse caso o campo fica travado: salvar reenviaria a
+    // máscara como se fosse o dado, e apagaria o original.
+    ['mm-cpf', 'mm-cnh'].forEach(campo => {
+      const el = document.getElementById(campo);
+      const mascarado = String(el.value).includes('•');
+      el.disabled = mascarado || campo === 'mm-cpf';
+      el.title = mascarado ? 'Você não tem permissão para ver ou alterar este documento.' : '';
+    });
 
     const espTitulo = document.getElementById('mm-esp-titulo');
     const espBloco  = document.getElementById('mm-esp-bloco');
@@ -767,11 +827,28 @@ async function salvarMot() {
   const erroEl = document.getElementById('mm-erro');
   erroEl.style.display = 'none';
 
+  // Confere no navegador antes de mandar: erro apontado no campo é bem melhor
+  // que uma mensagem genérica depois do envio. O servidor revalida tudo.
+  const paraChecar = [['mm-nome','nome'], ['mm-tel','telefone'], ['mm-email','email'],
+                      ['mm-cep','cep'], ['mm-cnh','cnh']];
+  if (!id) paraChecar.push(['mm-cpf','cpf']);
+  for (const [campo, tipo] of paraChecar) {
+    const el = document.getElementById(campo);
+    if (el && el.value.trim() && !validarCampo(el, tipo)) {
+      erroEl.textContent = VALIDADORES[tipo].erro;
+      erroEl.style.display = '';
+      el.focus();
+      return;
+    }
+  }
+
   const body = {
     nome:        v('mm-nome').value.trim(),
     telefone:    v('mm-tel').value.trim(),
     email:       v('mm-email').value.trim() || undefined,
     cidade_base: v('mm-cidade').value.trim(),
+    cep:         v('mm-cep').value.replace(/\D/g, '') || undefined,
+    endereco:    v('mm-endereco').value.trim() || undefined,
   };
   if (id) {
     body.status = v('mm-status').value;
@@ -841,7 +918,7 @@ async function carregarVei() {
         </div>
         <div class="card-meta"><span class="tag">${lVei(v.tipo_veiculo)}</span></div>
       </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -907,7 +984,7 @@ async function carregarRotas(pag = 1) {
       </div>`).join('');
 
     renderPag('pag-rotas', pag, Math.ceil(total / LIMIT), carregarRotas);
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -1024,7 +1101,7 @@ async function carregarFin() {
           <button class="btn ghost sm" onclick="delFin('${r.id}')">🗑️</button>
         </div>
       </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -1073,7 +1150,7 @@ async function carregarFechamentos() {
           <span class="badge ${f.status}">${lFechStatus(f.status)}</span></div>
         </div>
       </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -1098,7 +1175,7 @@ async function abrirDetalheFechamento(id) {
               <div><div class="card-nome">${it.tipo_solicitacao === 'semanal' ? '📆 Solicitação Semanal' : '🗓️ Solicitação Quinzenal'}</div><div class="card-sub">${fData(it.data_viagem)}${it.observacoes?' · '+esc(it.observacoes):''}</div></div>
               <div style="text-align:right"><div style="font-weight:700;color:var(--verde)">${moeda(it.valor_frete)}</div>${it.valor_pedagio>0?`<div style="font-size:12px;color:var(--txt-sec)">+ ${moeda(it.valor_pedagio)} pedágio</div>`:''}</div>
             </div>
-            ${it.comprovante_pedagio ? `<div class="card-meta"><a href="${it.comprovante_pedagio}" target="_blank" class="tag" style="text-decoration:none">📎 Ver comprovante</a></div>` : ''}
+            ${urlSegura(it.comprovante_pedagio) ? `<div class="card-meta"><a href="${urlSegura(it.comprovante_pedagio)}" target="_blank" rel="noopener noreferrer" class="tag" style="text-decoration:none">📎 Ver comprovante</a></div>` : ''}
           </div>`).join('') || '<p style="font-size:13px;color:var(--txt-sec)">Nenhuma rota.</p>'}
       </div>
       ${f.obs_admin && (f.status === 'reprovado' || f.status === 'aprovado') ? `
@@ -1224,7 +1301,7 @@ async function carregarOperacoesAdmin() {
   try {
     operacoesCache = await API.operacoes();
     renderGruposOperacao();
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -1245,7 +1322,7 @@ function renderGruposOperacao() {
   lista.innerHTML = `
     <div class="acesso-rapido">
       ${Object.keys(grupos).sort().map(grupo => `
-        <div class="nav-card" onclick="abrirGrupoOperacao('${esc(grupo)}')">
+        <div class="nav-card" onclick="abrirGrupoOperacao('${jsStr(grupo)}')">
           <div class="nav-card-ic nc-verde">${icones[grupo] || '🗂️'}</div>
           <div class="nav-card-txt"><div class="nav-card-titulo">${esc(grupo)}</div><div class="nav-card-sub">${grupos[grupo].length} região(ões)</div></div>
           <div class="nav-card-chev">›</div>
@@ -1443,7 +1520,7 @@ async function carregarVal() {
           </div>
         </div>`;
     }).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -1481,7 +1558,7 @@ async function carregarFb() {
             <button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudaFb('${f.id}','resolvido')">✅ Resolver</button>
           </div>` : ''}
       </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 async function abrirFb() {
@@ -1520,11 +1597,14 @@ async function salvarRespostaFb() {
 // ── CONFIG ────────────────────────────────────────────────
 async function carregarConfig() {
   try {
-    const cfg = await API.getCfg().catch(()=>({}));
+    const cfg = S.user?.permissoes?.integracoes === false ? {} : await API.getCfg().catch(()=>({}));
     if (cfg.zapi_instance) document.getElementById('cfg-inst').value = cfg.zapi_instance;
     if (cfg.numero_admin)  document.getElementById('cfg-num').value  = cfg.numero_admin;
-    carregarUsuarios();
+    if (S.user?.perfil === 'admin') carregarUsuarios();
   } catch {}
+  carregarBloco2fa();
+  carregarDispositivos();
+  carregarPainelSeguranca();
 }
 async function salvarCfg() {
   const res=document.getElementById('cfg-res');
@@ -1579,6 +1659,8 @@ function renderUsuarios(us) {
       </div>
       <div class="card-meta">
         ${u.ativo ? '' : '<span class="tag verm">🚫 Conta desativada</span>'}
+        <span class="tag ${u.totp_ativo ? 'lima' : 'lar'}">${u.totp_ativo ? '🔐 2FA ativo' : '🔓 Sem 2FA'}</span>
+        ${u.bloqueado_ate && new Date(u.bloqueado_ate) > new Date() ? '<span class="tag verm">⏱ Bloqueada por tentativas</span>' : ''}
         <span class="tag">${u.ultimo_login ? '🕘 Último acesso: ' + fDataH(u.ultimo_login) : '⏳ Nunca acessou'}</span>
       </div>
     </div>`).join('');
@@ -1646,6 +1728,7 @@ function abrirEdicaoUsuario(id) {
   v('eu-setor').value = u.setor || 'operacao';
   v('eu-ativo').checked = u.ativo;
   v('eu-senha').value = '';
+  document.getElementById('eu-2fa-bloco').style.display = u.totp_ativo ? '' : 'none';
   toggleSetorEdicaoUsuario();
   document.getElementById('eu-erro').style.display = 'none';
   document.getElementById('eu-ok').style.display = 'none';
@@ -1682,6 +1765,25 @@ async function salvarEdicaoUsuario() {
     erroEl.style.display = '';
   }
 }
+function resetar2faUsuario() {
+  const id = v('eu-id').value;
+  const u  = usuariosCache.find(x => x.id === id);
+  if (!u) return;
+  confirmarAcao({
+    titulo: `Desligar duas etapas de ${u.nome}?`,
+    texto: 'A conta volta a entrar só com a senha e as sessões abertas caem. Peça para a pessoa configurar de novo assim que possível.',
+    icone: '🔐', textoOk: 'Desligar', perigo: true,
+    aoConfirmar: async () => {
+      try {
+        const r = await API.reset2fa('usuario', id);
+        fechar('m-editar-usuario');
+        toast('ok', r.mensagem);
+        carregarUsuarios();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
+}
+
 function excluirUsuario() {
   const id = v('eu-id').value;
   const u  = usuariosCache.find(x => x.id === id);
@@ -1790,7 +1892,12 @@ const esc   = s  => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').rep
 const moeda = n  => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n||0);
 const fData = d  => { if(!d) return '–'; const s=d.split('T')[0]; const[y,m,dd]=s.split('-'); return `${dd}/${m}/${y}`; };
 const fDataH= d  => { if(!d) return '–'; return new Date(d).toLocaleString('pt-BR'); };
-const fCpf  = c  => { if(!c) return ''; const s=String(c).replace(/\D/g,''); return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'); };
+const fCpf  = c  => { if(!c) return ''; const s=String(c); if(s.includes('\u2022')) return s; const d=s.replace(/\D/g,''); return d.length===11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4') : s; };
+// Formata só quando veio o número inteiro; se chegou mascarado, mostra como está.
+const fTel  = t  => { if(!t) return ''; const s=String(t); if(s.includes('\u2022')) return s; const d=s.replace(/\D/g,'');
+  if(d.length===11) return d.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3');
+  if(d.length===10) return d.replace(/(\d{2})(\d{4})(\d{4})/,'($1) $2-$3');
+  return s; };
 
 const lStatus = s => ({
   pendente:'Pendente', aprovado:'Aprovado', suspenso:'Suspenso', inativo:'Inativo',
@@ -1813,6 +1920,34 @@ const alertaCnh = d => {
 
 const loading = () => `<div class="loading"><div class="loading-spin"></div>Carregando…</div>`;
 const vazio   = (ic, msg) => `<div class="vazio"><div class="vazio-ic">${ic}</div><p>${msg}</p></div>`;
+
+// ── ESCAPE / XSS ──────────────────────────────────────────
+// `esc` já cuida do texto dentro de tags. Faltavam dois casos que continuavam
+// abertos: URL vinda de dado (um href "javascript:..." executa ao clicar) e
+// valor colocado dentro de uma string JS num onclick (um apóstrofo fecha a
+// string e o resto vira código). Estes dois helpers fecham os dois.
+
+// Só passam imagens embutidas, http(s) e caminhos do próprio site.
+// javascript:, vbscript:, data:text/html e afins voltam vazios.
+function urlSegura(u) {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) return s;
+  if (/^https?:\/\//i.test(s) || /^\/[^/]/.test(s)) return s.replace(/["'<>`\s]/g, '');
+  return '';
+}
+
+// Escapa um valor que vai dentro de '...' num atributo onclick.
+function jsStr(v) {
+  return String(v || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '\\x3C')
+    .replace(/>/g, '\\x3E')
+    .replace(/&/g, '&amp;')
+    .replace(/[\r\n]/g, '');
+}
 
 // Busca sem acento e sem pontuação: "jose" acha "José", "44465886802" acha o CPF formatado.
 const normalizar = s => String(s || '')
@@ -1920,7 +2055,63 @@ function mostrarEsqueciSenha() {
 }
 function voltarParaLogin() {
   document.getElementById('pg-esqueci-senha').style.display = 'none';
+  document.getElementById('pg-2fa').style.display = 'none';
   document.getElementById('pg-login').style.display = '';
+  S.tokenParcial = null;
+}
+
+// ══ VERIFICAÇÃO EM DUAS ETAPAS — no login ═════════════════
+function mostrarTela2fa(tokenParcial, nome, dias) {
+  S.tokenParcial = tokenParcial;
+  document.getElementById('pg-login').style.display = 'none';
+  document.getElementById('pg-2fa').style.display = '';
+  document.getElementById('v2-lembrar').checked = true;
+  document.getElementById('v2-lembrar-prazo').textContent = dias ? `(por ${dias} dias)` : '';
+  document.getElementById('v2-sub').textContent =
+    `Olá, ${nome ? nome.split(' ')[0] : ''} — digite o código de 6 dígitos do seu app autenticador`;
+  const campo = document.getElementById('v2-codigo');
+  campo.value = '';
+  setTimeout(() => campo.focus(), 100);
+  campo.onkeydown = e => { if (e.key === 'Enter') confirmar2fa(); };
+}
+
+// Envia sozinho ao completar 6 dígitos — quem digita código não quer clicar
+// num botão depois. Código de recuperação tem letras e hífen, aí espera o clique.
+function aoDigitarCodigo2fa(el) {
+  const so = el.value.replace(/[^0-9A-Za-z-]/g, '').toUpperCase();
+  el.value = so;
+  if (/^\d{6}$/.test(so)) confirmar2fa();
+}
+
+async function confirmar2fa() {
+  const erroEl = document.getElementById('v2-erro');
+  const btn = document.getElementById('v2-btn'), txt = document.getElementById('v2-txt'), spin = document.getElementById('v2-spin');
+  const codigo = v('v2-codigo').value.trim();
+  if (!codigo) return;
+
+  erroEl.style.display = 'none';
+  btn.disabled = true; txt.style.display = 'none'; spin.style.display = 'block';
+  const lembrar = document.getElementById('v2-lembrar').checked;
+  try {
+    const { token, usuario, dispositivo } = await API.login2fa(S.tokenParcial, codigo, lembrar);
+    API.setToken(token); API.setUser(usuario);
+
+    // Token do aparelho: é ele que faz o código não ser pedido de novo neste
+    // navegador. Vale enquanto o IP também continuar o mesmo.
+    if (dispositivo?.token) API.setDispositivo(dispositivo.token);
+
+    S.user = usuario; S.tokenParcial = null;
+    document.getElementById('pg-2fa').style.display = 'none';
+    toast('ok', `Bem-vindo, ${usuario.nome}!`);
+    mostrarApp();
+  } catch (e) {
+    erroEl.textContent = '❌ ' + e.message;
+    erroEl.style.display = '';
+    v('v2-codigo').value = '';
+    v('v2-codigo').focus();
+  } finally {
+    btn.disabled = false; txt.style.display = ''; spin.style.display = 'none';
+  }
 }
 
 // ── CEP — máscara e autopreenchimento (ViaCEP) ────────────
@@ -1929,24 +2120,21 @@ function mascaraCep(el) {
   el.value = s.length > 5 ? s.replace(/(\d{5})(\d{0,3})/, '$1-$2') : s;
 }
 
+// A consulta vai pelo nosso próprio servidor (/api/cep/…), não direto do
+// navegador para o ViaCEP: o IP de quem usa não vaza para terceiro e a
+// resposta chega já limpa e padronizada.
 async function buscarCep(cepRaw) {
   const cep = (cepRaw || '').replace(/\D/g, '');
   if (cep.length !== 8) return null;
-  try {
-    const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-    const data = await res.json();
-    if (data.erro) return null;
-    return data;
-  } catch { return null; }
+  try { return await API.cep(cep); } catch { return null; }
 }
 
 async function autofillCepConfig() {
   const data = await buscarCep(document.getElementById('cf-cep').value);
   if (!data) return;
-  const endereco = [data.logradouro, data.bairro].filter(Boolean).join(', ');
-  document.getElementById('cf-endereco').value = endereco;
-  if (!document.getElementById('cf-cidade').value) {
-    document.getElementById('cf-cidade').value = data.localidade ? `${data.localidade} - ${data.uf}` : '';
+  if (data.endereco) document.getElementById('cf-endereco').value = data.endereco;
+  if (!document.getElementById('cf-cidade').value && data.cidade) {
+    document.getElementById('cf-cidade').value = `${data.cidade} - ${data.uf}`;
   }
 }
 
@@ -2001,6 +2189,8 @@ async function redefinirSenha() {
 
 // ── CONFIGURAÇÕES (motorista edita os próprios dados) ─────
 async function carregarConfigMot() {
+  carregarBloco2fa();
+  carregarDispositivos();
   document.getElementById('cf-erro').style.display = 'none';
   document.getElementById('cf-ok').style.display    = 'none';
   try {
@@ -2205,7 +2395,7 @@ async function carregarMinhaOperacao() {
       </div>`;
     atualizarCalcOperacao();
   } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+    el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   }
 }
 
@@ -2308,7 +2498,7 @@ async function carregarFechamentoAtual() {
         </div>`).join('');
     }
   } catch (e) {
-    lista.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+    lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   }
 }
 
@@ -2455,7 +2645,7 @@ async function carregarConteudoTimeline(chave, elId, vazio) {
     const parsed = parseConteudoTimeline(valor);
     el.innerHTML = parsed ? renderTimelineHTML(parsed) : `<div style="white-space:pre-line;font-size:13.5px;color:var(--txt-sec);line-height:1.7">${esc(valor)}</div>`;
   } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+    el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   } finally {
     animarItensTimeline('#' + elId);
   }
@@ -2658,7 +2848,7 @@ async function carregarStatusTreinoLogistic() {
         <div style="display:flex;gap:10px;align-items:center">
           <i data-lucide="check-circle-2" style="width:18px;height:18px;color:var(--brand-green);flex-shrink:0"></i>
           <div style="font-size:12.5px;color:var(--txt)">Comprovante enviado em ${fDataH(m.foto_treinamento_enviada_em)}</div>
-          ${m.foto_treinamento_logistic ? `<img src="${m.foto_treinamento_logistic}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${m.foto_treinamento_logistic}')">` : ''}
+          ${urlSegura(m.foto_treinamento_logistic) ? `<img src="${urlSegura(m.foto_treinamento_logistic)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${jsStr(urlSegura(m.foto_treinamento_logistic))}')">` : ''}
         </div>`;
       if (window.lucide) lucide.createIcons();
     } else {
@@ -2963,7 +3153,7 @@ async function carregarSobreEmpresa() {
     ];
     criarSlideStory('story-empresa', cenasEmpresa);
   } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+    el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   } finally {
     iniciarAnimacoesSobreEmpresa();
   }
@@ -3104,7 +3294,7 @@ async function carregarCartaoMot() {
             <div style="font-weight:700">Recebimento confirmado!</div>
             <div style="font-size:12px">Confirmado em ${fDataH(cartao_confirmado_em)}</div>
           </div>
-          ${cartao_foto_frente ? `<img src="${cartao_foto_frente}" style="width:56px;height:36px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${cartao_foto_frente}')">` : ''}
+          ${urlSegura(cartao_foto_frente) ? `<img src="${urlSegura(cartao_foto_frente)}" style="width:56px;height:36px;object-fit:cover;border-radius:6px;margin-left:auto;cursor:pointer" onclick="abrirLightbox('${jsStr(urlSegura(cartao_foto_frente))}')">` : ''}
         </div>`;
     } else if (status_cartao === 'enviado' && !cartao_confirmado_em) {
       blocoConfirmacao = `
@@ -3134,7 +3324,7 @@ async function carregarCartaoMot() {
 
     configurarDropzone('drop-cartao-foto', 'cartao-foto-input');
   } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+    el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   }
 }
 
@@ -3186,7 +3376,7 @@ async function carregarTreinamentosAdmin() {
     treinamentosAdminCache = await API.progressoTreinamentoTodos();
     document.getElementById('busca-treino-admin').value = '';
     renderTreinamentosAdmin(treinamentosAdminCache);
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 function filtrarTreinamentosAdmin() {
@@ -3213,7 +3403,7 @@ function renderTreinamentosAdmin(dados, termo = '') {
         <div class="card-h">
           <div>
             <div class="card-nome">👤 ${esc(m.nome)}</div>
-            <div class="card-sub">CPF ${fCpf(m.cpf)}${m.telefone ? ' · ' + esc(m.telefone) : ''}</div>
+            <div class="card-sub">CPF ${fCpf(m.cpf)}${m.telefone ? ' · ' + esc(fTel(m.telefone)) : ''}</div>
           </div>
           <span class="badge ${m.completo ? 'aprovado' : (m.modulos_vistos > 0 ? 'em_analise' : 'pendente')}">${m.completo ? '✅ Completo' : (m.modulos_vistos > 0 ? '🔶 Em andamento' : '⏳ Não iniciado')}</span>
         </div>
@@ -3242,7 +3432,7 @@ async function carregarCartoesAdmin() {
     lista.innerHTML = dados.map(m => `
       <div class="card">
         <div class="card-h">
-          <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}${m.telefone ? ' · '+esc(m.telefone) : ''}</div></div>
+          <div><div class="card-nome">👤 ${esc(m.nome)}</div><div class="card-sub">${fCpf(m.cpf)}${m.telefone ? ' · '+esc(fTel(m.telefone)) : ''}</div></div>
           <span class="badge ${m.status_cartao}">${lCartao(m.status_cartao)}</span>
         </div>
         ${m.obs_cartao ? `<div class="card-meta"><span class="tag">${esc(m.obs_cartao)}</span></div>` : ''}
@@ -3257,7 +3447,7 @@ async function carregarCartoesAdmin() {
           <span class="tag" style="cursor:pointer" data-id="${m.id}" data-status="${m.status_cartao}" data-nome="${esc(m.nome)}" data-obs="${esc(m.obs_cartao||'')}" onclick="abrirObsCartao(this)">✏️ Observação</span>
         </div>
       </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
 }
 
@@ -3312,7 +3502,7 @@ async function carregarEspelhos() {
         </div>
       </div>`).join('');
   } catch (e) {
-    el.innerHTML = `<div class="alerta erro">${e.message}</div>`;
+    el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   }
 }
 
@@ -3354,6 +3544,533 @@ async function carregarMeuFaturamento() {
           <span class="badge ${r.status==='pago'?'pago':'pendente-b'}">${r.status}</span></div>
         </div>
       </div>`).join('');
-  } catch (e) { lista.innerHTML = `<div class="alerta erro">${e.message}</div>`; }
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
+}
+
+
+// ══════════════════════════════════════════════════════════
+//  SEGURANÇA — verificação em duas etapas na própria conta
+// ══════════════════════════════════════════════════════════
+async function carregarBloco2fa() {
+  // O mesmo bloco aparece em Configurações (equipe) e em Configurações do
+  // motorista — todo perfil precisa poder ligar o próprio 2FA.
+  const box = document.getElementById('bloco-2fa') || document.getElementById('bloco-2fa-mot');
+  if (!box) return;
+  try {
+    const st = await API.status2fa();
+    box.innerHTML = st.ativo
+      ? `<div class="alerta ok" style="margin:0 0 12px">🔐 Verificação em duas etapas <strong>ativa</strong>${st.ativado_em ? ' desde ' + fData(st.ativado_em) : ''}.</div>
+         <div class="card-meta" style="margin-bottom:12px">
+           <span class="tag ${st.codigos_restantes <= 2 ? 'lar' : ''}">🎟️ ${st.codigos_restantes} código(s) de recuperação restantes</span>
+         </div>
+         <button class="btn ghost sm" onclick="abrirDesativar2fa()">Desligar duas etapas</button>`
+      : `<p style="font-size:13.5px;color:var(--txt-sec);line-height:1.6;margin-bottom:12px">
+           Com a verificação ligada, além da senha o sistema pede um código de 6 dígitos que só
+           aparece no seu celular. Se alguém descobrir sua senha, ainda assim não entra.
+         </p>
+         <button class="btn primario sm" onclick="abrirAtivar2fa()">🔐 Ativar verificação em duas etapas</button>`;
+  } catch (e) {
+    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+async function abrirAtivar2fa() {
+  document.getElementById('m2-passo1').style.display = '';
+  document.getElementById('m2-passo2').style.display = 'none';
+  document.getElementById('m2-erro').style.display = 'none';
+  v('m2-codigo').value = '';
+  abrirModal('m-2fa');
+  try {
+    const r = await API.iniciar2fa();
+    document.getElementById('m2-qr').src = r.qr;
+    document.getElementById('m2-segredo').textContent = r.segredo.replace(/(.{4})/g, '$1 ').trim();
+    setTimeout(() => v('m2-codigo').focus(), 120);
+  } catch (e) {
+    fechar('m-2fa');
+    toast('erro', e.message);
+  }
+}
+
+let codigosRecuperacao = [];
+async function ativar2fa() {
+  const erroEl = document.getElementById('m2-erro');
+  erroEl.style.display = 'none';
+  try {
+    const r = await API.ativar2fa(v('m2-codigo').value.trim());
+    codigosRecuperacao = r.codigos_recuperacao;
+    document.getElementById('m2-codigos').innerHTML = codigosRecuperacao.map(c => `<span>${esc(c)}</span>`).join('');
+    document.getElementById('m2-passo1').style.display = 'none';
+    document.getElementById('m2-passo2').style.display = '';
+  } catch (e) {
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+function copiarCodigosRecuperacao() {
+  copiarTexto(
+    'Códigos de recuperação — TransLog imediato nexway\n' +
+    '(cada um serve uma vez; guarde fora do celular)\n\n' + codigosRecuperacao.join('\n'),
+    'Códigos copiados! Guarde num lugar seguro.'
+  );
+}
+
+function abrirDesativar2fa() {
+  limpar(['m2off-senha', 'm2off-codigo']);
+  document.getElementById('m2off-erro').style.display = 'none';
+  abrirModal('m-2fa-off');
+}
+async function desativar2fa() {
+  const erroEl = document.getElementById('m2off-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.desativar2fa(v('m2off-senha').value, v('m2off-codigo').value.trim());
+    fechar('m-2fa-off');
+    toast('ok', 'Verificação em duas etapas desligada.');
+    carregarBloco2fa();
+  } catch (e) {
+    erroEl.textContent = e.message;
+    erroEl.style.display = '';
+  }
+}
+
+// ── Painel de segurança do admin ──────────────────────────
+const NOMES_ACAO = {
+  login: 'entrou no sistema',
+  usuario_criado: 'criou usuário',
+  usuario_alterado: 'alterou usuário',
+  usuario_excluido: 'excluiu usuário',
+  senha_alterada: 'trocou a própria senha',
+  senha_redefinida_pelo_admin: 'redefiniu senha de usuário',
+  senha_motorista_definida: 'definiu senha de motorista',
+  convite_gerado: 'gerou convite',
+  motorista_criado: 'cadastrou motorista',
+  status_motorista_alterado: 'mudou status de motorista',
+  consultou_ficha_motorista: 'abriu ficha de motorista',
+  exportou_csv_motoristas: 'exportou a planilha de motoristas',
+  '2fa_ativado': 'ativou duas etapas',
+  '2fa_desativado': 'desligou duas etapas',
+  '2fa_resetado_pelo_admin': 'resetou duas etapas de alguém',
+  '2fa_codigo_recuperacao_usado': 'usou código de recuperação',
+};
+
+async function carregarPainelSeguranca() {
+  const box = document.getElementById('painel-seguranca');
+  if (!box || S.user?.perfil !== 'admin') return;
+  try {
+    const d = await API.painelSeguranca();
+    const pct = t => (t.total ? Math.round((t.com2fa / t.total) * 100) : 0);
+    box.innerHTML = `
+      <div class="card-meta" style="margin-bottom:14px">
+        <span class="tag ${d.cripto.ativa ? 'lima' : 'verm'}">
+          ${d.cripto.ativa ? '🔒 Dados cifrados (' + esc(d.cripto.algoritmo) + ')' : '⚠️ Dados em texto puro — defina DADOS_SECRET'}
+        </span>
+        <span class="tag lima">🔑 Senhas em ${esc(d.cripto.senhas)}</span>
+        <span class="tag ${pct(d.usuarios) === 100 ? 'lima' : 'lar'}">👤 ${d.usuarios.com2fa}/${d.usuarios.total} usuários com 2FA</span>
+        <span class="tag ${pct(d.motoristas) === 100 ? 'lima' : 'lar'}">🚛 ${d.motoristas.com2fa}/${d.motoristas.total} motoristas com 2FA</span>
+      </div>
+      <div class="bloco-titulo" style="margin-bottom:8px">Últimas ações registradas</div>
+      <div style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+        ${d.auditoria.length ? d.auditoria.map(l => `
+          <div style="font-size:12.5px;color:var(--txt-sec);border-left:2px solid var(--border);padding:4px 0 4px 10px">
+            <strong style="color:var(--txt)">${esc(l.ator_nome || 'sistema')}</strong>
+            ${esc(NOMES_ACAO[l.acao] || l.acao)}${l.detalhe ? ' — ' + esc(l.detalhe) : ''}
+            <span style="color:var(--txt-muted)"> · ${fDataH(l.criado_em)}</span>
+          </div>`).join('') : '<p style="font-size:13px;color:var(--txt-sec)">Nada registrado ainda.</p>'}
+      </div>`;
+  } catch (e) {
+    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  VALIDAÇÃO NO NAVEGADOR
+// ══════════════════════════════════════════════════════════
+// Espelha as regras do servidor só para dar retorno imediato enquanto a pessoa
+// digita. Quem decide continua sendo o backend — isto aqui é conveniência.
+const VALIDADORES = {
+  cpf: { teste: cpfValido, erro: 'CPF inválido — confira os dígitos.' },
+  cnh: { teste: cnhValida, erro: 'Número de CNH inválido.' },
+  email: { teste: v => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v) && !v.includes('..'), erro: 'E-mail inválido.' },
+  telefone: { teste: telefoneValido, erro: 'Telefone inválido — confira o DDD.' },
+  cep: { teste: v => /^\d{8}$/.test(v.replace(/\D/g, '')), erro: 'CEP precisa ter 8 dígitos.' },
+  nome: { teste: v => /^[\p{L}\p{M}'’.\- ]{2,120}$/u.test(v.trim()), erro: 'Use apenas letras, espaços e hífen.' },
+};
+
+function cpfValido(valor) {
+  const d = String(valor).replace(/\D/g, '');
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  for (let r = 0; r < 2; r++) {
+    const tam = 9 + r;
+    let soma = 0;
+    for (let i = 0; i < tam; i++) soma += Number(d[i]) * (tam + 1 - i);
+    const resto = (soma * 10) % 11;
+    if ((resto === 10 ? 0 : resto) !== Number(d[tam])) return false;
+  }
+  return true;
+}
+
+function cnhValida(valor) {
+  const d = String(valor).replace(/\D/g, '');
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  let s1 = 0, s2 = 0;
+  for (let i = 0; i < 9; i++) { const n = Number(d[i]); s1 += n * (9 - i); s2 += n * (i + 1); }
+  const r1 = s1 % 11, estourou = r1 > 9, dv1 = estourou ? 0 : r1;
+  let r2 = s2 % 11;
+  if (estourou) r2 = (r2 - 2 < 0) ? r2 + 9 : r2 - 2;
+  const dv2 = r2 > 9 ? 0 : r2;
+  return `${dv1}${dv2}` === d.slice(9);
+}
+
+const DDDS_VALIDOS = new Set([11,12,13,14,15,16,17,18,19,21,22,24,27,28,31,32,33,34,35,37,38,41,42,43,44,45,46,47,48,49,51,53,54,55,61,62,63,64,65,66,67,68,69,71,73,74,75,77,79,81,82,83,84,85,86,87,88,89,91,92,93,94,95,96,97,98,99]);
+function telefoneValido(valor) {
+  const d = String(valor).replace(/\D/g, '');
+  if (d.length !== 10 && d.length !== 11) return false;
+  if (!DDDS_VALIDOS.has(Number(d.slice(0, 2)))) return false;
+  if (d.length === 11 && d[2] !== '9') return false;
+  if (d.length === 10 && !'2345'.includes(d[2])) return false;
+  return !/^(\d)\1+$/.test(d.length === 11 ? d.slice(3) : d.slice(2));
+}
+
+function limparDica(idCampo) {
+  const d = document.getElementById('dica-' + idCampo);
+  if (d) { d.textContent = ''; d.className = 'dica'; }
+  const el = document.getElementById(idCampo);
+  if (el) el.classList.remove('invalido', 'valido');
+}
+
+// Mostra o aviso embaixo do campo, sem bloquear a digitação.
+function validarCampo(el, tipo) {
+  const dica = document.getElementById('dica-' + el.id);
+  const regra = VALIDADORES[tipo];
+  if (!dica || !regra) return true;
+
+  const valor = el.value.trim();
+  if (!valor) { dica.textContent = ''; el.classList.remove('invalido', 'valido'); return true; }
+
+  const ok = regra.teste(valor);
+  dica.textContent = ok ? '' : regra.erro;
+  dica.className = 'dica ' + (ok ? 'ok' : 'erro');
+  el.classList.toggle('invalido', !ok);
+  el.classList.toggle('valido', ok);
+  return ok;
+}
+
+// ── CEP no cadastro de motorista ──────────────────────────
+async function autofillCepMotorista() {
+  const campo = document.getElementById('mm-cep');
+  const dica  = document.getElementById('dica-mm-cep');
+  const cep   = (campo.value || '').replace(/\D/g, '');
+  if (cep.length !== 8) return;
+
+  dica.textContent = 'Buscando endereço…';
+  dica.className = 'dica';
+  const data = await buscarCep(cep);
+  if (!data) {
+    dica.textContent = 'CEP não encontrado.';
+    dica.className = 'dica erro';
+    return;
+  }
+  dica.textContent = '';
+  if (data.endereco) document.getElementById('mm-endereco').value = data.endereco;
+  const cidade = document.getElementById('mm-cidade');
+  if (!cidade.value && data.cidade) cidade.value = `${data.cidade} - ${data.uf}`;
+}
+
+// ══════════════════════════════════════════════════════════
+//  TUTORIAL DE PRIMEIRO ACESSO
+// ══════════════════════════════════════════════════════════
+// Abre sozinho no primeiro login de cada pessoa e fica disponível no menu em
+// "Como usar o sistema". O conteúdo muda conforme o perfil: não adianta explicar
+// Financeiro para quem não tem acesso, nem falar de aprovação para o motorista.
+
+const TUTORIAL = {
+  // ── Passos comuns de quem trabalha na empresa ───────────
+  boasVindas: {
+    icone: 'hand',
+    titulo: 'Bem-vindo ao TransLog',
+    texto: `Este é o sistema de gestão de motoristas agregados da <strong>imediato nexway</strong>.
+            Em poucos minutos você vai saber onde fica cada coisa.
+            São <strong>{TOTAL} telas rápidas</strong> — dá para pular e rever depois pelo menu.`,
+    dica: 'Pode voltar a este tutorial quando quiser, em "Como usar o sistema", no fim do menu lateral.',
+  },
+  dashboard: {
+    icone: 'layout-dashboard',
+    titulo: 'Dashboard: o resumo do dia',
+    texto: `Os quatro cartões do topo mostram quantos motoristas estão <strong>ativos no Last</strong>,
+            no <strong>First</strong>, quantos aguardam aprovação e quantos estão inativos.
+            Clique em qualquer cartão para ir direto à lista já filtrada.<br><br>
+            Logo abaixo ficam os motoristas ativos separados por operação, cada um com as
+            pendências dele.`,
+    dica: 'As etiquetas coloridas apontam o que precisa de ação: treinamento incompleto, pagamento aguardando aprovação e ocorrência aberta.',
+  },
+  motoristas: {
+    icone: 'users',
+    titulo: 'Motoristas: o cadastro',
+    texto: `Aqui você cadastra, edita, aprova e suspende motoristas. As abas no topo separam por
+            situação; a busca aceita nome, CPF ou telefone completo.<br><br>
+            No cadastro, o sistema confere <strong>CPF, CNH, telefone e e-mail</strong> enquanto você
+            digita, e o <strong>CEP preenche o endereço sozinho</strong>.`,
+    dica: 'Um motorista só entra no aplicativo depois que você define uma senha para ele e aprova o cadastro.',
+  },
+  rotas: {
+    icone: 'map',
+    titulo: 'Rotas e Veículos',
+    texto: `Em <strong>Veículos</strong> ficam os caminhões vinculados a cada motorista, com placa,
+            modelo e tipo de carroceria.<br><br>
+            Em <strong>Rotas</strong> você programa as viagens, acompanha o que está em trânsito e
+            marca o que já foi entregue.`,
+  },
+  prospeccao: {
+    icone: 'target',
+    titulo: 'Prospecção',
+    texto: `Área nova, reservada para a <strong>captação de novos agregados</strong>. Ela vai
+            receber o cadastro de leads, o funil de captação e a integração com o
+            <strong>BI da empresa</strong>.<br><br>
+            Por enquanto ela mostra quais indicadores estão previstos e onde o painel vai aparecer.`,
+    dica: 'Os números aparecem em branco de propósito: nada de dado inventado até a integração estar ligada.',
+  },
+  financeiro: {
+    icone: 'wallet',
+    titulo: 'Financeiro e Fechamentos',
+    texto: `Em <strong>Lançamentos</strong> ficam as receitas e despesas da operação.<br><br>
+            Na aba <strong>Fechamentos</strong> chegam os pedidos de pagamento que os motoristas
+            enviam pela calculadora deles. Você confere os itens, aprova ou reprova, e envia
+            o <strong>espelho de pagamento</strong> em PDF.`,
+    dica: 'Ao aprovar um fechamento, o lançamento correspondente é criado sozinho no Financeiro — sem digitar duas vezes.',
+  },
+  operacoes: {
+    icone: 'briefcase',
+    titulo: 'Operações e Tabela de Valores',
+    texto: `Em <strong>Operações</strong> você define horários, regras e local de cada CD, além do
+            texto que os motoristas veem em Treinamentos, Política de Valores e Sobre a Empresa.<br><br>
+            A <strong>Tabela de Valores</strong> guarda quanto se paga por região e perfil de veículo.`,
+  },
+  acompanhamento: {
+    icone: 'graduation-cap',
+    titulo: 'Treinamentos, Cartões e Feedbacks',
+    texto: `<strong>Treinamentos</strong> mostra quanto de cada módulo o motorista já concluiu.<br>
+            <strong>Cartões</strong> acompanha o envio e a ativação do cartão de pagamento.<br>
+            <strong>Feedbacks</strong> reúne elogios, reclamações e ocorrências — e é por ali
+            que você responde ao motorista.`,
+    dica: 'A ocorrência aberta também aparece como etiqueta no card do motorista, para não passar batido.',
+  },
+  seguranca: {
+    icone: 'shield-check',
+    titulo: 'Sua conta e a segurança',
+    texto: `Em <strong>Configurações</strong> você ativa a <strong>verificação em duas etapas</strong>:
+            além da senha, o sistema passa a pedir um código de 6 dígitos do seu celular.<br><br>
+            Marcando "não pedir de novo neste computador", o código só volta a ser solicitado
+            se você trocar de aparelho ou de rede.`,
+    dica: 'CPF e CNH aparecem mascarados para quem não é administrador. É proposital: cada perfil vê só o necessário.',
+  },
+  admin: {
+    icone: 'user-cog',
+    titulo: 'Administração (só para você)',
+    texto: `Em Configurações você <strong>cadastra usuários</strong> definindo função e senha inicial,
+            redefine senha, desativa contas e desliga a verificação em duas etapas de quem
+            perdeu o celular.<br><br>
+            O painel de <strong>Segurança do sistema</strong> registra quem viu ou alterou dado
+            sensível — inclusive quem exportou a planilha de motoristas.`,
+  },
+  fim: {
+    icone: 'check-circle-2',
+    titulo: 'É isso. Bom trabalho!',
+    texto: `Você já sabe onde fica cada coisa. Se ficar em dúvida, o botão
+            <strong>"Como usar o sistema"</strong> no fim do menu traz este tutorial de volta.`,
+  },
+
+  // ── Passos do motorista ─────────────────────────────────
+  motBoasVindas: {
+    icone: 'hand',
+    titulo: 'Bem-vindo ao TransLog',
+    texto: `Este é o aplicativo da <strong>imediato nexway</strong> para você, motorista agregado.
+            Aqui você acompanha suas rotas, seus pagamentos e seus treinamentos.<br><br>
+            São <strong>{TOTAL} telas rápidas</strong> para você conhecer tudo.`,
+  },
+  motAtalhos: {
+    icone: 'layout-dashboard',
+    titulo: 'Sua tela inicial',
+    texto: `A tela inicial tem atalhos para o que você mais usa: valores das rotas, suas rotas,
+            faturamento, ocorrências, sua operação e seus dados.<br><br>
+            O botão <strong>verde no canto</strong> abre os atalhos rápidos de qualquer tela.`,
+  },
+  motPagamento: {
+    icone: 'banknote',
+    titulo: 'Valores das Rotas e Faturamento',
+    texto: `Em <strong>Valores das Rotas</strong> você lança as viagens do mês, anexa o comprovante
+            de pedágio e envia o fechamento para a empresa analisar.<br><br>
+            Em <strong>Meu Faturamento</strong> ficam os espelhos de pagamento e o histórico do
+            que você já recebeu.`,
+    dica: 'Depois de enviado, o fechamento não pode mais ser editado — confira os valores antes.',
+  },
+  motOperacao: {
+    icone: 'route',
+    titulo: 'Minha Operação e Cartões',
+    texto: `<strong>Minha Operação</strong> mostra o horário, o local e as regras do seu CD, além do
+            valor da sua diária.<br><br>
+            Em <strong>Cartões</strong> você acompanha o envio do cartão de pagamento e confirma o
+            recebimento com uma foto.`,
+  },
+  motTreinamento: {
+    icone: 'graduation-cap',
+    titulo: 'Treinamentos e Ocorrências',
+    texto: `Os <strong>Treinamentos</strong> são obrigatórios: cinco módulos sobre início de operação,
+            EPIs, pátio seguro, PNR e extravios. A empresa acompanha seu progresso.<br><br>
+            Em <strong>Ocorrências</strong> você registra qualquer problema na rota e recebe a
+            resposta da equipe.`,
+    dica: 'Em Dúvidas você encontra as respostas sobre datas de pagamento, adiantamento e documentação.',
+  },
+  motSeguranca: {
+    icone: 'shield-check',
+    titulo: 'Sua conta',
+    texto: `Em <strong>Configurações</strong> você mantém CNH, veículo e endereço atualizados, troca
+            a senha e ativa a <strong>verificação em duas etapas</strong> — uma proteção a mais para
+            os seus dados de pagamento.`,
+    dica: 'Esqueceu a senha? Na tela de login dá para redefinir com CPF + telefone cadastrados.',
+  },
+};
+
+// Monta a sequência conforme o perfil e as permissões da pessoa.
+function passosDoTutorial() {
+  const u = S.user || {};
+  const p = u.permissoes || {};
+  const T = TUTORIAL;
+
+  if (u.perfil === 'motorista') {
+    return [T.motBoasVindas, T.motAtalhos, T.motPagamento, T.motOperacao, T.motTreinamento, T.motSeguranca];
+  }
+
+  const passos = [T.boasVindas, T.dashboard];
+  if (p.motoristas !== false) passos.push(T.motoristas);
+  if (p.rotas !== false)      passos.push(T.rotas);
+  if (p.prospeccao !== false) passos.push(T.prospeccao);
+  if (p.financeiro !== false) passos.push(T.financeiro);
+  if (p.operacoes !== false)  passos.push(T.operacoes);
+  passos.push(T.acompanhamento, T.seguranca);
+  if (u.perfil === 'admin')   passos.push(T.admin);
+  passos.push(T.fim);
+  return passos;
+}
+
+let tutPassos = [];
+let tutIndice = 0;
+
+function abrirTutorial(manual) {
+  tutPassos = passosDoTutorial();
+  tutIndice = 0;
+  document.getElementById('tutorial-overlay').classList.add('aberto');
+  document.body.style.overflow = 'hidden';
+  renderTutorial();
+  // Aberto pelo menu não deve reabrir sozinho depois; aberto sozinho no primeiro
+  // acesso só é marcado como visto quando a pessoa chega ao fim ou pula.
+  if (manual) S.tutorialManual = true;
+}
+
+function renderTutorial() {
+  const passo = tutPassos[tutIndice];
+  if (!passo) return tutorialFechar();
+
+  const total = tutPassos.length;
+  document.getElementById('tut-etapa').textContent = `Passo ${tutIndice + 1} de ${total}`;
+  document.getElementById('tut-ic').innerHTML = `<i data-lucide="${esc(passo.icone)}"></i>`;
+  document.getElementById('tut-titulo').textContent = passo.titulo;
+  document.getElementById('tut-texto').innerHTML = passo.texto.replace('{TOTAL}', total);
+
+  const dica = document.getElementById('tut-dica');
+  if (passo.dica) { dica.innerHTML = '💡 ' + passo.dica; dica.style.display = ''; }
+  else dica.style.display = 'none';
+
+  document.getElementById('tut-pontos').innerHTML = tutPassos
+    .map((_, i) => `<span class="tut-ponto ${i === tutIndice ? 'ativo' : (i < tutIndice ? 'visto' : '')}"></span>`)
+    .join('');
+
+  document.getElementById('tut-voltar').style.visibility = tutIndice === 0 ? 'hidden' : '';
+  document.getElementById('tut-avancar').textContent = tutIndice === total - 1 ? 'Começar a usar' : 'Continuar ›';
+
+  if (window.lucide?.createIcons) lucide.createIcons();
+}
+
+function tutorialAvancar() {
+  if (tutIndice < tutPassos.length - 1) { tutIndice++; renderTutorial(); }
+  else tutorialFechar();
+}
+function tutorialVoltar() {
+  if (tutIndice > 0) { tutIndice--; renderTutorial(); }
+}
+
+function tutorialFechar() {
+  document.getElementById('tutorial-overlay').classList.remove('aberto');
+  document.body.style.overflow = '';
+  // Marca como visto no servidor: a pessoa troca de computador e o sistema
+  // continua sabendo que ela já passou por aqui.
+  if (S.user && S.user.tutorial_visto === false) {
+    S.user.tutorial_visto = true;
+    API.setUser(S.user);
+    API.tutorialVisto().catch(() => {});
+  }
+  S.tutorialManual = false;
+}
+
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('tutorial-overlay')?.classList.contains('aberto')) return;
+  if (e.key === 'Escape')     tutorialFechar();
+  if (e.key === 'ArrowRight') tutorialAvancar();
+  if (e.key === 'ArrowLeft')  tutorialVoltar();
+});
+
+// ══════════════════════════════════════════════════════════
+//  COMPUTADORES LEMBRADOS (dispositivos confiáveis)
+// ══════════════════════════════════════════════════════════
+async function carregarDispositivos() {
+  const box = document.getElementById('lista-dispositivos') || document.getElementById('lista-dispositivos-mot');
+  if (!box) return;
+  try {
+    const lista = await API.dispositivos();
+    if (!lista.length) {
+      box.innerHTML = `<p style="font-size:13px;color:var(--txt-sec);line-height:1.6">
+        Nenhum computador lembrado. Com a verificação em duas etapas ligada, marque
+        "não pedir o código de novo neste computador" ao entrar para deixar de digitar
+        o código toda vez neste aparelho.</p>`;
+      return;
+    }
+    box.innerHTML = `
+      <div class="cards">${lista.map(d => `
+        <div class="card">
+          <div class="card-h">
+            <div>
+              <div class="card-nome">💻 ${esc(d.apelido || 'Aparelho')}</div>
+              <div class="card-sub">IP ${esc(d.ip)} · último acesso ${fDataH(d.ultimo_uso)}</div>
+            </div>
+            <button class="btn ghost sm" onclick="esquecerDispositivo('${d.id}')">Esquecer</button>
+          </div>
+          <div class="card-meta"><span class="tag">Válido até ${fData(d.expira_em)}</span></div>
+        </div>`).join('')}
+      </div>
+      <button class="btn ghost sm" style="margin-top:10px" onclick="esquecerDispositivo('todos')">
+        🚫 Esquecer todos os aparelhos
+      </button>`;
+  } catch (e) {
+    box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
+  }
+}
+
+function esquecerDispositivo(id) {
+  const todos = id === 'todos';
+  confirmarAcao({
+    titulo: todos ? 'Esquecer todos os aparelhos?' : 'Esquecer este aparelho?',
+    texto: todos
+      ? 'Todos os computadores vão pedir o código de verificação no próximo acesso. Use isto se perdeu um aparelho ou desconfia de algum acesso.'
+      : 'Este computador vai pedir o código de verificação no próximo acesso.',
+    icone: '💻', textoOk: 'Esquecer', perigo: true,
+    aoConfirmar: async () => {
+      try {
+        const r = await API.esquecerDispositivo(id);
+        // Se apagou tudo, o token guardado aqui também perdeu a validade.
+        if (todos) API.remDispositivo();
+        toast('ok', r.mensagem);
+        carregarDispositivos();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
 }

@@ -93,6 +93,43 @@
   </div>
 </div>
 
+<!-- ══ VERIFICAÇÃO EM DUAS ETAPAS ══ -->
+<div id="pg-2fa" style="display:none">
+  <div class="login-bg">
+    <div class="login-card">
+      <div class="login-logo">
+        <h1>Verificação em duas etapas</h1>
+        <p id="v2-sub">Digite o código de 6 dígitos do seu app autenticador</p>
+      </div>
+      <div class="campo">
+        <label>Código</label>
+        <input type="text" id="v2-codigo" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="11" placeholder="000000"
+               style="text-align:center;font-size:26px;letter-spacing:.35em;font-weight:700"
+               oninput="aoDigitarCodigo2fa(this)">
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;margin:2px 0 14px">
+        <input type="checkbox" id="v2-lembrar" checked style="width:16px;height:16px;margin-top:2px;accent-color:var(--brand-green);cursor:pointer">
+        <span style="font-size:13px;color:var(--txt-sec);line-height:1.45">
+          Não pedir o código de novo neste computador
+          <span style="color:var(--txt-muted)" id="v2-lembrar-prazo"></span>
+        </span>
+      </label>
+      <div id="v2-erro" class="alerta erro" style="display:none"></div>
+      <button class="btn primario bloco" id="v2-btn" onclick="confirmar2fa()">
+        <span id="v2-txt">Confirmar</span><div class="spinner" id="v2-spin" style="display:none"></div>
+      </button>
+      <p style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--txt-sec)">
+        Perdeu o celular? Use um dos seus <strong>códigos de recuperação</strong>.<br>
+        Sem eles, só o administrador consegue destravar.
+      </p>
+      <p style="text-align:center;margin-top:10px">
+        <a href="#" onclick="voltarParaLogin();return false" style="font-size:13px;color:var(--txt-sec);text-decoration:none">‹ Voltar</a>
+      </p>
+    </div>
+  </div>
+</div>
+
 <!-- ══ REGISTRO VIA CONVITE ══ -->
 <div id="pg-registro" style="display:none">
   <div class="login-bg">
@@ -119,6 +156,25 @@
   </div>
 </div>
 
+<!-- ══ TUTORIAL DE PRIMEIRO ACESSO ══ -->
+<div id="tutorial-overlay">
+  <div class="tut-card">
+    <div class="tut-etapa" id="tut-etapa"></div>
+    <div class="tut-ic" id="tut-ic"></div>
+    <h2 class="tut-titulo" id="tut-titulo"></h2>
+    <div class="tut-texto" id="tut-texto"></div>
+    <div class="tut-dica" id="tut-dica" style="display:none"></div>
+    <div class="tut-pontos" id="tut-pontos"></div>
+    <div class="tut-acoes">
+      <button class="btn ghost" id="tut-voltar" onclick="tutorialVoltar()">‹ Voltar</button>
+      <button class="btn primario" id="tut-avancar" onclick="tutorialAvancar()">Continuar ›</button>
+    </div>
+    <div style="text-align:center;margin-top:6px">
+      <button class="tut-pular" onclick="tutorialFechar()">Pular o tutorial</button>
+    </div>
+  </div>
+</div>
+
 <!-- ══ APP ══ -->
 <div id="pg-app" style="display:none">
 
@@ -141,15 +197,16 @@
     </div>
     <ul class="menu">
       <li><a class="mi ativo" onclick="ir('dashboard')"><i data-lucide="layout-dashboard"></i> Dashboard</a></li>
-      <li><a class="mi admin-only" onclick="ir('motoristas')"><i data-lucide="users"></i> Motoristas</a></li>
-      <li><a class="mi admin-only" onclick="ir('veiculos')"><i data-lucide="truck"></i> Veículos</a></li>
-      <li><a class="mi" onclick="ir('rotas')"><i data-lucide="map"></i> Rotas</a></li>
-      <li><a class="mi admin-only" onclick="ir('financeiro')"><i data-lucide="wallet"></i> Financeiro</a></li>
-      <li><a class="mi admin-only" onclick="ir('operacoes-admin')"><i data-lucide="briefcase"></i> Operações</a></li>
-      <li><a class="mi admin-only" onclick="ir('tabela-valores')"><i data-lucide="clipboard-list"></i> Tabela de Valores</a></li>
-      <li><a class="mi" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
-      <li><a class="mi admin-only" onclick="ir('treinamentos-admin')"><i data-lucide="graduation-cap"></i> Treinamentos</a></li>
-      <li><a class="mi admin-only" onclick="ir('cartoes-admin')"><i data-lucide="credit-card"></i> Cartões</a></li>
+      <li><a class="mi admin-only" data-recurso="motoristas" onclick="ir('motoristas')"><i data-lucide="users"></i> Motoristas</a></li>
+      <li><a class="mi admin-only" data-recurso="veiculos" onclick="ir('veiculos')"><i data-lucide="truck"></i> Veículos</a></li>
+      <li><a class="mi admin-only" data-recurso="rotas" onclick="ir('rotas')"><i data-lucide="map"></i> Rotas</a></li>
+      <li><a class="mi admin-only" data-recurso="prospeccao" onclick="ir('prospeccao')"><i data-lucide="target"></i> Prospecção</a></li>
+      <li><a class="mi admin-only" data-recurso="financeiro" onclick="ir('financeiro')"><i data-lucide="wallet"></i> Financeiro</a></li>
+      <li><a class="mi admin-only" data-recurso="operacoes" onclick="ir('operacoes-admin')"><i data-lucide="briefcase"></i> Operações</a></li>
+      <li><a class="mi admin-only" data-recurso="tabela_valores" onclick="ir('tabela-valores')"><i data-lucide="clipboard-list"></i> Tabela de Valores</a></li>
+      <li><a class="mi admin-only" data-recurso="feedbacks" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
+      <li><a class="mi admin-only" data-recurso="treinamentos" onclick="ir('treinamentos-admin')"><i data-lucide="graduation-cap"></i> Treinamentos</a></li>
+      <li><a class="mi admin-only" data-recurso="cartoes" onclick="ir('cartoes-admin')"><i data-lucide="credit-card"></i> Cartões</a></li>
       <li><a class="mi motorista-only" onclick="ir('calculadora')"><i data-lucide="banknote"></i> Valores das Rotas</a></li>
       <li><a class="mi motorista-only" onclick="ir('operacao')"><i data-lucide="route"></i> Minha Operação</a></li>
       <li><a class="mi motorista-only" onclick="ir('cartao-mot')"><i data-lucide="credit-card"></i> Cartões</a></li>
@@ -158,7 +215,8 @@
       <li><a class="mi motorista-only" onclick="ir('sobre-empresa')"><i data-lucide="building-2"></i> Sobre a Empresa</a></li>
       <li><a class="mi motorista-only" onclick="ir('faq')"><i data-lucide="help-circle"></i> Dúvidas</a></li>
       <li><a class="mi motorista-only" onclick="ir('config-mot')"><i data-lucide="settings"></i> Configurações</a></li>
-      <li><a class="mi admin-only" onclick="ir('config')"><i data-lucide="settings"></i> Configurações</a></li>
+      <li><a class="mi admin-only" data-recurso="configuracoes" onclick="ir('config')"><i data-lucide="settings"></i> Configurações</a></li>
+      <li><a class="mi" onclick="abrirTutorial(true)"><i data-lucide="help-circle"></i> Como usar o sistema</a></li>
     </ul>
     <div class="sidebar-footer">TransLog v3 · imediato nexway</div>
   </nav>
@@ -180,7 +238,7 @@
         <div class="stats" id="stats-grid">
           <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','Last')"><span class="stat-ic"><i data-lucide="users"></i></span><div class="stat-v lima" id="st-last">–</div><div class="stat-l">Ativos · Last</div></div>
           <div class="stat destaque" onclick="irMotoristasFiltrado('aprovado','First')"><span class="stat-ic"><i data-lucide="medal"></i></span><div class="stat-v lima" id="st-first">–</div><div class="stat-l">Ativos · First</div></div>
-          <div class="stat alerta" onclick="irMotoristasFiltrado('pendente')"><span class="stat-ic"><i data-lucide="hourglass"></i></span><div class="stat-v laranja" id="st-pend">–</div><div class="stat-l">Pendentes</div></div>
+          <div class="stat atencao" onclick="irMotoristasFiltrado('pendente')"><span class="stat-ic"><i data-lucide="hourglass"></i></span><div class="stat-v laranja" id="st-pend">–</div><div class="stat-l">Pendentes</div></div>
           <div class="stat" onclick="irMotoristasFiltrado('inativo')"><span class="stat-ic"><i data-lucide="ban"></i></span><div class="stat-v" id="st-inat">–</div><div class="stat-l">Inativos</div></div>
         </div>
         <div class="bloco">
@@ -309,6 +367,72 @@
       <div id="pag-rotas" class="pag"></div>
     </section>
 
+    <!-- PROSPECÇÃO -->
+    <section id="s-prospeccao" class="sec">
+      <div class="sec-header">
+        <h2 class="titulo"><i data-lucide="target"></i> Prospecção</h2>
+        <span class="badge em_analise">Em construção</span>
+      </div>
+      <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.6;margin-bottom:20px;max-width:760px">
+        Esta área vai concentrar a captação de novos motoristas agregados e receber a
+        integração com o BI da empresa. Abaixo estão os indicadores previstos — os números
+        aparecem assim que a integração for ligada.
+      </p>
+
+      <div class="stats" id="prospeccao-stats">
+        <div class="stat destaque"><span class="stat-ic"><i data-lucide="user-plus"></i></span><div class="stat-v" style="color:var(--txt-muted)">—</div><div class="stat-l">Leads no mês</div></div>
+        <div class="stat"><span class="stat-ic"><i data-lucide="phone-call"></i></span><div class="stat-v" style="color:var(--txt-muted)">—</div><div class="stat-l">Em contato</div></div>
+        <div class="stat"><span class="stat-ic"><i data-lucide="file-check-2"></i></span><div class="stat-v" style="color:var(--txt-muted)">—</div><div class="stat-l">Em análise</div></div>
+        <div class="stat"><span class="stat-ic"><i data-lucide="trending-up"></i></span><div class="stat-v" style="color:var(--txt-muted)">—</div><div class="stat-l">Taxa de conversão</div></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">📊 Painel de BI</div>
+        <div class="bi-reservado">
+          <div class="bi-reservado-ic"><i data-lucide="bar-chart-3"></i></div>
+          <div class="bi-reservado-titulo">Espaço reservado para o painel</div>
+          <p class="bi-reservado-txt">
+            Quando o painel de BI estiver definido, ele é exibido aqui dentro, ocupando
+            toda esta área — sem o time precisar sair do TransLog para acompanhar a captação.
+          </p>
+        </div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">🧭 O que vem nesta aba</div>
+        <div class="prospec-lista">
+          <div class="prospec-item">
+            <div class="prospec-item-ic"><i data-lucide="user-plus"></i></div>
+            <div>
+              <div class="prospec-item-titulo">Cadastro de leads</div>
+              <div class="prospec-item-txt">Candidato a agregado registrado com origem (indicação, redes sociais, parceiro) e responsável pelo contato.</div>
+            </div>
+          </div>
+          <div class="prospec-item">
+            <div class="prospec-item-ic"><i data-lucide="git-branch"></i></div>
+            <div>
+              <div class="prospec-item-titulo">Funil de captação</div>
+              <div class="prospec-item-txt">Etapas de novo → contatado → em análise → aprovado → virou motorista, com o tempo gasto em cada uma.</div>
+            </div>
+          </div>
+          <div class="prospec-item">
+            <div class="prospec-item-ic"><i data-lucide="bar-chart-3"></i></div>
+            <div>
+              <div class="prospec-item-titulo">Indicadores no BI</div>
+              <div class="prospec-item-txt">Conversão por origem, custo por motorista captado e tempo médio até a primeira rota.</div>
+            </div>
+          </div>
+          <div class="prospec-item">
+            <div class="prospec-item-ic"><i data-lucide="link"></i></div>
+            <div>
+              <div class="prospec-item-titulo">Ligação com o cadastro</div>
+              <div class="prospec-item-txt">Lead aprovado vira motorista sem redigitar nada — os dados já validados seguem para a aba Motoristas.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- FINANCEIRO -->
     <section id="s-financeiro" class="sec">
       <div class="sec-header">
@@ -385,7 +509,7 @@
     <section id="s-config" class="sec">
       <h2 class="titulo">Configurações</h2>
 
-      <div class="bloco">
+      <div class="bloco somente-admin">
         <div class="bloco-titulo">📱 WhatsApp (Z-API)</div>
         <div class="campo"><label>Instance ID</label><input type="text" id="cfg-inst" placeholder="3A123ABCD"></div>
         <div class="campo"><label>Token</label>
@@ -401,6 +525,21 @@
           <button class="btn outline sm" onclick="testarWpp()">📨 Testar WhatsApp</button>
         </div>
         <div id="cfg-res" class="alerta" style="display:none;margin-top:10px"></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">🔐 Segurança da minha conta</div>
+        <div id="bloco-2fa"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">💻 Computadores lembrados</div>
+        <div id="lista-dispositivos"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+
+      <div class="bloco somente-admin">
+        <div class="bloco-titulo">🛡️ Segurança do sistema</div>
+        <div id="painel-seguranca"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
       </div>
 
       <div class="bloco somente-admin">
@@ -556,6 +695,16 @@
     <!-- CONFIGURAÇÕES DO MOTORISTA -->
     <section id="s-config-mot" class="sec">
       <h2 class="titulo">⚙️ Configurações</h2>
+
+      <div class="bloco">
+        <div class="bloco-titulo">🔐 Segurança da minha conta</div>
+        <div id="bloco-2fa-mot"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">💻 Aparelhos lembrados</div>
+        <div id="lista-dispositivos-mot"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+      </div>
 
       <div class="bloco">
         <div class="bloco-titulo">📍 Endereço e Contato</div>
@@ -869,13 +1018,17 @@
   <div class="modal">
     <div class="modal-h"><h3 id="m-mot-titulo">Novo <span>Motorista</span></h3><button class="btn-x" onclick="fechar('m-mot')">✕</button></div>
     <input type="hidden" id="mm-id">
-    <div class="campo"><label>Nome *</label><input type="text" id="mm-nome"></div>
-    <div class="campo"><label>CPF *</label><input type="text" id="mm-cpf" placeholder="000.000.000-00" maxlength="14" oninput="mascaraCpf(this)" inputmode="numeric"></div>
+    <div class="campo"><label>Nome *</label><input type="text" id="mm-nome" oninput="validarCampo(this,'nome')"><small class="dica" id="dica-mm-nome"></small></div>
+    <div class="campo"><label>CPF *</label><input type="text" id="mm-cpf" placeholder="000.000.000-00" maxlength="14" oninput="mascaraCpf(this);validarCampo(this,'cpf')" inputmode="numeric"><small class="dica" id="dica-mm-cpf"></small></div>
     <div class="grid-2">
-      <div class="campo"><label>Telefone *</label><input type="tel" id="mm-tel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTel(this)"></div>
+      <div class="campo"><label>Telefone *</label><input type="tel" id="mm-tel" placeholder="(00) 00000-0000" maxlength="15" oninput="mascaraTel(this);validarCampo(this,'telefone')"><small class="dica" id="dica-mm-tel"></small></div>
       <div class="campo"><label>Cidade Base *</label><input type="text" id="mm-cidade"></div>
     </div>
-    <div class="campo"><label>E-mail</label><input type="email" id="mm-email"></div>
+    <div class="campo"><label>E-mail</label><input type="email" id="mm-email" oninput="validarCampo(this,'email')"><small class="dica" id="dica-mm-email"></small></div>
+    <div class="grid-2">
+      <div class="campo"><label>CEP</label><input type="text" id="mm-cep" placeholder="00000-000" maxlength="9" inputmode="numeric" oninput="mascaraCep(this);validarCampo(this,'cep')" onblur="autofillCepMotorista()"><small class="dica" id="dica-mm-cep"></small></div>
+      <div class="campo"><label>Endereço</label><input type="text" id="mm-endereco" placeholder="Preenchido pelo CEP"></div>
+    </div>
     <div class="campo" id="mm-status-campo" style="display:none"><label>Status</label>
       <select id="mm-status"><option value="pendente">Pendente</option><option value="aprovado">Aprovado</option><option value="suspenso">Suspenso</option><option value="inativo">Inativo</option></select>
     </div>
@@ -885,7 +1038,7 @@
     <hr class="sep">
     <div class="sub-titulo">📄 Documentação</div>
     <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
-      <div class="campo"><label>Número CNH</label><input type="text" id="mm-cnh"></div>
+      <div class="campo"><label>Número CNH</label><input type="text" id="mm-cnh" maxlength="14" inputmode="numeric" oninput="validarCampo(this,'cnh')"><small class="dica" id="dica-mm-cnh"></small></div>
       <div class="campo"><label>Cat.</label><select id="mm-cat"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>AB</option><option>AC</option><option>AD</option><option>AE</option></select></div>
     </div>
     <div class="grid-2">
@@ -1029,12 +1182,85 @@
         <button type="button" class="btn-eye" onclick="gerarSenhaEdicaoUsuario()" title="Gerar senha">🎲</button>
       </div>
     </div>
+    <div id="eu-2fa-bloco" style="display:none;margin-bottom:14px">
+      <div class="alerta aviso" style="margin:0">
+        🔐 Esta conta usa verificação em duas etapas.
+        <a href="#" onclick="resetar2faUsuario();return false" style="color:#93690A;font-weight:700;text-decoration:underline">Desligar</a>
+        — use quando a pessoa perder o celular.
+      </div>
+    </div>
     <div id="eu-erro" class="alerta erro" style="display:none"></div>
     <div id="eu-ok" class="alerta ok" style="display:none"></div>
     <div class="modal-acoes">
       <button class="btn ghost" onclick="excluirUsuario()" style="color:var(--verm,#DC2626)">🗑 Excluir</button>
       <button class="btn ghost" onclick="fechar('m-editar-usuario')">Cancelar</button>
       <button class="btn primario" onclick="salvarEdicaoUsuario()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: ativar verificação em duas etapas -->
+<div class="modal-overlay" id="m-2fa" style="display:none" onclick="fecharSe(event,'m-2fa')">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-h"><h3>Ativar <span>duas etapas</span></h3><button class="btn-x" onclick="fechar('m-2fa')">✕</button></div>
+
+    <div id="m2-passo1">
+      <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.6;margin-bottom:14px">
+        1. Instale o <strong>Google Authenticator</strong> (ou Authy, Microsoft Authenticator).<br>
+        2. Aponte a câmera do app para o código abaixo.<br>
+        3. Digite o número de 6 dígitos que aparecer.
+      </p>
+      <div style="text-align:center;margin-bottom:14px">
+        <img id="m2-qr" alt="QR code" style="width:220px;height:220px;border-radius:10px;border:1px solid var(--border)">
+      </div>
+      <p style="text-align:center;font-size:12px;color:var(--txt-sec);margin-bottom:6px">Não consegue ler o código? Digite esta chave no app:</p>
+      <div style="text-align:center;margin-bottom:14px">
+        <code id="m2-segredo" style="font-size:13px;letter-spacing:.1em;background:var(--surface);padding:8px 12px;border-radius:6px;display:inline-block;word-break:break-all"></code>
+      </div>
+      <div class="campo"><label>Código do app</label>
+        <input type="text" id="m2-codigo" inputmode="numeric" maxlength="6" placeholder="000000"
+               style="text-align:center;font-size:22px;letter-spacing:.3em;font-weight:700">
+      </div>
+      <div id="m2-erro" class="alerta erro" style="display:none"></div>
+      <div class="modal-acoes">
+        <button class="btn ghost" onclick="fechar('m-2fa')">Cancelar</button>
+        <button class="btn primario" onclick="ativar2fa()">Ativar</button>
+      </div>
+    </div>
+
+    <div id="m2-passo2" style="display:none">
+      <div class="alerta ok" style="margin-bottom:12px">
+        ✅ Pronto! A partir de agora o login pede o código do app.
+      </div>
+      <p style="font-size:13.5px;color:var(--txt);line-height:1.6;margin-bottom:10px">
+        <strong>Guarde estes códigos de recuperação.</strong> Cada um serve uma vez e é o que
+        te salva se você perder o celular. Eles não aparecem de novo.
+      </p>
+      <div id="m2-codigos" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-family:monospace;font-size:14px;background:var(--surface);padding:14px;border-radius:var(--rs);margin-bottom:12px"></div>
+      <div class="modal-acoes">
+        <button class="btn outline" onclick="copiarCodigosRecuperacao()">📋 Copiar</button>
+        <button class="btn primario" onclick="fechar('m-2fa');carregarBloco2fa()">Guardei</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: desligar duas etapas -->
+<div class="modal-overlay" id="m-2fa-off" style="display:none" onclick="fecharSe(event,'m-2fa-off')">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-h"><h3>Desligar <span>duas etapas</span></h3><button class="btn-x" onclick="fechar('m-2fa-off')">✕</button></div>
+    <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px">Para confirmar que é você, informe a senha e um código do app.</p>
+    <div class="campo"><label>Sua senha</label>
+      <div class="input-icon">
+        <input type="password" id="m2off-senha" autocomplete="current-password">
+        <button type="button" class="btn-eye" onclick="toggleOlho('m2off-senha')">👁</button>
+      </div>
+    </div>
+    <div class="campo"><label>Código do app</label><input type="text" id="m2off-codigo" inputmode="numeric" maxlength="6" placeholder="000000"></div>
+    <div id="m2off-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes">
+      <button class="btn ghost" onclick="fechar('m-2fa-off')">Cancelar</button>
+      <button class="btn vermelho" onclick="desativar2fa()">Desligar</button>
     </div>
   </div>
 </div>

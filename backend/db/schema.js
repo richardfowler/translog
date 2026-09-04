@@ -695,7 +695,116 @@ async function initSchema() {
     await client.query(`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS setor TEXT`);
     await client.query(`ALTER TABLE convites ADD COLUMN IF NOT EXISTS setor TEXT`);
 
+    // ══════════════════════════════════════════════════════
+    //  SEGURANÇA
+    // ══════════════════════════════════════════════════════
+
+    // ── Convites: guardar só o hash do token ──────────────
+    // Antes o token ficava em claro. Se o banco vazasse, qualquer convite
+    // pendente virava uma conta. Agora o banco guarda o SHA-256 e o token
+    // original só existe no link que o admin copia.
+    await client.query(`ALTER TABLE convites ADD COLUMN IF NOT EXISTS token_hash TEXT`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_convites_hash ON convites(token_hash)`);
+    await client.query(`ALTER TABLE convites ALTER COLUMN token DROP NOT NULL`);
+    // Convite vale 72h, então não vale a pena migrar os antigos: os pendentes
+    // são descartados e o admin gera de novo. O importante é que nenhum token
+    // em claro fique guardado.
+    await client.query(`DELETE FROM convites WHERE token_hash IS NULL AND usado = false`);
+    await client.query(`UPDATE convites SET token = NULL WHERE token IS NOT NULL`);
+
+    // ── 2FA (TOTP) para usuários e motoristas ─────────────
+    for (const tabela of ['usuarios', 'motoristas']) {
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_segredo TEXT`);
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_ativo BOOLEAN NOT NULL DEFAULT false`);
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_ativado_em TIMESTAMPTZ`);
+      // Invalida todos os tokens de sessão emitidos antes: qualquer troca de
+      // senha, reset de 2FA ou desativação de conta incrementa este número.
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS token_versao INT NOT NULL DEFAULT 1`);
+      // Bloqueio temporário após tentativas erradas seguidas.
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tentativas_falhas INT NOT NULL DEFAULT 0`);
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS bloqueado_ate TIMESTAMPTZ`);
+    }
+
+    // Códigos de recuperação do 2FA — um uso cada, guardados só como hash.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS totp_recuperacao (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        dono_id     UUID NOT NULL,
+        dono_tipo   TEXT NOT NULL CHECK(dono_tipo IN ('usuario','motorista')),
+        codigo_hash TEXT NOT NULL,
+        usado_em    TIMESTAMPTZ,
+        criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_totp_rec_dono ON totp_recuperacao(dono_id, dono_tipo)`);
+
+    // ── Colunas cifradas + índice cego ────────────────────
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cpf_enc TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS cpf_hash TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS telefone_enc TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS telefone_hash TEXT`);
+    await client.query(`ALTER TABLE documentos ADD COLUMN IF NOT EXISTS numero_cnh_enc TEXT`);
+    await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_mot_cpf_hash ON motoristas(cpf_hash) WHERE cpf_hash IS NOT NULL`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_mot_tel_hash ON motoristas(telefone_hash)`);
+
+    // As colunas antigas passam a aceitar NULL: depois da migração o texto puro
+    // é apagado e quem manda é a coluna cifrada.
+    await client.query(`ALTER TABLE motoristas ALTER COLUMN cpf DROP NOT NULL`);
+    await client.query(`ALTER TABLE motoristas ALTER COLUMN telefone DROP NOT NULL`);
+    await client.query(`ALTER TABLE documentos ALTER COLUMN numero_cnh DROP NOT NULL`);
+
+    // ── Trilha de auditoria ───────────────────────────────
+    // Quem viu ou mudou dado sensível, quando e de onde. Sem isso, "mascarar"
+    // é só enfeite: é este log que mostra se alguém abusou do próprio acesso.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS auditoria (
+        id          BIGSERIAL PRIMARY KEY,
+        ator_id     UUID,
+        ator_nome   TEXT,
+        ator_perfil TEXT,
+        acao        TEXT NOT NULL,
+        alvo_tipo   TEXT,
+        alvo_id     UUID,
+        detalhe     TEXT,
+        ip          TEXT,
+        criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_auditoria_data ON auditoria(criado_em DESC)`);
+
+    // ── Dispositivos confiáveis (pular o 2FA no aparelho de sempre) ──
+    // Guarda o hash de um token que fica no navegador, junto com o IP daquele
+    // acesso. Só pula a verificação quando os dois batem: token do navegador E
+    // mesmo IP. Amarrar só no IP deixaria qualquer colega da mesma rede entrar
+    // sem código.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS dispositivos_confiaveis (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        dono_id     UUID NOT NULL,
+        dono_tipo   TEXT NOT NULL CHECK(dono_tipo IN ('usuario','motorista')),
+        token_hash  TEXT NOT NULL UNIQUE,
+        ip          TEXT NOT NULL,
+        apelido     TEXT,
+        criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        ultimo_uso  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        expira_em   TIMESTAMPTZ NOT NULL
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_disp_dono ON dispositivos_confiaveis(dono_id, dono_tipo)`);
+    // Limpeza dos vencidos a cada boot — a tabela não cresce para sempre.
+    await client.query(`DELETE FROM dispositivos_confiaveis WHERE expira_em < NOW()`);
+
+    // ── Tutorial de primeiro acesso ─────────────────────────
+    for (const tabela of ['usuarios', 'motoristas']) {
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tutorial_visto BOOLEAN NOT NULL DEFAULT false`);
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tutorial_visto_em TIMESTAMPTZ`);
+    }
+
     await client.query('COMMIT');
+
+    // A migração dos dados sensíveis roda fora da transação do schema, porque
+    // precisa cifrar em JavaScript linha a linha.
+    await migrarDadosSensiveis();
     console.log('✅ Schema PostgreSQL inicializado.');
   } catch (e) {
     await client.query('ROLLBACK');
@@ -705,4 +814,92 @@ async function initSchema() {
   }
 }
 
-module.exports = { initSchema };
+// ══════════════════════════════════════════════════════════
+//  Migração dos dados sensíveis (CPF, telefone, CNH)
+// ══════════════════════════════════════════════════════════
+// Roda a cada boot, mas só faz trabalho na primeira vez (e para linhas novas
+// que por algum motivo tenham ficado sem cifrar).
+//
+// Sem DADOS_SECRET definida a migração NÃO acontece e nada é apagado — é de
+// propósito. Cifrar com uma chave improvisada e depois perdê-la é como jogar
+// os dados fora; melhor rodar em texto puro avisando alto.
+async function migrarDadosSensiveis() {
+  const seg = require('../lib/seguranca');
+
+  if (!seg.CRIPTO_ATIVA) {
+    const sugestao = require('crypto').randomBytes(32).toString('base64');
+    console.warn('\n⚠️  DADOS_SECRET não definida — CPF, telefone e CNH continuam em texto puro no banco.');
+    console.warn('   Para ligar a criptografia, defina esta variável de ambiente e reinicie:');
+    console.warn(`   DADOS_SECRET=${sugestao}`);
+    console.warn('   Guarde essa chave junto com o backup: sem ela os dados cifrados não voltam.\n');
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    const mot = await client.query(
+      `SELECT id, cpf, telefone FROM motoristas
+        WHERE (cpf IS NOT NULL AND cpf_enc IS NULL) OR (telefone IS NOT NULL AND telefone_enc IS NULL)`
+    );
+    for (const m of mot.rows) {
+      await client.query(
+        `UPDATE motoristas SET
+           cpf_enc       = COALESCE(cpf_enc, $1),
+           cpf_hash      = COALESCE(cpf_hash, $2),
+           telefone_enc  = COALESCE(telefone_enc, $3),
+           telefone_hash = COALESCE(telefone_hash, $4)
+         WHERE id = $5`,
+        [
+          m.cpf ? seg.cifrar(m.cpf) : null,
+          m.cpf ? seg.indice(m.cpf) : null,
+          m.telefone ? seg.cifrar(m.telefone) : null,
+          m.telefone ? seg.indice(m.telefone) : null,
+          m.id,
+        ]
+      );
+    }
+
+    const docs = await client.query(
+      `SELECT id, numero_cnh FROM documentos WHERE numero_cnh IS NOT NULL AND numero_cnh_enc IS NULL`
+    );
+    for (const d of docs.rows) {
+      await client.query('UPDATE documentos SET numero_cnh_enc = $1 WHERE id = $2', [seg.cifrar(d.numero_cnh), d.id]);
+    }
+
+    // Só apaga o texto puro depois que a cópia cifrada existe e volta a decifrar
+    // igual ao original — uma linha sequer que não confira aborta a limpeza.
+    const conferencia = await client.query(
+      `SELECT id, cpf, cpf_enc, telefone, telefone_enc FROM motoristas
+        WHERE cpf IS NOT NULL OR telefone IS NOT NULL`
+    );
+    const divergentes = conferencia.rows.filter(r =>
+      (r.cpf && seg.decifrar(r.cpf_enc) !== r.cpf) ||
+      (r.telefone && seg.decifrar(r.telefone_enc) !== r.telefone)
+    );
+
+    if (divergentes.length) {
+      console.error(`❌ ${divergentes.length} motorista(s) não conferiram na cifragem — texto puro mantido por segurança.`);
+      return;
+    }
+
+    const limpo = await client.query(
+      `UPDATE motoristas SET cpf = NULL, telefone = NULL
+        WHERE (cpf IS NOT NULL OR telefone IS NOT NULL) AND cpf_enc IS NOT NULL`
+    );
+    const limpoDoc = await client.query(
+      `UPDATE documentos SET numero_cnh = NULL WHERE numero_cnh IS NOT NULL AND numero_cnh_enc IS NOT NULL`
+    );
+
+    if (mot.rows.length || docs.rows.length || limpo.rowCount || limpoDoc.rowCount) {
+      console.log(`🔐 Dados sensíveis cifrados (AES-256-GCM): ${mot.rows.length} motorista(s), ${docs.rows.length} CNH(s).`);
+    } else {
+      console.log('🔐 Criptografia de dados ativa (AES-256-GCM).');
+    }
+  } catch (e) {
+    console.error('❌ Falha ao migrar dados sensíveis:', e.message);
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { initSchema, migrarDadosSensiveis };

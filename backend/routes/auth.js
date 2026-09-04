@@ -1,13 +1,14 @@
 // backend/routes/auth.js
 const router  = require('express').Router();
-const bcrypt  = require('bcryptjs');
-const jwt     = require('jsonwebtoken');
 const crypto  = require('crypto');
+const QRCode  = require('qrcode');
 const { one, run, all } = require('../db/index');
-const { autenticar, soAdmin } = require('../middleware/auth');
-
-const SECRET  = process.env.JWT_SECRET || 'dev_secret_troque_em_producao';
-const EXPIRES = process.env.JWT_EXPIRES_IN || '30d';
+const {
+  autenticar, soAdmin, emitirToken, emitirTokenParcial, lerTokenParcial, auditar,
+} = require('../middleware/auth');
+const seg = require('../lib/seguranca');
+const val = require('../lib/validacao');
+const { permissoesDe } = require('../lib/permissoes');
 
 // Microsoft Azure AD config (opcional — só ativa se as env vars existirem)
 const MS_CLIENT_ID     = process.env.MS_CLIENT_ID;
@@ -16,159 +17,412 @@ const MS_TENANT_ID     = process.env.MS_TENANT_ID || 'common';
 const MS_REDIRECT_URI  = process.env.MS_REDIRECT_URI || `${process.env.APP_URL || 'http://localhost:3000'}/api/auth/microsoft/callback`;
 const MS_ENABLED       = !!(MS_CLIENT_ID && MS_CLIENT_SECRET);
 
+const PERFIS_VALIDOS  = ['admin', 'operador', 'colaborador'];
+const SETORES_VALIDOS = ['operacao', 'captacao', 'financeiro'];
+
+// ── Bloqueio por tentativa e erro ─────────────────────────
+// 5 erros seguidos travam a conta por 15 minutos. O rate limit por IP não
+// resolve sozinho: quem ataca troca de IP, mas o alvo continua sendo a conta.
+const MAX_TENTATIVAS = 5;
+const BLOQUEIO_MIN   = 15;
+
+async function registrarFalha(tabela, id) {
+  if (!id) return;
+  await run(
+    `UPDATE ${tabela} SET
+       tentativas_falhas = tentativas_falhas + 1,
+       bloqueado_ate = CASE WHEN tentativas_falhas + 1 >= $1
+                            THEN NOW() + ($2 || ' minutes')::interval ELSE bloqueado_ate END
+     WHERE id = $3`,
+    [MAX_TENTATIVAS, String(BLOQUEIO_MIN), id]
+  );
+}
+async function limparFalhas(tabela, id) {
+  await run(`UPDATE ${tabela} SET tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $1`, [id]);
+}
+function minutosRestantes(ate) {
+  return Math.max(1, Math.ceil((new Date(ate) - Date.now()) / 60000));
+}
+
+// ── Dispositivos confiáveis ───────────────────────────────
+// Depois de acertar o código uma vez, o navegador guarda um token e passa a
+// pular a verificação por 30 dias — desde que continue sendo o MESMO navegador
+// e o MESMO IP. Amarrar só no IP seria cômodo e furado: todo mundo do escritório
+// sai pelo mesmo endereço, então bastaria alguém saber a senha de um colega.
+const DIAS_CONFIANCA = Number(process.env.DIAS_DISPOSITIVO_CONFIAVEL) || 30;
+
+function ipDaRequisicao(req) {
+  return String(req.headers['x-forwarded-for'] || req.ip || '')
+    .split(',')[0].trim().slice(0, 64);
+}
+
+// Apelido só para a pessoa reconhecer o aparelho na lista. Nada de user-agent
+// inteiro guardado — não precisamos montar impressão digital de ninguém.
+function apelidoDoDispositivo(req) {
+  const ua = String(req.headers['user-agent'] || '');
+  const so = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android'
+           : /iPhone|iPad|iOS/i.test(ua) ? 'iPhone/iPad' : /Mac/i.test(ua) ? 'Mac'
+           : /Linux/i.test(ua) ? 'Linux' : 'Outro';
+  const nav = /Edg\//i.test(ua) ? 'Edge' : /OPR\//i.test(ua) ? 'Opera'
+            : /Chrome/i.test(ua) ? 'Chrome' : /Firefox/i.test(ua) ? 'Firefox'
+            : /Safari/i.test(ua) ? 'Safari' : 'Navegador';
+  return `${nav} no ${so}`;
+}
+
+async function dispositivoConfiavel(req, dono, tipo) {
+  const token = req.body?.dispositivo;
+  if (!token) return null;
+  const d = await one(
+    `SELECT id, ip FROM dispositivos_confiaveis
+      WHERE token_hash = $1 AND dono_id = $2 AND dono_tipo = $3 AND expira_em > NOW()`,
+    [seg.hashToken(token), dono.id, tipo]
+  );
+  if (!d) return null;
+  // O IP mudou (trocou de rede, saiu do escritório): pede o código de novo.
+  if (d.ip !== ipDaRequisicao(req)) return null;
+  await run('UPDATE dispositivos_confiaveis SET ultimo_uso = NOW() WHERE id = $1', [d.id]);
+  return d;
+}
+
+async function registrarDispositivo(req, dono, tipo) {
+  const token = seg.gerarToken(32);
+  const expira = new Date(Date.now() + DIAS_CONFIANCA * 86400 * 1000);
+  await run(
+    `INSERT INTO dispositivos_confiaveis (dono_id, dono_tipo, token_hash, ip, apelido, expira_em)
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [dono.id, tipo, seg.hashToken(token), ipDaRequisicao(req), apelidoDoDispositivo(req), expira]
+  );
+  return { token, expira_em: expira.toISOString(), dias: DIAS_CONFIANCA };
+}
+
+// Todas as respostas de falha usam a MESMA frase e o mesmo caminho de código.
+// Dizer "esse e-mail não existe" entrega quem é cliente da empresa.
+const ERRO_LOGIN = 'E-mail ou senha incorretos.';
+
 // ── POST /api/auth/login ──────────────────────────────────
 router.post('/login', async (req, res) => {
   try {
     const { email, senha } = req.body;
-    if (!email || !senha) {
-      return res.status(400).json({ erro: 'E-mail e senha obrigatórios.' });
-    }
+    if (!email || !senha) return res.status(400).json({ erro: 'E-mail e senha obrigatórios.' });
 
-    const entrada    = email.toLowerCase().trim();
-    const entradaCpf = entrada.replace(/\D/g, ''); // aceita CPF com ou sem pontuação
+    const entrada    = val.limpar(email, 254).toLowerCase();
+    const entradaCpf = entrada.replace(/\D/g, '');
 
-    let user = await one(
-      'SELECT * FROM usuarios WHERE email = $1 AND ativo = true',
-      [entrada]
-    );
+    let tabela = 'usuarios';
+    let dono = await one('SELECT * FROM usuarios WHERE email = $1', [entrada]);
 
-    let perfil = user ? user.perfil : null;
-    let hash   = user ? user.senha_hash : null;
-    let id     = user ? user.id : null;
-    let nome   = user ? user.nome : null;
-    let status = null;
-
-    if (!user) {
-      const motorista = await one(
+    if (!dono) {
+      // Motorista entra por e-mail ou CPF. O CPF agora vive cifrado, então a
+      // busca é pelo índice cego (HMAC), não pelo número em claro.
+      tabela = 'motoristas';
+      dono = await one(
         `SELECT * FROM motoristas
-         WHERE (email = $1 OR cpf = $1 OR (cpf = $2 AND $2 != '')) AND status != 'inativo'`,
-        [entrada, entradaCpf]
+          WHERE (email = $1 OR cpf_hash = $2 OR cpf = $3) AND status <> 'inativo'`,
+        [entrada, entradaCpf ? seg.indice(entradaCpf) : null, entradaCpf || null]
       );
-      // Exige senha_hash já definido pelo admin — sem hash, sem acesso, sem exceção.
-      if (motorista && motorista.senha_hash && motorista.senha_hash.startsWith('$2')) {
-        perfil = 'motorista';
-        hash   = motorista.senha_hash;
-        id     = motorista.id;
-        nome   = motorista.nome;
-        status = motorista.status;
-      }
     }
 
-    // Guarda extra: só aceita hashes bcrypt válidos (formato $2a$/$2b$/$2y$...).
-    // Qualquer valor fora desse formato é tratado como "sem senha definida".
-    if (!hash || !hash.startsWith('$2')) {
-      console.warn(`[login] tentativa falhou (sem hash válido) — identificador: ${entrada}`);
-      return res.status(401).json({ erro: 'E-mail ou senha incorretos.' });
+    if (dono?.bloqueado_ate && new Date(dono.bloqueado_ate) > new Date()) {
+      return res.status(429).json({
+        erro: `Conta bloqueada por tentativas erradas. Tente de novo em ${minutosRestantes(dono.bloqueado_ate)} minuto(s).`,
+      });
+    }
+    if (tabela === 'usuarios' && dono && !dono.ativo) {
+      return res.status(403).json({ erro: 'Conta desativada. Fale com o administrador.' });
     }
 
-    const ok = await bcrypt.compare(senha, hash);
-    if (!ok) {
-      console.warn(`[login] tentativa falhou (senha incorreta) — identificador: ${entrada}`);
-      return res.status(401).json({ erro: 'E-mail ou senha incorretos.' });
+    const { ok, precisaRehash } = await seg.verificarSenha(dono?.senha_hash, senha);
+    if (!dono || !ok) {
+      if (dono) await registrarFalha(tabela, dono.id);
+      // Gasta o mesmo tempo de um Argon2id real quando o usuário não existe,
+      // para o tempo de resposta não revelar quem está cadastrado.
+      if (!dono) await seg.verificarSenha('$argon2id$v=19$m=19456,t=2,p=1$' + 'A'.repeat(22) + '$' + 'B'.repeat(43), senha);
+      return res.status(401).json({ erro: ERRO_LOGIN });
     }
 
-    if (perfil !== 'motorista') {
-      await run('UPDATE usuarios SET ultimo_login = NOW() WHERE id = $1', [id]);
+    // Senha antiga em bcrypt vira Argon2id sem o usuário perceber.
+    if (precisaRehash) {
+      await run(`UPDATE ${tabela} SET senha_hash = $1 WHERE id = $2`, [await seg.hashSenha(senha), dono.id]);
+    }
+    await limparFalhas(tabela, dono.id);
+
+    const tipo = tabela === 'motoristas' ? 'motorista' : 'usuario';
+
+    // 2FA ligado: a senha certa só rende um token parcial de 5 minutos —
+    // a não ser que este navegador já tenha sido confirmado neste mesmo IP.
+    if (dono.totp_ativo && !(await dispositivoConfiavel(req, dono, tipo))) {
+      return res.json({
+        etapa: '2fa',
+        token_parcial: emitirTokenParcial(dono, tipo),
+        nome: dono.nome,
+        dias_confianca: DIAS_CONFIANCA,
+      });
     }
 
-    console.log(`[login] sucesso — perfil: ${perfil} — id: ${id}`);
-    const token = jwt.sign({ id, nome, email: entrada, perfil }, SECRET, { expiresIn: EXPIRES });
-    const usuario = { id, nome, email: entrada, perfil };
-    if (perfil === 'motorista') usuario.status = status;
-    res.json({ token, usuario });
+    return res.json(await concluirLogin(req, dono, tabela));
   } catch (e) {
     console.error('Login error:', e.message);
     res.status(500).json({ erro: 'Erro interno.' });
   }
 });
 
-// ── GET /api/auth/microsoft/status — diz ao frontend se o SSO está ativo ──
-router.get('/microsoft/status', (req, res) => {
-  res.json({ enabled: MS_ENABLED });
+async function concluirLogin(req, dono, tabela) {
+  if (tabela === 'usuarios') await run('UPDATE usuarios SET ultimo_login = NOW() WHERE id = $1', [dono.id]);
+  const tipo = tabela === 'motoristas' ? 'motorista' : 'usuario';
+  const perfil = tipo === 'motorista' ? 'motorista' : dono.perfil;
+  const usuario = {
+    id: dono.id, nome: dono.nome, email: dono.email, perfil,
+    setor: dono.setor || null,
+    totp_ativo: !!dono.totp_ativo,
+    tutorial_visto: !!dono.tutorial_visto,
+    permissoes: permissoesDe(perfil),
+  };
+  if (tipo === 'motorista') usuario.status = dono.status;
+  await auditar({ ...req, user: usuario }, 'login', { alvo_tipo: tipo, alvo_id: dono.id });
+  return { token: emitirToken(dono, tipo), usuario };
+}
+
+// ── POST /api/auth/login/2fa — segundo passo ──────────────
+router.post('/login/2fa', async (req, res) => {
+  try {
+    const { token_parcial, codigo } = req.body;
+    const parcial = lerTokenParcial(token_parcial);
+    if (!parcial) return res.status(401).json({ erro: 'Sessão de verificação expirada. Faça o login de novo.' });
+
+    const tabela = parcial.tipo === 'motorista' ? 'motoristas' : 'usuarios';
+    const dono = await one(`SELECT * FROM ${tabela} WHERE id = $1`, [parcial.id]);
+    if (!dono || !dono.totp_ativo) return res.status(401).json({ erro: 'Verificação indisponível.' });
+
+    if (dono.bloqueado_ate && new Date(dono.bloqueado_ate) > new Date()) {
+      return res.status(429).json({ erro: `Bloqueado por ${minutosRestantes(dono.bloqueado_ate)} minuto(s).` });
+    }
+
+    let valido = seg.verificarTotp(dono.totp_segredo, codigo);
+
+    // Não passou pelo app? Pode ser um código de recuperação (uso único).
+    if (!valido) {
+      const alvo = String(codigo || '').toUpperCase().replace(/[^A-F0-9-]/g, '');
+      const rec = await one(
+        `SELECT id FROM totp_recuperacao
+          WHERE dono_id = $1 AND dono_tipo = $2 AND usado_em IS NULL AND codigo_hash = $3`,
+        [dono.id, parcial.tipo, seg.hashToken(alvo)]
+      );
+      if (rec) {
+        await run('UPDATE totp_recuperacao SET usado_em = NOW() WHERE id = $1', [rec.id]);
+        valido = true;
+        await auditar({ ...req, user: { id: dono.id, nome: dono.nome, perfil: parcial.tipo } },
+          '2fa_codigo_recuperacao_usado', { alvo_tipo: parcial.tipo, alvo_id: dono.id });
+      }
+    }
+
+    if (!valido) {
+      await registrarFalha(tabela, dono.id);
+      return res.status(401).json({ erro: 'Código inválido. Confira o app autenticador.' });
+    }
+
+    await limparFalhas(tabela, dono.id);
+    const resposta = await concluirLogin(req, dono, tabela);
+
+    // "Não pedir de novo neste computador" — marcado por padrão na tela.
+    if (req.body.lembrar !== false) {
+      resposta.dispositivo = await registrarDispositivo(req, dono, parcial.tipo);
+      await auditar({ ...req, user: resposta.usuario }, 'dispositivo_confiavel_registrado',
+        { alvo_tipo: parcial.tipo, alvo_id: dono.id, detalhe: apelidoDoDispositivo(req) });
+    }
+    res.json(resposta);
+  } catch (e) {
+    console.error('2FA error:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
 });
 
-// ── GET /api/auth/microsoft — inicia o fluxo OAuth2 ───────
+// ══════════════════════════════════════════════════════════
+//  2FA — ativar, desativar, resetar
+// ══════════════════════════════════════════════════════════
+const tabelaDe = perfil => (perfil === 'motorista' ? 'motoristas' : 'usuarios');
+const tipoDe   = perfil => (perfil === 'motorista' ? 'motorista' : 'usuario');
+
+// GET /api/auth/2fa/status
+router.get('/2fa/status', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil);
+    const d = await one(`SELECT totp_ativo, totp_ativado_em::text FROM ${t} WHERE id = $1`, [req.user.id]);
+    const rest = await one(
+      `SELECT COUNT(*)::int AS n FROM totp_recuperacao
+        WHERE dono_id = $1 AND dono_tipo = $2 AND usado_em IS NULL`,
+      [req.user.id, tipoDe(req.user.perfil)]
+    );
+    res.json({ ativo: !!d?.totp_ativo, ativado_em: d?.totp_ativado_em || null, codigos_restantes: rest?.n || 0 });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// POST /api/auth/2fa/iniciar — gera o segredo e o QR (ainda não ativa)
+router.post('/2fa/iniciar', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil);
+    const d = await one(`SELECT totp_ativo, nome, email FROM ${t} WHERE id = $1`, [req.user.id]);
+    if (d?.totp_ativo) return res.status(409).json({ erro: 'A verificação em duas etapas já está ativa.' });
+
+    const segredo = seg.gerarSegredoTotp();
+    // Guarda o segredo mas mantém totp_ativo = false: só liga de verdade quando
+    // a pessoa provar que conseguiu ler o QR e gerar um código.
+    await run(`UPDATE ${t} SET totp_segredo = $1 WHERE id = $2`, [segredo, req.user.id]);
+
+    const conta = d?.email || d?.nome || 'conta';
+    const uri = seg.uriTotp(segredo, conta);
+    res.json({ segredo, uri, qr: await QRCode.toDataURL(uri, { margin: 1, width: 240 }) });
+  } catch (e) {
+    console.error('2fa/iniciar:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// POST /api/auth/2fa/ativar — confirma o código e devolve os códigos de recuperação
+router.post('/2fa/ativar', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil), tipo = tipoDe(req.user.perfil);
+    const d = await one(`SELECT totp_segredo, totp_ativo FROM ${t} WHERE id = $1`, [req.user.id]);
+    if (!d?.totp_segredo) return res.status(400).json({ erro: 'Comece pelo passo do QR code.' });
+    if (d.totp_ativo)     return res.status(409).json({ erro: 'Já está ativa.' });
+    if (!seg.verificarTotp(d.totp_segredo, req.body.codigo)) {
+      return res.status(401).json({ erro: 'Código incorreto. Confira a hora do celular e tente de novo.' });
+    }
+
+    await run(`UPDATE ${t} SET totp_ativo = true, totp_ativado_em = NOW() WHERE id = $1`, [req.user.id]);
+
+    const codigos = seg.gerarCodigosRecuperacao(8);
+    await run('DELETE FROM totp_recuperacao WHERE dono_id = $1 AND dono_tipo = $2', [req.user.id, tipo]);
+    for (const c of codigos) {
+      await run('INSERT INTO totp_recuperacao (dono_id, dono_tipo, codigo_hash) VALUES ($1,$2,$3)',
+        [req.user.id, tipo, seg.hashToken(c)]);
+    }
+
+    await auditar(req, '2fa_ativado', { alvo_tipo: tipo, alvo_id: req.user.id });
+    // Os códigos aparecem UMA vez. Depois disso só existe o hash no banco.
+    res.json({ ok: true, codigos_recuperacao: codigos });
+  } catch (e) {
+    console.error('2fa/ativar:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// POST /api/auth/2fa/desativar — exige senha + código, para ninguém desligar
+// a proteção de uma sessão deixada aberta.
+router.post('/2fa/desativar', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil), tipo = tipoDe(req.user.perfil);
+    const d = await one(`SELECT senha_hash, totp_segredo, totp_ativo FROM ${t} WHERE id = $1`, [req.user.id]);
+    if (!d?.totp_ativo) return res.status(409).json({ erro: 'A verificação já está desligada.' });
+
+    const { ok } = await seg.verificarSenha(d.senha_hash, req.body.senha || '');
+    if (!ok) return res.status(401).json({ erro: 'Senha incorreta.' });
+    if (!seg.verificarTotp(d.totp_segredo, req.body.codigo)) {
+      return res.status(401).json({ erro: 'Código incorreto.' });
+    }
+
+    await run(`UPDATE ${t} SET totp_ativo = false, totp_segredo = NULL, totp_ativado_em = NULL WHERE id = $1`, [req.user.id]);
+    await run('DELETE FROM totp_recuperacao WHERE dono_id = $1 AND dono_tipo = $2', [req.user.id, tipo]);
+    await run('DELETE FROM dispositivos_confiaveis WHERE dono_id = $1 AND dono_tipo = $2', [req.user.id, tipo]);
+    await auditar(req, '2fa_desativado', { alvo_tipo: tipo, alvo_id: req.user.id });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('2fa/desativar:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// POST /api/auth/2fa/reset/:tipo/:id — admin destrava quem perdeu o celular
+router.post('/2fa/reset/:tipo/:id', autenticar, soAdmin, async (req, res) => {
+  try {
+    const tipo = req.params.tipo === 'motorista' ? 'motorista' : 'usuario';
+    const t = tipo === 'motorista' ? 'motoristas' : 'usuarios';
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+    const d = await one(
+      `UPDATE ${t} SET totp_ativo = false, totp_segredo = NULL, totp_ativado_em = NULL,
+                       tentativas_falhas = 0, bloqueado_ate = NULL,
+                       token_versao = token_versao + 1
+        WHERE id = $1 RETURNING nome`,
+      [req.params.id]
+    );
+    if (!d) return res.status(404).json({ erro: 'Conta não encontrada.' });
+    await run('DELETE FROM totp_recuperacao WHERE dono_id = $1 AND dono_tipo = $2', [req.params.id, tipo]);
+    await run('DELETE FROM dispositivos_confiaveis WHERE dono_id = $1 AND dono_tipo = $2', [req.params.id, tipo]);
+    await auditar(req, '2fa_resetado_pelo_admin', { alvo_tipo: tipo, alvo_id: req.params.id, detalhe: d.nome });
+    res.json({ mensagem: `Verificação em duas etapas de ${d.nome} foi desligada. Peça para configurar de novo.` });
+  } catch (e) {
+    console.error('2fa/reset:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// ── Microsoft SSO ─────────────────────────────────────────
+router.get('/microsoft/status', (req, res) => res.json({ enabled: MS_ENABLED }));
+
 router.get('/microsoft', (req, res) => {
   if (!MS_ENABLED) return res.status(503).json({ erro: 'Login com Microsoft não configurado.' });
-
-  const state = crypto.randomBytes(16).toString('hex');
   const params = new URLSearchParams({
     client_id: MS_CLIENT_ID,
     response_type: 'code',
     redirect_uri: MS_REDIRECT_URI,
     response_mode: 'query',
     scope: 'openid profile email User.Read',
-    state,
+    state: crypto.randomBytes(16).toString('hex'),
   });
   res.redirect(`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/authorize?${params}`);
 });
 
-// ── GET /api/auth/microsoft/callback — recebe o retorno do Azure ──
 router.get('/microsoft/callback', async (req, res) => {
   if (!MS_ENABLED) return res.status(503).send('Login com Microsoft não configurado.');
-
   const { code, error, error_description } = req.query;
-  if (error) {
-    return res.redirect(`/?erro=${encodeURIComponent(error_description || error)}`);
-  }
-  if (!code) {
-    return res.redirect('/?erro=Código de autorização ausente.');
-  }
+  if (error) return res.redirect(`/?erro=${encodeURIComponent(error_description || error)}`);
+  if (!code) return res.redirect('/?erro=' + encodeURIComponent('Código de autorização ausente.'));
 
   try {
     const tokenResp = await fetch(`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: MS_CLIENT_ID,
-        client_secret: MS_CLIENT_SECRET,
-        code,
-        redirect_uri: MS_REDIRECT_URI,
-        grant_type: 'authorization_code',
+        client_id: MS_CLIENT_ID, client_secret: MS_CLIENT_SECRET,
+        code, redirect_uri: MS_REDIRECT_URI, grant_type: 'authorization_code',
       }),
     });
     const tokenData = await tokenResp.json();
     if (!tokenResp.ok) {
       console.error('MS token error:', tokenData);
-      return res.redirect('/?erro=Falha ao autenticar com a Microsoft.');
+      return res.redirect('/?erro=' + encodeURIComponent('Falha ao autenticar com a Microsoft.'));
     }
 
-    const profileResp = await fetch('https://graph.microsoft.com/v1.0/me', {
+    const profile = await (await fetch('https://graph.microsoft.com/v1.0/me', {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
-    });
-    const profile = await profileResp.json();
-    const email = (profile.mail || profile.userPrincipalName || '').toLowerCase().trim();
-    const nome  = profile.displayName || email;
+    })).json();
 
-    if (!email) {
-      return res.redirect('/?erro=Não foi possível obter o e-mail da conta Microsoft.');
+    const email = val.limpar(profile.mail || profile.userPrincipalName || '', 254).toLowerCase();
+    const nome  = val.limpar(profile.displayName || email, 120);
+    if (!val.validarEmail(email)) {
+      return res.redirect('/?erro=' + encodeURIComponent('Não foi possível obter o e-mail da conta Microsoft.'));
     }
 
     let user = await one('SELECT * FROM usuarios WHERE email = $1', [email]);
     if (!user) {
-      const senhaAleatoria = crypto.randomBytes(24).toString('hex');
-      const hash = await bcrypt.hash(senhaAleatoria, 12);
       user = await one(
         `INSERT INTO usuarios (nome, email, senha_hash, perfil, ativo)
          VALUES ($1,$2,$3,'colaborador', true) RETURNING *`,
-        [nome, email, hash]
+        [nome, email, await seg.hashSenha(crypto.randomBytes(24).toString('hex'))]
       );
     }
-    if (!user.ativo) {
-      return res.redirect('/?erro=Sua conta está desativada. Contate o administrador.');
+    if (!user.ativo) return res.redirect('/?erro=' + encodeURIComponent('Sua conta está desativada. Contate o administrador.'));
+
+    // Mesmo vindo da Microsoft, 2FA ligado continua valendo.
+    if (user.totp_ativo) {
+      return res.redirect(`/?ms_2fa=${emitirTokenParcial(user, 'usuario')}&nome=${encodeURIComponent(user.nome)}`);
     }
 
     await run('UPDATE usuarios SET ultimo_login = NOW() WHERE id = $1', [user.id]);
-
-    const jwtToken = jwt.sign(
-      { id: user.id, nome: user.nome, email: user.email, perfil: user.perfil },
-      SECRET, { expiresIn: EXPIRES }
-    );
-
-    res.redirect(`/?ms_token=${jwtToken}`);
+    res.redirect(`/?ms_token=${emitirToken(user, 'usuario')}`);
   } catch (e) {
     console.error('MS callback error:', e.message);
-    res.redirect('/?erro=Erro ao processar login com Microsoft.');
+    res.redirect('/?erro=' + encodeURIComponent('Erro ao processar login com Microsoft.'));
   }
 });
 
@@ -176,89 +430,142 @@ router.get('/microsoft/callback', async (req, res) => {
 router.get('/me', autenticar, async (req, res) => {
   try {
     if (req.user.perfil === 'motorista') {
-      const m = await one('SELECT id, nome, email, telefone, cidade_base, status, criado_em::text FROM motoristas WHERE id = $1', [req.user.id]);
-      return res.json({ usuario: { ...req.user, ...m } });
+      const m = await one(
+        `SELECT id, nome, email, telefone, telefone_enc, cidade_base, status, totp_ativo,
+                tutorial_visto, criado_em::text
+           FROM motoristas WHERE id = $1`, [req.user.id]);
+      if (m) { m.telefone = seg.decifrar(m.telefone_enc) || m.telefone; delete m.telefone_enc; }
+      return res.json({ usuario: { ...req.user, ...m, permissoes: permissoesDe('motorista') } });
     }
-    const u = await one('SELECT id, nome, email, perfil, criado_em::text, ultimo_login::text FROM usuarios WHERE id = $1', [req.user.id]);
-    res.json({ usuario: u || req.user });
-  } catch (e) {
-    res.status(500).json({ erro: 'Erro interno.' });
-  }
+    const u = await one(
+      `SELECT id, nome, email, perfil, setor, totp_ativo, tutorial_visto,
+              criado_em::text, ultimo_login::text
+         FROM usuarios WHERE id = $1`, [req.user.id]);
+    if (!u) return res.json({ usuario: req.user });
+    res.json({ usuario: { ...u, permissoes: permissoesDe(u.perfil) } });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
 });
 
-// ── PATCH /api/auth/me/senha — trocar a própria senha ─────
+// ── Tutorial de primeiro acesso ───────────────────────────
+// Guardado no banco, não no navegador: a pessoa troca de computador e o sistema
+// continua sabendo que ela já viu.
+router.post('/me/tutorial-visto', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil);
+    await run(`UPDATE ${t} SET tutorial_visto = true, tutorial_visto_em = NOW() WHERE id = $1`, [req.user.id]);
+    res.json({ ok: true });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// Permite rever o tutorial quando quiser.
+router.post('/me/tutorial-refazer', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil);
+    await run(`UPDATE ${t} SET tutorial_visto = false WHERE id = $1`, [req.user.id]);
+    res.json({ ok: true });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// ── Dispositivos confiáveis ───────────────────────────────
+router.get('/dispositivos', autenticar, async (req, res) => {
+  try {
+    const lista = await all(
+      `SELECT id, apelido, ip, criado_em::text, ultimo_uso::text, expira_em::text
+         FROM dispositivos_confiaveis
+        WHERE dono_id = $1 AND dono_tipo = $2 AND expira_em > NOW()
+        ORDER BY ultimo_uso DESC`,
+      [req.user.id, tipoDe(req.user.perfil)]
+    );
+    res.json(lista);
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// Esquecer um aparelho — ou todos, o que serve para "perdi o notebook".
+router.delete('/dispositivos/:id', autenticar, async (req, res) => {
+  try {
+    const tipo = tipoDe(req.user.perfil);
+    if (req.params.id === 'todos') {
+      await run('DELETE FROM dispositivos_confiaveis WHERE dono_id = $1 AND dono_tipo = $2', [req.user.id, tipo]);
+      await auditar(req, 'dispositivos_confiaveis_removidos', { alvo_tipo: tipo, alvo_id: req.user.id });
+      return res.json({ mensagem: 'Todos os aparelhos vão pedir o código no próximo acesso.' });
+    }
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    await run('DELETE FROM dispositivos_confiaveis WHERE id = $1 AND dono_id = $2 AND dono_tipo = $3',
+      [req.params.id, req.user.id, tipo]);
+    res.json({ mensagem: 'Aparelho removido.' });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// ── PATCH /api/auth/me/senha ──────────────────────────────
 router.patch('/me/senha', autenticar, async (req, res) => {
   try {
     const { senha_atual, senha_nova } = req.body;
-    if (!senha_nova || senha_nova.length < 8) {
-      return res.status(400).json({ erro: 'Nova senha deve ter no mínimo 8 caracteres.' });
-    }
+    const forca = val.validarSenha(senha_nova);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
 
-    const tabela = req.user.perfil === 'motorista' ? 'motoristas' : 'usuarios';
-    const user = await one(`SELECT senha_hash FROM ${tabela} WHERE id = $1`, [req.user.id]);
-    if (!user || !user.senha_hash) {
-      return res.status(400).json({ erro: 'Usuário sem senha definida.' });
-    }
+    const t = tabelaDe(req.user.perfil);
+    const dono = await one(`SELECT senha_hash FROM ${t} WHERE id = $1`, [req.user.id]);
+    if (!dono?.senha_hash) return res.status(400).json({ erro: 'Usuário sem senha definida.' });
 
-    const ok = await bcrypt.compare(senha_atual || '', user.senha_hash);
+    const { ok } = await seg.verificarSenha(dono.senha_hash, senha_atual || '');
     if (!ok) return res.status(401).json({ erro: 'Senha atual incorreta.' });
 
-    const hash = await bcrypt.hash(senha_nova, 12);
-    await run(`UPDATE ${tabela} SET senha_hash = $1 WHERE id = $2`, [hash, req.user.id]);
-    res.json({ mensagem: 'Senha atualizada.' });
-  } catch (e) {
-    res.status(500).json({ erro: 'Erro interno.' });
-  }
+    // token_versao + 1 derruba qualquer sessão aberta em outro aparelho — que é
+    // exatamente o que se espera ao trocar a senha.
+    await run(
+      `UPDATE ${t} SET senha_hash = $1, token_versao = token_versao + 1 WHERE id = $2`,
+      [await seg.hashSenha(senha_nova), req.user.id]
+    );
+    // Trocar a senha é o gesto de quem desconfia de alguma coisa: os aparelhos
+    // "lembrados" perdem a confiança junto.
+    await run('DELETE FROM dispositivos_confiaveis WHERE dono_id = $1 AND dono_tipo = $2',
+      [req.user.id, tipoDe(req.user.perfil)]);
+    await auditar(req, 'senha_alterada', { alvo_tipo: tipoDe(req.user.perfil), alvo_id: req.user.id });
+    res.json({ mensagem: 'Senha atualizada. Entre novamente com a nova senha.', reautenticar: true });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
 });
 
 // ── GET /api/auth/usuarios ────────────────────────────────
 router.get('/usuarios', autenticar, soAdmin, async (req, res) => {
   try {
-    const usuarios = await all(
-      'SELECT id, nome, email, perfil, setor, ativo, criado_em::text, ultimo_login::text FROM usuarios ORDER BY criado_em DESC'
-    );
-    res.json(usuarios);
-  } catch (e) {
-    res.status(500).json({ erro: 'Erro interno.' });
-  }
+    res.json(await all(
+      `SELECT id, nome, email, perfil, setor, ativo, totp_ativo,
+              criado_em::text, ultimo_login::text, bloqueado_ate::text
+         FROM usuarios ORDER BY criado_em DESC`
+    ));
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
 });
 
-// ── POST /api/auth/usuarios — admin cria o usuário direto, já com senha ──
-// Caminho mais curto que o convite: o admin cadastra a pessoa e passa o login
-// e a senha inicial. Continua existindo o convite por link para quem preferir.
-const PERFIS_VALIDOS = ['admin', 'operador', 'colaborador'];
-const SETORES_VALIDOS = ['operacao', 'captacao', 'financeiro'];
-const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
+// ── POST /api/auth/usuarios — admin cria o usuário direto ──
 router.post('/usuarios', autenticar, soAdmin, async (req, res) => {
   try {
-    const { nome, email, senha, perfil = 'operador', setor } = req.body;
+    const v = val.validar(req.body, {
+      nome:  { obrigatorio: true, tipo: 'nome' },
+      email: { obrigatorio: true, tipo: 'email' },
+    });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem, campos: v.erros });
 
-    if (!nome || !nome.trim()) return res.status(400).json({ erro: 'Informe o nome.' });
-    if (!email || !RE_EMAIL.test(email.trim())) return res.status(400).json({ erro: 'E-mail inválido.' });
-    if (!senha || senha.length < 8) return res.status(400).json({ erro: 'A senha inicial precisa de no mínimo 8 caracteres.' });
+    const perfil = String(req.body.perfil || 'operador');
     if (!PERFIS_VALIDOS.includes(perfil)) return res.status(400).json({ erro: 'Perfil inválido.' });
 
-    const setorFinal = perfil === 'colaborador' ? (setor || 'operacao') : null;
-    if (setorFinal && !SETORES_VALIDOS.includes(setorFinal)) {
-      return res.status(400).json({ erro: 'Setor inválido.' });
-    }
+    const setorFinal = perfil === 'colaborador' ? (req.body.setor || 'operacao') : null;
+    if (setorFinal && !SETORES_VALIDOS.includes(setorFinal)) return res.status(400).json({ erro: 'Setor inválido.' });
 
-    const emailLimpo = email.trim().toLowerCase();
-    const existente = await one('SELECT id FROM usuarios WHERE email = $1', [emailLimpo]);
+    const forca = val.validarSenha(req.body.senha);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
+
+    const existente = await one('SELECT id FROM usuarios WHERE email = $1', [v.dados.email]);
     if (existente) return res.status(409).json({ erro: 'Já existe um usuário com esse e-mail.' });
 
-    const hash = await bcrypt.hash(senha, 12);
     const novo = await one(
       `INSERT INTO usuarios (nome, email, senha_hash, perfil, setor)
-       VALUES ($1, $2, $3, $4, $5)
+       VALUES ($1,$2,$3,$4,$5)
        RETURNING id, nome, email, perfil, setor, ativo, criado_em::text`,
-      [nome.trim(), emailLimpo, hash, perfil, setorFinal]
+      [v.dados.nome, v.dados.email, await seg.hashSenha(req.body.senha), perfil, setorFinal]
     );
 
-    // Se havia convite pendente para esse e-mail, ele perde a razão de existir.
-    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [emailLimpo]);
-
+    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [v.dados.email]);
+    await auditar(req, 'usuario_criado', { alvo_tipo: 'usuario', alvo_id: novo.id, detalhe: `${novo.email} (${perfil})` });
     res.status(201).json(novo);
   } catch (e) {
     console.error('POST /auth/usuarios:', e.message);
@@ -266,19 +573,21 @@ router.post('/usuarios', autenticar, soAdmin, async (req, res) => {
   }
 });
 
-// ── PATCH /api/auth/usuarios/:id/senha — admin redefine a senha de um usuário ──
+// ── PATCH /api/auth/usuarios/:id/senha ────────────────────
 router.patch('/usuarios/:id/senha', autenticar, soAdmin, async (req, res) => {
   try {
-    const { senha_nova } = req.body;
-    if (!senha_nova || senha_nova.length < 8) {
-      return res.status(400).json({ erro: 'A nova senha precisa de no mínimo 8 caracteres.' });
-    }
-    const hash = await bcrypt.hash(senha_nova, 12);
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    const forca = val.validarSenha(req.body.senha_nova);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
+
     const u = await one(
-      'UPDATE usuarios SET senha_hash = $1 WHERE id = $2 RETURNING id, nome, email',
-      [hash, req.params.id]
+      `UPDATE usuarios SET senha_hash = $1, token_versao = token_versao + 1,
+                           tentativas_falhas = 0, bloqueado_ate = NULL
+        WHERE id = $2 RETURNING id, nome, email`,
+      [await seg.hashSenha(req.body.senha_nova), req.params.id]
     );
     if (!u) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    await auditar(req, 'senha_redefinida_pelo_admin', { alvo_tipo: 'usuario', alvo_id: u.id, detalhe: u.email });
     res.json({ mensagem: `Senha de ${u.nome} redefinida.` });
   } catch (e) {
     console.error('PATCH /auth/usuarios/:id/senha:', e.message);
@@ -286,80 +595,80 @@ router.patch('/usuarios/:id/senha', autenticar, soAdmin, async (req, res) => {
   }
 });
 
-// ── DELETE /api/auth/usuarios/:id — admin remove um usuário ──
+// ── DELETE /api/auth/usuarios/:id ─────────────────────────
 router.delete('/usuarios/:id', autenticar, soAdmin, async (req, res) => {
   try {
-    if (req.params.id === req.user.id) {
-      return res.status(400).json({ erro: 'Você não pode excluir a própria conta.' });
-    }
-    const u = await one('DELETE FROM usuarios WHERE id = $1 RETURNING nome', [req.params.id]);
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    if (req.params.id === req.user.id) return res.status(400).json({ erro: 'Você não pode excluir a própria conta.' });
+
+    const u = await one('DELETE FROM usuarios WHERE id = $1 RETURNING nome, email', [req.params.id]);
     if (!u) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    await run('DELETE FROM totp_recuperacao WHERE dono_id = $1 AND dono_tipo = $2', [req.params.id, 'usuario']);
+    await auditar(req, 'usuario_excluido', { alvo_tipo: 'usuario', alvo_id: req.params.id, detalhe: u.email });
     res.json({ mensagem: `${u.nome} foi removido.` });
   } catch (e) {
-    // Um usuário referenciado em fechamentos/espelhos não pode ser apagado — desativar resolve.
     console.error('DELETE /auth/usuarios/:id:', e.message);
     res.status(409).json({ erro: 'Esse usuário já tem registros no sistema. Desative a conta em vez de excluir.' });
   }
 });
 
-// PATCH /api/auth/usuarios/:id — admin edita perfil/setor/ativo de um usuário (ex: colaborador que entrou pela Microsoft)
+// ── PATCH /api/auth/usuarios/:id ──────────────────────────
 router.patch('/usuarios/:id', autenticar, soAdmin, async (req, res) => {
   try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
     const { perfil, setor, ativo } = req.body;
-    if (perfil && !['admin','operador','colaborador'].includes(perfil)) {
-      return res.status(400).json({ erro: 'Perfil inválido.' });
-    }
-    if (req.params.id === req.user.id && (perfil === 'colaborador' || perfil === 'operador' || ativo === false)) {
+    if (perfil && !PERFIS_VALIDOS.includes(perfil)) return res.status(400).json({ erro: 'Perfil inválido.' });
+    if (setor && !SETORES_VALIDOS.includes(setor)) return res.status(400).json({ erro: 'Setor inválido.' });
+    if (req.params.id === req.user.id && (perfil !== 'admin' && perfil !== undefined || ativo === false)) {
       return res.status(400).json({ erro: 'Você não pode remover seu próprio acesso de admin.' });
     }
+
     const usuario = await one(
       `UPDATE usuarios SET
          perfil = COALESCE($1, perfil),
          setor  = CASE WHEN $1 = 'colaborador' THEN COALESCE($2, setor) ELSE setor END,
-         ativo  = COALESCE($3, ativo)
+         ativo  = COALESCE($3, ativo),
+         -- desativar a conta tem de derrubar as sessões abertas na hora
+         token_versao = CASE WHEN $3 = false THEN token_versao + 1 ELSE token_versao END
        WHERE id = $4
        RETURNING id, nome, email, perfil, setor, ativo`,
       [perfil || null, setor || null, ativo === undefined ? null : ativo, req.params.id]
     );
     if (!usuario) return res.status(404).json({ erro: 'Usuário não encontrado.' });
+    await auditar(req, 'usuario_alterado', { alvo_tipo: 'usuario', alvo_id: usuario.id, detalhe: `perfil=${usuario.perfil} ativo=${usuario.ativo}` });
     res.json(usuario);
-  } catch (e) {
-    res.status(500).json({ erro: 'Erro interno.' });
-  }
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
 });
 
 // ── POST /api/auth/convidar ───────────────────────────────
 router.post('/convidar', autenticar, soAdmin, async (req, res) => {
   try {
-    const { email, perfil = 'operador', setor } = req.body;
-    if (!email || !RE_EMAIL.test(String(email).trim())) {
-      return res.status(400).json({ erro: 'E-mail inválido.' });
-    }
-    if (!PERFIS_VALIDOS.includes(perfil)) {
-      return res.status(400).json({ erro: 'Perfil inválido.' });
-    }
+    const v = val.validar(req.body, { email: { obrigatorio: true, tipo: 'email' } });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem });
 
-    const emailLimpo = email.trim().toLowerCase();
-    const jaExiste = await one('SELECT id FROM usuarios WHERE email = $1', [emailLimpo]);
+    const perfil = String(req.body.perfil || 'operador');
+    if (!PERFIS_VALIDOS.includes(perfil)) return res.status(400).json({ erro: 'Perfil inválido.' });
+    const setor = perfil === 'colaborador' ? (req.body.setor || 'operacao') : null;
+    if (setor && !SETORES_VALIDOS.includes(setor)) return res.status(400).json({ erro: 'Setor inválido.' });
+
+    const jaExiste = await one('SELECT id FROM usuarios WHERE email = $1', [v.dados.email]);
     if (jaExiste) return res.status(409).json({ erro: 'Esse e-mail já tem conta no sistema.' });
 
-    const token   = crypto.randomBytes(32).toString('hex');
-    const expira  = new Date(Date.now() + 72 * 3600 * 1000);
-
-    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [emailLimpo]);
+    // O banco guarda só o hash. O token em claro existe apenas no link.
+    const token  = seg.gerarToken(32);
+    const expira = new Date(Date.now() + 72 * 3600 * 1000);
+    await run('DELETE FROM convites WHERE email = $1 AND usado = false', [v.dados.email]);
     await run(
-      'INSERT INTO convites (email, token, perfil, setor, expira_em) VALUES ($1, $2, $3, $4, $5)',
-      [emailLimpo, token, perfil, perfil === 'colaborador' ? (setor || null) : null, expira]
+      'INSERT INTO convites (email, token_hash, perfil, setor, expira_em) VALUES ($1,$2,$3,$4,$5)',
+      [v.dados.email, seg.hashToken(token), perfil, setor, expira]
     );
 
-    // APP_URL manda quando existir; senão monta a partir do request já com o
-    // protocolo correto (o app roda atrás de proxy — ver trust proxy no server.js).
     const host = req.get('x-forwarded-host') || req.get('host');
     const base = (process.env.APP_URL || `${req.protocol}://${host}`).replace(/\/+$/, '');
-    const link = `${base}/registro?token=${token}`;
-    res.json({ mensagem: 'Convite gerado.', link, token, expira_em: expira.toISOString() });
+    await auditar(req, 'convite_gerado', { alvo_tipo: 'usuario', detalhe: `${v.dados.email} (${perfil})` });
+    res.json({ mensagem: 'Convite gerado.', link: `${base}/registro?token=${token}`, expira_em: expira.toISOString() });
   } catch (e) {
-    console.error(e);
+    console.error('convidar:', e.message);
     res.status(500).json({ erro: 'Erro interno.' });
   }
 });
@@ -368,92 +677,116 @@ router.post('/convidar', autenticar, soAdmin, async (req, res) => {
 router.get('/convite/:token', async (req, res) => {
   try {
     const convite = await one(
-      'SELECT * FROM convites WHERE token = $1 AND usado = false AND expira_em > NOW()',
-      [req.params.token]
+      'SELECT email, perfil, setor FROM convites WHERE token_hash = $1 AND usado = false AND expira_em > NOW()',
+      [seg.hashToken(req.params.token)]
     );
     if (!convite) return res.status(404).json({ erro: 'Convite inválido ou expirado.' });
-    res.json({ email: convite.email, perfil: convite.perfil, setor: convite.setor });
-  } catch (e) {
-    res.status(500).json({ erro: 'Erro interno.' });
-  }
+    // Mostra o e-mail mascarado: quem tem o link já sabe o endereço, e assim um
+    // link vazado não confirma o e-mail para quem não sabia.
+    res.json({ email: seg.mascararEmail(convite.email), perfil: convite.perfil, setor: convite.setor });
+  } catch { res.status(500).json({ erro: 'Erro interno.' }); }
 });
 
 // ── POST /api/auth/registrar ──────────────────────────────
 router.post('/registrar', async (req, res) => {
   try {
-    const { token, nome, senha, setor } = req.body;
-    if (!token || !nome || !senha) {
-      return res.status(400).json({ erro: 'Dados incompletos.' });
-    }
-    if (senha.length < 8) {
-      return res.status(400).json({ erro: 'Senha mínimo 8 caracteres.' });
-    }
+    const { token, senha, setor } = req.body;
+    const v = val.validar(req.body, { nome: { obrigatorio: true, tipo: 'nome' } });
+    if (!v.ok) return res.status(400).json({ erro: v.mensagem });
+
+    const forca = val.validarSenha(senha);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
 
     const convite = await one(
-      'SELECT * FROM convites WHERE token = $1 AND usado = false AND expira_em > NOW()',
-      [token]
+      'SELECT * FROM convites WHERE token_hash = $1 AND usado = false AND expira_em > NOW()',
+      [seg.hashToken(token || '')]
     );
     if (!convite) return res.status(400).json({ erro: 'Convite inválido ou expirado.' });
-    if (convite.perfil === 'colaborador' && !setor && !convite.setor) {
+
+    const setorFinal = convite.perfil === 'colaborador' ? (setor || convite.setor) : null;
+    if (convite.perfil === 'colaborador' && !SETORES_VALIDOS.includes(setorFinal)) {
       return res.status(400).json({ erro: 'Informe o setor em que você trabalha.' });
     }
 
     const existente = await one('SELECT id FROM usuarios WHERE email = $1', [convite.email]);
     if (existente) return res.status(409).json({ erro: 'E-mail já cadastrado.' });
 
-    const hash = await bcrypt.hash(senha, 12);
     const novo = await one(
-      'INSERT INTO usuarios (nome, email, senha_hash, perfil, setor) VALUES ($1, $2, $3, $4, $5) RETURNING id, nome, email, perfil, setor',
-      [nome.trim(), convite.email, hash, convite.perfil, convite.perfil === 'colaborador' ? (setor || convite.setor) : null]
+      `INSERT INTO usuarios (nome, email, senha_hash, perfil, setor)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *`,
+      [v.dados.nome, convite.email, await seg.hashSenha(senha), convite.perfil, setorFinal]
     );
+    await run('UPDATE convites SET usado = true WHERE id = $1', [convite.id]);
 
-    await run('UPDATE convites SET usado = true WHERE token = $1', [token]);
-
-    const jwtToken = jwt.sign(
-      { id: novo.id, nome: novo.nome, email: novo.email, perfil: novo.perfil },
-      SECRET, { expiresIn: EXPIRES }
-    );
-    res.status(201).json({ token: jwtToken, usuario: novo });
+    res.status(201).json({
+      token: emitirToken(novo, 'usuario'),
+      usuario: { id: novo.id, nome: novo.nome, email: novo.email, perfil: novo.perfil, totp_ativo: false },
+    });
   } catch (e) {
-    console.error(e);
+    console.error('registrar:', e.message);
     res.status(500).json({ erro: 'Erro interno.' });
   }
 });
 
-// ── POST /api/auth/esqueci-senha — redefinição via CPF + telefone ──
-// Fluxo pensado para motoristas cadastrados pelo admin: como não temos
-// e-mail/SMS configurado, a identidade é confirmada cruzando CPF + telefone
-// (ambos já cadastrados pelo admin), o que é bem mais seguro que CPF sozinho.
+// ── POST /api/auth/esqueci-senha ──────────────────────────
+// Identidade confirmada cruzando CPF + telefone, ambos já cifrados no banco:
+// a comparação é feita pelo índice cego, sem decifrar nada.
 router.post('/esqueci-senha', async (req, res) => {
   try {
     const { cpf, telefone, senha_nova } = req.body;
     if (!cpf || !telefone || !senha_nova) {
       return res.status(400).json({ erro: 'Preencha CPF, telefone e nova senha.' });
     }
-    if (senha_nova.length < 8) {
-      return res.status(400).json({ erro: 'Nova senha deve ter no mínimo 8 caracteres.' });
-    }
+    if (!val.validarCPF(cpf))      return res.status(400).json({ erro: 'CPF inválido.' });
+    if (!val.validarTelefone(telefone)) return res.status(400).json({ erro: 'Telefone inválido.' });
+    const forca = val.validarSenha(senha_nova);
+    if (!forca.ok) return res.status(400).json({ erro: forca.erro });
 
-    const cpfLimpo = cpf.replace(/\D/g, '');
-    const telLimpo = telefone.replace(/\D/g, '');
-    if (cpfLimpo.length !== 11) {
-      return res.status(400).json({ erro: 'CPF inválido.' });
-    }
+    const cpfLimpo = val.digitos(cpf);
+    const telLimpo = val.digitos(telefone);
 
     const motorista = await one(
-      `SELECT id, telefone FROM motoristas WHERE cpf = $1 AND status != 'inativo'`,
-      [cpfLimpo]
+      `SELECT id, telefone_hash, telefone, totp_ativo FROM motoristas
+        WHERE (cpf_hash = $1 OR cpf = $2) AND status <> 'inativo'`,
+      [seg.indice(cpfLimpo), cpfLimpo]
     );
-    if (!motorista || (motorista.telefone || '').replace(/\D/g, '') !== telLimpo) {
+
+    const telConfere = motorista && (
+      motorista.telefone_hash
+        ? seg.comparaSegura(motorista.telefone_hash, seg.indice(telLimpo))
+        : val.digitos(motorista.telefone) === telLimpo
+    );
+    if (!telConfere) {
       return res.status(404).json({ erro: 'CPF ou telefone não conferem com o cadastro. Confira com o administrador.' });
     }
+    // Com 2FA ligado, CPF + telefone não bastam — são dados que muita gente na
+    // empresa conhece. Só o admin destrava.
+    if (motorista.totp_ativo) {
+      return res.status(409).json({ erro: 'Esta conta usa verificação em duas etapas. Peça a redefinição ao administrador.' });
+    }
 
-    const hash = await bcrypt.hash(senha_nova, 12);
-    await run('UPDATE motoristas SET senha_hash = $1 WHERE id = $2', [hash, motorista.id]);
-
+    await run(
+      'UPDATE motoristas SET senha_hash = $1, token_versao = token_versao + 1, tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $2',
+      [await seg.hashSenha(senha_nova), motorista.id]
+    );
     res.json({ mensagem: 'Senha redefinida com sucesso.' });
   } catch (e) {
     console.error('esqueci-senha error:', e.message);
+    res.status(500).json({ erro: 'Erro interno.' });
+  }
+});
+
+// ── GET /api/auth/seguranca — painel do admin ─────────────
+router.get('/seguranca', autenticar, soAdmin, async (req, res) => {
+  try {
+    const [u, m, logs] = await Promise.all([
+      one(`SELECT COUNT(*)::int total, COUNT(*) FILTER (WHERE totp_ativo)::int com2fa FROM usuarios WHERE ativo`),
+      one(`SELECT COUNT(*)::int total, COUNT(*) FILTER (WHERE totp_ativo)::int com2fa FROM motoristas WHERE status = 'aprovado'`),
+      all(`SELECT ator_nome, ator_perfil, acao, detalhe, criado_em::text FROM auditoria ORDER BY criado_em DESC LIMIT 40`),
+    ]);
+    res.json({ cripto: seg.statusCripto(), usuarios: u, motoristas: m, auditoria: logs });
+  } catch (e) {
+    console.error('seguranca:', e.message);
     res.status(500).json({ erro: 'Erro interno.' });
   }
 });

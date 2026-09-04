@@ -1,0 +1,77 @@
+// backend/lib/permissoes.js — quem pode o quê, num lugar só
+//
+// Esta é a fonte da verdade. O menu do frontend é montado a partir daqui
+// (via GET /api/auth/me), mas esconder um botão não protege nada: quem decide
+// é o middleware `exigir()` aplicado em cada rota.
+//
+// Para mudar uma permissão, mexa só na tabela abaixo.
+
+const PERFIS = ['admin', 'operador', 'colaborador', 'motorista'];
+
+// Cada chave é um recurso; o valor é a lista de perfis que podem usá-lo.
+const MATRIZ = {
+  // ── Cadastro e operação do dia a dia ────────────────────
+  motoristas:        ['admin', 'colaborador', 'operador'],
+  veiculos:          ['admin', 'colaborador', 'operador'],
+  rotas:             ['admin', 'colaborador', 'operador'],
+  feedbacks:         ['admin', 'colaborador', 'operador'],
+  treinamentos:      ['admin', 'colaborador', 'operador'],
+  cartoes:           ['admin', 'colaborador', 'operador'],
+  operacoes:         ['admin', 'colaborador', 'operador'],
+  prospeccao:        ['admin', 'colaborador', 'operador'],
+
+  // ── Dinheiro ────────────────────────────────────────────
+  // O operador toca em tudo que é rotina de motorista, mas não em nada que
+  // envolva valor: não vê o caixa, não aprova fechamento, não envia espelho de
+  // pagamento e não mexe na tabela do que se paga por rota.
+  financeiro:        ['admin', 'colaborador'],
+  fechamentos:       ['admin', 'colaborador'],
+  espelhos:          ['admin', 'colaborador'],
+  tabela_valores:    ['admin', 'colaborador'],
+  operacoes_valores: ['admin', 'colaborador'],
+
+  // ── Administração ───────────────────────────────────────
+  usuarios:          ['admin'],
+  seguranca:         ['admin'],
+  // A tela de Configurações é de todo mundo — é onde cada um liga o próprio 2FA
+  // e gerencia os computadores lembrados. Os blocos de administração dentro dela
+  // são escondidos por perfil (classe .somente-admin) e protegidos pelas
+  // permissões `usuarios`, `seguranca` e `integracoes`.
+  configuracoes:     ['admin', 'colaborador', 'operador'],
+  integracoes:       ['admin'],
+  documentos_completos: ['admin'],   // ver CPF/CNH sem máscara
+};
+
+function pode(perfil, recurso) {
+  const lista = MATRIZ[recurso];
+  if (!lista) return false;                 // recurso desconhecido = negado
+  return lista.includes(perfil);
+}
+
+// Middleware. Uso: router.get('/financeiro', autenticar, exigir('financeiro'), ...)
+function exigir(recurso) {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ erro: 'Não autenticado.' });
+    if (!pode(req.user.perfil, recurso)) {
+      return res.status(403).json({ erro: 'Seu perfil não tem acesso a esta área.' });
+    }
+    next();
+  };
+}
+
+// Enviado no login para o frontend montar o menu. Motorista tem o menu próprio
+// dele, então recebe a lista vazia.
+function permissoesDe(perfil) {
+  if (perfil === 'motorista') return {};
+  return Object.fromEntries(Object.keys(MATRIZ).map(r => [r, pode(perfil, r)]));
+}
+
+// Rótulos usados no tutorial e nas telas de ajuda.
+const NOMES_PERFIL = {
+  admin:       'Administrador',
+  colaborador: 'Colaborador',
+  operador:    'Operador',
+  motorista:   'Motorista',
+};
+
+module.exports = { MATRIZ, PERFIS, pode, exigir, permissoesDe, NOMES_PERFIL };
