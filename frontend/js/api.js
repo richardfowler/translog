@@ -166,6 +166,9 @@ const API = (() => {
     contestarFech:   (id,b)     => req('POST',  `/fechamentos/${id}/contestar`, b),
     responderAjuste: (id,b)     => req('PATCH', `/fechamentos/ajustes/${id}`, b),
     statusFech:      (id,b)     => req('PATCH', `/fechamentos/${id}/status`, b),
+    anexarComprovante: (id,b)   => req('POST',  `/fechamentos/${id}/anexos`, b),
+    anexoFech:       id         => req('GET',   `/fechamentos/anexos/${id}`),
+    removerAnexoFech: id        => req('DELETE',`/fechamentos/anexos/${id}`),
 
     // Descontos do cooperado
     descontos:       p          => req('GET',   '/descontos?' + new URLSearchParams(p||{})),

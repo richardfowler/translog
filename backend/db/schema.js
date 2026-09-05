@@ -489,16 +489,11 @@ async function initSchema() {
         ('First', 'A definir pelo administrador', '6 dias por semana, folgas intercaladas', 'Início às 07h00', 'Início às 13h30', 'Mínimo 90% da rota entregue', 'Pedágios pagos à parte · Adiantamento de até 80% semanal')
         RETURNING id, nome
       `);
-      for (const op of seed.rows) {
-        await client.query(
-          `INSERT INTO operacao_valores (id_operacao, perfil_veiculo, valor_diaria, valor_fixo_mensal) VALUES
-           ($1,'Fiorino / Utilitário',346.19,9000),
-           ($1,'Van',384.69,10000),
-           ($1,'VUC',506.02,13156)`,
-          [op.id]
-        );
-      }
-      console.log('✅ Operações First/XD criadas com valores de exemplo — revise em Fechamentos › Operações.');
+      // Sem linha de diária: o First é pago pela tabela de frete por faixa de
+      // KM (frete_first, mais abaixo). Copiar a diária do Last aqui foi o que
+      // fez a operação aparecer com a régua errada para o motorista.
+      void seed;
+      console.log('✅ Operação First criada — pagamento pela tabela de frete por KM.');
     }
 
     // ── Migração: expande "Last" nas 14 operações reais por CD (Mercado Livre) ──
@@ -1231,6 +1226,50 @@ async function initSchema() {
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tutorial_visto BOOLEAN NOT NULL DEFAULT false`);
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS tutorial_visto_em TIMESTAMPTZ`);
     }
+
+    // ══════════════════════════════════════════════════════
+    //  O First para de herdar a régua do Last
+    // ══════════════════════════════════════════════════════
+    // Quando o First foi criado ele nasceu com três linhas de diária copiadas
+    // do Last (Fiorino 346,19 · Van 384,69 · VUC 506,02). Era placeholder,
+    // mas apareceu como se fosse a política de pagamento: o motorista que
+    // migrou para o First continuou vendo "remuneração por perfil" e o
+    // financeiro continuou vendo diária onde deveria ver tabela de frete.
+    // No First não existe diária — o frete sai da faixa de KM. Então as
+    // linhas de exemplo saem, e só elas: o que o admin cadastrou à mão fica.
+    await client.query(
+      `DELETE FROM operacao_valores ov
+        USING operacoes o
+        WHERE o.id = ov.id_operacao
+          AND o.tipo = 'first'
+          AND (ov.perfil_veiculo, ov.valor_diaria, ov.valor_fixo_mensal) IN (
+                ('Fiorino / Utilitário', 346.19,  9000),
+                ('Van',                  384.69, 10000),
+                ('VUC',                  506.02, 13156)
+              )`
+    );
+
+    // ── Comprovantes anexados pelo motorista ────────────────
+    // Até aqui só o escritório anexava arquivo (no desconto). O motorista
+    // recebia o fechamento, discordava de um pedágio e não tinha onde pôr o
+    // cupom — a prova ia por WhatsApp e sumia. Agora o anexo fica preso ao
+    // fechamento (e, quando for o caso, à linha de ajuste que ele abriu).
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS fechamento_anexos (
+        id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_fechamento  UUID NOT NULL REFERENCES fechamentos(id) ON DELETE CASCADE,
+        id_ajuste      UUID REFERENCES fechamento_ajustes(id) ON DELETE SET NULL,
+        tipo           TEXT NOT NULL DEFAULT 'outro'
+                         CHECK(tipo IN ('pedagio','abastecimento','manutencao','nota','recibo','foto','outro')),
+        descricao      TEXT,
+        nome_arquivo   TEXT,
+        arquivo        TEXT NOT NULL,
+        enviado_por    TEXT NOT NULL DEFAULT 'motorista'
+                         CHECK(enviado_por IN ('motorista','escritorio')),
+        criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_anexos_fech ON fechamento_anexos(id_fechamento)`);
 
     await client.query('COMMIT');
 

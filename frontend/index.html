@@ -38,10 +38,10 @@
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 16px;flex-wrap:wrap">
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txt-sec);cursor:pointer;margin:0">
-          <input type="checkbox" id="l-lembrar" style="width:16px;height:16px;accent-color:var(--lima);cursor:pointer">
+          <input type="checkbox" id="l-lembrar" style="width:16px;height:16px;accent-color:var(--verde-txt);cursor:pointer">
           Lembrar e-mail
         </label>
-        <a href="#" onclick="mostrarEsqueciSenha();return false" style="font-size:13px;color:var(--brand-green);font-weight:600;text-decoration:none">Esqueci minha senha</a>
+        <a href="#" onclick="mostrarEsqueciSenha();return false" style="font-size:13px;color:var(--verde-txt);font-weight:600;text-decoration:none">Esqueci minha senha</a>
       </div>
       <div id="l-erro" class="alerta erro" style="display:none"></div>
       <button class="btn primario bloco" id="l-btn" onclick="fazerLogin()">
@@ -109,7 +109,7 @@
                oninput="aoDigitarCodigo2fa(this)">
       </div>
       <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;margin:2px 0 14px">
-        <input type="checkbox" id="v2-lembrar" checked style="width:16px;height:16px;margin-top:2px;accent-color:var(--brand-green);cursor:pointer">
+        <input type="checkbox" id="v2-lembrar" checked style="width:16px;height:16px;margin-top:2px;accent-color:var(--verde-txt);cursor:pointer">
         <span style="font-size:13px;color:var(--txt-sec);line-height:1.45">
           Não pedir o código de novo neste computador
           <span style="color:var(--txt-muted)" id="v2-lembrar-prazo"></span>
@@ -403,7 +403,7 @@
           <div class="bloco-titulo" style="margin:0">💸 Descontos</div>
           <div style="text-align:right">
             <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em">Total descontado</div>
-            <div id="meus-descontos-total" style="font-size:20px;font-weight:800;color:var(--verm)">R$ 0,00</div>
+            <div id="meus-descontos-total" style="font-size:20px;font-weight:800;color:var(--verm-txt)">R$ 0,00</div>
           </div>
         </div>
         <p style="font-size:12.5px;color:var(--txt-sec);margin:8px 0 12px">
@@ -460,7 +460,7 @@
         <hr class="sep">
         <div style="font-size:13px;color:var(--txt-sec)">
           Precisa cadastrar você mesmo, com o motorista do lado?
-          <a href="#" onclick="abrirMot();return false" style="color:var(--brand-green);text-decoration:none;font-weight:600">Abrir o cadastro manual ›</a>
+          <a href="#" onclick="abrirMot();return false" style="color:var(--verde-txt);text-decoration:none;font-weight:600">Abrir o cadastro manual ›</a>
         </div>
       </div>
       <div class="tabs" id="tabs-mot">
@@ -759,7 +759,7 @@
         <hr class="sep">
         <div style="font-size:13px;color:var(--txt-sec);margin-bottom:8px">
           Prefere que a pessoa escolha a própria senha?
-          <a href="#" onclick="toggleConvite();return false" style="color:var(--brand-green);text-decoration:none;font-weight:600">Gerar link de convite ›</a>
+          <a href="#" onclick="toggleConvite();return false" style="color:var(--verde-txt);text-decoration:none;font-weight:600">Gerar link de convite ›</a>
         </div>
         <div id="bloco-convite" style="display:none">
           <div class="campo"><label>E-mail do convidado</label><input type="email" id="conv-email" placeholder="usuario@empresa.com"></div>
@@ -920,7 +920,7 @@
 
       <div class="bloco" style="border-left:3px solid var(--verm);background:var(--verm-dim);margin:14px 0">
         <div style="display:flex;gap:12px;align-items:flex-start">
-          <i data-lucide="alert-triangle" style="width:22px;height:22px;color:var(--verm);flex-shrink:0;margin-top:2px"></i>
+          <i data-lucide="alert-triangle" style="width:22px;height:22px;color:var(--verm-txt);flex-shrink:0;margin-top:2px"></i>
           <div style="flex:1">
             <div style="font-weight:700;font-size:14px;color:var(--txt);margin-bottom:4px">Envie o comprovante do treinamento do App Logistic</div>
             <p style="font-size:12.5px;color:var(--txt-sec);line-height:1.5;margin-bottom:10px">Envie uma foto confirmando que você concluiu o treinamento dentro do aplicativo Logistic. <strong>Se o treinamento não for feito, você não conseguirá mais rodar.</strong></p>
@@ -1481,9 +1481,24 @@
     <div class="campo"><label>Regras gerais</label><textarea id="opa-regras" rows="3" style="width:100%;font-family:var(--font);font-size:14px;padding:10px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--txt);resize:vertical"></textarea></div>
 
     <hr class="sep">
-    <div class="sub-titulo">💰 Tabela de valores</div>
-    <div id="opa-valores"></div>
-    <button class="btn ghost sm" onclick="addLinhaValorOpAdmin()">+ Adicionar linha</button>
+    <div id="opa-bloco-valores">
+      <div class="sub-titulo">💰 Tabela de valores</div>
+      <div id="opa-valores"></div>
+      <button class="btn ghost sm" onclick="addLinhaValorOpAdmin()">+ Adicionar linha</button>
+    </div>
+
+    <div id="opa-bloco-frete" style="display:none">
+      <div class="sub-titulo">💰 Pagamento por frete (KM)</div>
+      <div class="alerta info">
+        No First não existe fixo mensal nem diária por perfil. O frete de cada coleta sai da
+        <strong>tabela por faixa de KM</strong>: mede-se do 1º cliente até o CD e <strong>dobra</strong>
+        (ida + volta). Minas Gerais tem tabela própria; as demais regiões usam a tabela geral.
+      </div>
+      <div class="card-acoes">
+        <button class="btn primario sm" onclick="abrirTabelaFrete('geral')">📊 Tabela · demais regiões</button>
+        <button class="btn ghost sm" onclick="abrirTabelaFrete('mg')">📊 Tabela · Minas Gerais</button>
+      </div>
+    </div>
 
     <div id="opa-erro" class="alerta erro" style="display:none;margin-top:10px"></div>
     <div class="modal-acoes"><button class="btn ghost" onclick="fechar('m-op-admin')">Cancelar</button><button class="btn primario" onclick="salvarOperacaoAdmin()">Salvar</button></div>
@@ -1564,6 +1579,43 @@
     <div class="modal-h"><h3 id="mfat-titulo">Fechamento</h3><button class="btn-x" onclick="fechar('m-meu-fech')">✕</button></div>
     <div id="mfat-corpo"></div>
     <div class="modal-acoes" id="mfat-acoes"></div>
+  </div>
+</div>
+
+<!-- Modal: motorista anexa um comprovante ao fechamento -->
+<div class="modal-overlay" id="m-anexo-fech" style="display:none" onclick="fecharSe(event,'m-anexo-fech')">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-h"><h3>📎 Anexar <span>comprovante</span></h3><button class="btn-x" onclick="fechar('m-anexo-fech')">✕</button></div>
+    <div class="campo">
+      <label>Tipo do comprovante</label>
+      <select id="man-tipo">
+        <option value="pedagio">🛣️ Pedágio</option>
+        <option value="abastecimento">⛽ Abastecimento</option>
+        <option value="manutencao">🔧 Manutenção</option>
+        <option value="nota">🧾 Nota fiscal</option>
+        <option value="recibo">📄 Recibo</option>
+        <option value="foto">📷 Foto</option>
+        <option value="outro">📎 Outro</option>
+      </select>
+    </div>
+    <div class="campo">
+      <label>Do que se trata (opcional)</label>
+      <input type="text" id="man-desc" maxlength="300" placeholder="Ex: pedágio da rota 412284650, dia 12/09">
+    </div>
+    <div class="campo">
+      <label>Arquivo *</label>
+      <div class="upload-drop" id="drop-man-arq" onclick="document.getElementById('man-arq').click()">
+        <input type="file" id="man-arq" accept="image/*,.pdf" onchange="prepararAnexoFechamento(this)" style="display:none">
+        <i data-lucide="upload-cloud"></i>
+        <div class="upload-drop-txt" id="man-arq-nome">Clique ou arraste um arquivo aqui</div>
+      </div>
+      <span class="dica">Imagem ou PDF, até 5MB.</span>
+    </div>
+    <div id="man-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes">
+      <button class="btn ghost" onclick="fechar('m-anexo-fech')">Cancelar</button>
+      <button class="btn primario" onclick="salvarAnexoFechamento()">Anexar</button>
+    </div>
   </div>
 </div>
 

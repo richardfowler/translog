@@ -40,11 +40,26 @@ router.get('/operacoes', autenticar, async (req, res) => {
     const operacoes = await all(
       `SELECT * FROM operacoes ${somenteAtivas ? 'WHERE ativo = true' : ''} ORDER BY nome`
     );
+    let hubs = null;
     for (const op of operacoes) {
       op.valores = await all(
         'SELECT * FROM operacao_valores WHERE id_operacao = $1 ORDER BY valor_diaria',
         [op.id]
       );
+      // O First não tem diária por perfil: o frete sai da tabela por faixa de
+      // KM, e a divisão dele é por hub, não por CD. Quem desenha a tela
+      // precisa saber disso pela resposta, senão desenha o Last de novo.
+      if (op.tipo === 'first') {
+        if (hubs === null) {
+          hubs = (await one('SELECT COUNT(*)::int AS n FROM hubs_first WHERE ativo = true'))?.n || 0;
+        }
+        op.modelo_pagamento = 'frete_km';
+        op.tabelas_frete    = frete.TABELAS;
+        op.km_maximo        = frete.KM_MAXIMO;
+        op.total_hubs       = hubs;
+      } else {
+        op.modelo_pagamento = 'diaria_perfil';
+      }
     }
     res.json(operacoes);
   } catch (e) {
@@ -60,7 +75,10 @@ router.get('/operacoes/minha', autenticar, async (req, res) => {
       return res.status(403).json({ erro: 'Apenas motoristas.' });
     }
     const mot = await one(
-      `SELECT m.id_operacao, h.cod_hub, h.cidade_hub, h.uf
+      `SELECT m.id_operacao, h.cod_hub, h.cidade_hub, h.uf,
+              (SELECT v.tipo_veiculo FROM veiculos v
+                WHERE v.id_motorista = m.id AND v.ativo = true
+                ORDER BY v.criado_em LIMIT 1) AS tipo_veiculo
          FROM motoristas m LEFT JOIN hubs_first h ON h.id = m.id_hub_first
         WHERE m.id = $1`,
       [req.user.id]
@@ -75,10 +93,16 @@ router.get('/operacoes/minha', autenticar, async (req, res) => {
       [op.id]
     );
     // No First o que manda não é a diária da operação e sim o hub: é ele que
-    // diz qual tabela de frete vale para este motorista.
+    // diz qual tabela de frete vale para este motorista. A tela dele precisa
+    // da tabela inteira, não de uma lista de diárias que ali não existe.
     if (op.tipo === 'first') {
       op.hub = mot.cod_hub ? { cod_hub: mot.cod_hub, cidade_hub: mot.cidade_hub, uf: mot.uf } : null;
       op.tabela_frete = frete.tabelaDoUf(mot.uf);
+      op.km_maximo    = frete.KM_MAXIMO;
+      op.perfis       = await frete.perfisDisponiveis(op.tabela_frete);
+      op.frete        = await frete.tabelaCompleta(op.tabela_frete);
+      op.perfil_sugerido = frete.perfilDoVeiculo(mot.tipo_veiculo, op.perfis);
+      op.valores = []; // no First não existe diária por perfil
     }
     res.json(op);
   } catch (e) {
@@ -417,6 +441,15 @@ router.get('/fechamentos/:id', autenticar, exigirLeituraDinheiro, async (req, re
          JOIN fechamento_itens i ON i.id = a.id_item
          LEFT JOIN usuarios u ON u.id = a.respondido_por
         WHERE a.id_fechamento = $1 ORDER BY a.criado_em`,
+      [fech.id]
+    );
+
+    // A lista vem sem o arquivo: são anexos de vários MB e ninguém precisa
+    // deles só para abrir a tela. O conteúdo sai em /anexos/:anexoId.
+    fech.anexos = await all(
+      `SELECT id, id_ajuste, tipo, descricao, nome_arquivo, enviado_por, criado_em::text,
+              LENGTH(arquivo) AS tamanho
+         FROM fechamento_anexos WHERE id_fechamento = $1 ORDER BY criado_em`,
       [fech.id]
     );
 
@@ -854,6 +887,153 @@ router.post('/fechamentos/:id/contestar', autenticar, async (req, res) => {
     res.json({ ...f, ajustes_enviados: preparados.length });
   } catch (e) {
     console.error('POST /fechamentos/:id/contestar:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ══════════════════════════════════════════════════════════
+//  COMPROVANTES ANEXADOS AO FATURAMENTO
+// ══════════════════════════════════════════════════════════
+// O motorista discordava de um pedágio e não tinha onde pôr o cupom: a prova
+// ia por WhatsApp e sumia. Agora ela fica presa ao fechamento, e o financeiro
+// abre do lado do valor que está sendo discutido.
+
+const TIPOS_ANEXO = ['pedagio', 'abastecimento', 'manutencao', 'nota', 'recibo', 'foto', 'outro'];
+const MAX_ANEXOS_FECH = 20;
+
+// Quem pode mexer nos anexos deste fechamento — e como. O motorista só
+// alcança o que é dele, e só enquanto o fechamento está na mão dele.
+async function acessoAoAnexo(req, idFechamento) {
+  if (!val.validarUUID(idFechamento)) return { erro: 'Identificador inválido.', http: 400 };
+  const fech = await one('SELECT id, id_motorista, status FROM fechamentos WHERE id = $1', [idFechamento]);
+  if (!fech) return { erro: 'Fechamento não encontrado.', http: 404 };
+
+  if (req.user.perfil === 'motorista') {
+    if (fech.id_motorista !== req.user.id) return { erro: 'Fechamento não encontrado.', http: 404 };
+    if (!STATUS_VISIVEIS_MOTORISTA.includes(fech.status)) {
+      return { erro: 'Fechamento não encontrado.', http: 404 };
+    }
+    return { fech, quem: 'motorista' };
+  }
+  if (!pode(req.user.perfil, 'fechamentos')) {
+    return { erro: 'Acesso negado.', http: 403 };
+  }
+  return { fech, quem: 'escritorio' };
+}
+
+// POST /api/fechamentos/:id/anexos — anexa um comprovante
+router.post('/fechamentos/:id/anexos', autenticar, async (req, res) => {
+  try {
+    const ac = await acessoAoAnexo(req, req.params.id);
+    if (ac.erro) return res.status(ac.http).json({ erro: ac.erro });
+
+    // Enquanto o fechamento está aberto para conferência o motorista anexa à
+    // vontade. Depois de pago ele vira histórico: ninguém mais mexe.
+    if (ac.quem === 'motorista' && !['enviado', 'em_analise', 'contestado'].includes(ac.fech.status)) {
+      return res.status(400).json({ erro: 'Este fechamento já foi encerrado — não dá mais para anexar comprovantes.' });
+    }
+
+    const arquivo = String(req.body?.arquivo || '');
+    if (!arquivo.startsWith('data:')) {
+      return res.status(400).json({ erro: 'Anexe um arquivo (imagem ou PDF).' });
+    }
+    if (arquivo.length > MAX_ANEXO_CHARS) {
+      return res.status(400).json({ erro: 'Arquivo muito grande (máx. 5MB).' });
+    }
+    const tipo = TIPOS_ANEXO.includes(req.body?.tipo) ? req.body.tipo : 'outro';
+    const descricao = val.limpar(req.body?.descricao || '', 300);
+    const nome = val.limpar(req.body?.nome_arquivo || '', 160) || null;
+
+    const quantos = await one(
+      'SELECT COUNT(*)::int AS n FROM fechamento_anexos WHERE id_fechamento = $1',
+      [ac.fech.id]
+    );
+    if (quantos.n >= MAX_ANEXOS_FECH) {
+      return res.status(400).json({ erro: `Máximo de ${MAX_ANEXOS_FECH} comprovantes por fechamento.` });
+    }
+
+    let idAjuste = null;
+    if (req.body?.id_ajuste) {
+      if (!val.validarUUID(req.body.id_ajuste)) return res.status(400).json({ erro: 'Ajuste inválido.' });
+      const aj = await one(
+        'SELECT id FROM fechamento_ajustes WHERE id = $1 AND id_fechamento = $2',
+        [req.body.id_ajuste, ac.fech.id]
+      );
+      if (!aj) return res.status(400).json({ erro: 'Esse ajuste não é deste fechamento.' });
+      idAjuste = aj.id;
+    }
+
+    const anexo = await one(
+      `INSERT INTO fechamento_anexos (id_fechamento, id_ajuste, tipo, descricao, nome_arquivo, arquivo, enviado_por)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING id, id_ajuste, tipo, descricao, nome_arquivo, enviado_por, criado_em::text`,
+      [ac.fech.id, idAjuste, tipo, descricao || null, nome, arquivo, ac.quem]
+    );
+
+    // Quem lançou o fechamento precisa saber que chegou prova nova, senão o
+    // comprovante fica lá parado e a contestação continua sem resposta.
+    if (ac.quem === 'motorista') {
+      const mot = await one('SELECT nome FROM motoristas WHERE id = $1', [ac.fech.id_motorista]);
+      const equipe = await all(
+        `SELECT id FROM usuarios WHERE ativo = true AND perfil = ANY($1::text[])`,
+        [['admin', 'colaborador']]
+      );
+      for (const u of equipe) {
+        await notif.avisar({
+          dono_id: u.id, dono_tipo: 'usuario', tipo: 'comprovante_enviado',
+          titulo: `${mot?.nome || 'Um motorista'} anexou um comprovante`,
+          mensagem: descricao || nome || 'Comprovante anexado ao faturamento.',
+          secao: 'financeiro',
+        });
+      }
+    }
+
+    res.status(201).json(anexo);
+  } catch (e) {
+    console.error('POST /fechamentos/:id/anexos:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/fechamentos/anexos/:anexoId — baixa o arquivo em si
+router.get('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.anexoId)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    const anexo = await one('SELECT * FROM fechamento_anexos WHERE id = $1', [req.params.anexoId]);
+    if (!anexo) return res.status(404).json({ erro: 'Comprovante não encontrado.' });
+    const ac = await acessoAoAnexo(req, anexo.id_fechamento);
+    if (ac.erro) return res.status(ac.http).json({ erro: ac.erro });
+    res.json(anexo);
+  } catch (e) {
+    console.error('GET /fechamentos/anexos/:anexoId:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// DELETE /api/fechamentos/anexos/:anexoId — remove um comprovante
+router.delete('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.anexoId)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    const anexo = await one(
+      'SELECT id, id_fechamento, enviado_por FROM fechamento_anexos WHERE id = $1',
+      [req.params.anexoId]
+    );
+    if (!anexo) return res.status(404).json({ erro: 'Comprovante não encontrado.' });
+    const ac = await acessoAoAnexo(req, anexo.id_fechamento);
+    if (ac.erro) return res.status(ac.http).json({ erro: ac.erro });
+
+    // O motorista só apaga o que ele mesmo anexou, e só enquanto o
+    // fechamento ainda está aberto — depois vira prova de um lado só.
+    if (ac.quem === 'motorista') {
+      if (anexo.enviado_por !== 'motorista') return res.status(403).json({ erro: 'Este comprovante não é seu.' });
+      if (!['enviado', 'em_analise', 'contestado'].includes(ac.fech.status)) {
+        return res.status(400).json({ erro: 'Este fechamento já foi encerrado.' });
+      }
+    }
+    await run('DELETE FROM fechamento_anexos WHERE id = $1', [anexo.id]);
+    res.json({ mensagem: 'Comprovante removido.' });
+  } catch (e) {
+    console.error('DELETE /fechamentos/anexos/:anexoId:', e.message);
     res.status(500).json({ erro: e.message });
   }
 });

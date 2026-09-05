@@ -109,7 +109,26 @@ async function calcular({ km_ida, km_total, perfil, uf }) {
   };
 }
 
+// O cadastro do veículo usa categorias largas ('van', 'utilitario',
+// 'caminhao'…) e a tabela de frete usa os perfis da operação. Dá para
+// adiantar o palpite e deixar a calculadora já aberta no perfil certo — mas
+// só como sugestão: quem confirma é o motorista, porque 'caminhao' tanto
+// pode ser um 3/4 quanto um Truck.
+const PALPITE_PERFIL = {
+  van:         ['Van'],
+  utilitario:  ['Fiorino', 'Van'],
+  caminhao:    ['VUC', '3/4 - Médio', 'Toco'],
+  bitruck:     ['Truck'],
+  carreta:     ['Carreta', 'Truck'],
+};
+
+function perfilDoVeiculo(tipoVeiculo, disponiveis) {
+  const lista = disponiveis && disponiveis.length ? disponiveis : [];
+  const palpites = PALPITE_PERFIL[String(tipoVeiculo || '').toLowerCase()] || [];
+  return palpites.find(p => lista.includes(p)) || null;
+}
+
 module.exports = {
-  calcular, tabelaDoUf, rotuloFaixa, dobrarIda,
+  calcular, tabelaDoUf, rotuloFaixa, dobrarIda, perfilDoVeiculo,
   perfisDisponiveis, tabelaCompleta, TABELAS, PERFIS, KM_MAXIMO,
 };

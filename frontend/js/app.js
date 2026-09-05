@@ -296,7 +296,7 @@ function iniciarParalaxeLogin() {
   bg.addEventListener('mousemove', e => {
     const { innerWidth: w, innerHeight: h } = window;
     const px = (e.clientX / w - .5), py = (e.clientY / h - .5);
-    bg.style.backgroundPosition = `${50 + px * 6}% ${50 + py * 6}%`;
+    bg.style.backgroundPosition = `${50 + px * 6}% ${45 + py * 6}%`;
     card.style.transform = `rotateY(${px * 3}deg) rotateX(${-py * 3}deg)`;
   });
   bg.addEventListener('mouseleave', () => { card.style.transform = 'none'; });
@@ -675,7 +675,7 @@ async function carregarConvitesMotorista() {
             ${c.operacao_nome ? `<span class="tag">🗂️ ${esc(c.operacao_nome)}</span>` : ''}
             ${c.usado ? `<span class="tag">✅ ${fDataH(c.usado_em)}</span>`
                       : `<span class="tag">⌛ vale até ${fDataH(c.expira_em)}</span>`}
-            ${!c.usado && c.ativo ? `<span class="tag" style="cursor:pointer;color:var(--verm)" onclick="cancelarConviteMot('${c.id}')">🗑️ Cancelar</span>` : ''}
+            ${!c.usado && c.ativo ? `<span class="tag" style="cursor:pointer;color:var(--verm-txt)" onclick="cancelarConviteMot('${c.id}')">🗑️ Cancelar</span>` : ''}
           </div>
         </div>`;
     }).join('');
@@ -837,7 +837,7 @@ function renderDashMotoristas() {
       </div>
       <div class="card-meta">
         ${m.cidade_base ? `<span class="tag">📍 ${esc(m.cidade_base)}</span>` : ''}
-        ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:#B8791A">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
+        ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:var(--laranja-txt)">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
         ${alertaCnh(m.validade_cnh)}
         ${tagsPendencias(m)}
       </div>
@@ -899,13 +899,13 @@ async function carregarMot(pag = 1) {
           <span class="tag">📍 ${esc(m.cidade_base)}</span>
           ${selosOperacao(m)}
           ${m.placa ? `<span class="tag">🚛 ${esc(m.placa)}</span>` : ''}
-          ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:#B8791A">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
+          ${m.tipo_motorista === 'esporadico' ? `<span class="tag" style="background:var(--lar-dim);color:var(--laranja-txt)">📅 Esporádico${m.dias_esporadico ? ': '+esc(m.dias_esporadico) : ''}</span>` : ''}
           ${alertaCnh(m.validade_cnh)}
           ${tagsPendencias(m)}
         </div>
         <div class="card-acoes" onclick="event.stopPropagation()">
           <button class="btn ghost sm" onclick="editarMot('${m.id}')">✏️ Editar</button>
-          ${m.status !== 'aprovado' ? `<button class="btn sm" style="background:var(--verde);color:#fff" onclick="aprovMot('${m.id}',event)">✅ Aprovar</button>` : ''}
+          ${m.status !== 'aprovado' ? `<button class="btn sm" style="background:var(--verde-fundo);color:#fff" onclick="aprovMot('${m.id}',event)">✅ Aprovar</button>` : ''}
           ${m.status === 'aprovado' ? `<button class="btn ghost sm" onclick="suspenderMot('${m.id}',event)">🚫 Suspender</button>` : ''}
         </div>
       </div>`).join('');
@@ -1244,7 +1244,7 @@ async function carregarRotas(pag = 1) {
 function acoesRota(r) {
   if (!['admin','operador'].includes(S.user?.perfil)) return '';
   if (r.status === 'agendada')    return `<div class="card-acoes"><button class="btn primario sm" onclick="mudarRota('${r.id}','em_transito')">▶ Iniciar</button><button class="btn sm vermelho" onclick="mudarRota('${r.id}','cancelada')">✕ Cancelar</button></div>`;
-  if (r.status === 'em_transito') return `<div class="card-acoes"><button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudarRota('${r.id}','entregue')">✅ Confirmar Entrega</button></div>`;
+  if (r.status === 'em_transito') return `<div class="card-acoes"><button class="btn sm" style="background:var(--verde-fundo);color:#fff" onclick="mudarRota('${r.id}','entregue')">✅ Confirmar Entrega</button></div>`;
   return '';
 }
 
@@ -1381,7 +1381,7 @@ function renderFechamentos(registros) {
           <div class="card-sub">CPF ${fCpf(f.motorista_cpf)} · ${esc(f.quinzena || f.mes_ref)} · ${f.total_itens} ${f.operacao_tipo === 'first' ? 'coleta(s)' : 'rota(s)'}</div>
         </div>
         <div style="text-align:right">
-          <div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+          <div style="font-size:17px;font-weight:800;color:var(--verde-txt)">${moeda(f.valor_total)}</div>
           <span class="badge ${f.status}">${lFechStatusCurto(f.status)}</span>
         </div>
       </div>
@@ -1483,12 +1483,18 @@ function renderGruposOperacao() {
   const icones = { Last: '🚚', First: '🥇', XD: '🔀' };
   lista.innerHTML = `
     <div class="acesso-rapido">
-      ${Object.keys(grupos).sort().map(grupo => `
+      ${Object.keys(grupos).sort().map(grupo => {
+        const itens = grupos[grupo];
+        const first = itens.some(o => (o.tipo || 'last') === 'first');
+        const sub = first
+          ? `${itens[0].total_hubs || 0} hubs · frete por KM`
+          : `${itens.length} região(ões) · diária por perfil`;
+        return `
         <div class="nav-card" onclick="abrirGrupoOperacao('${jsStr(grupo)}')">
           <div class="nav-card-ic nc-verde">${icones[grupo] || '🗂️'}</div>
-          <div class="nav-card-txt"><div class="nav-card-titulo">${esc(grupo)}</div><div class="nav-card-sub">${grupos[grupo].length} região(ões)</div></div>
+          <div class="nav-card-txt"><div class="nav-card-titulo">${esc(grupo)}</div><div class="nav-card-sub">${esc(sub)}</div></div>
           <div class="nav-card-chev">›</div>
-        </div>`).join('')}
+        </div>`; }).join('')}
     </div>`;
 }
 
@@ -1508,7 +1514,7 @@ function abrirGrupoOperacao(grupo) {
       ${itens.map(op => `
         <div class="nav-card" onclick="abrirOperacaoAdmin('${op.id}')">
           <div class="nav-card-ic nc-verde">📍</div>
-          <div class="nav-card-txt"><div class="nav-card-titulo">${esc(op.subnome || op.nome)}</div><div class="nav-card-sub">${op.valores.length} valor(es)${op.ativo?'':' · inativa'}</div></div>
+          <div class="nav-card-txt"><div class="nav-card-titulo">${esc(op.subnome || op.nome)}</div><div class="nav-card-sub">${(op.tipo||'last')==='first' ? 'frete por KM' : `${op.valores.length} valor(es)`}${op.ativo?'':' · inativa'}</div></div>
           <div class="nav-card-chev">›</div>
         </div>`).join('')}
     </div>`;
@@ -1525,12 +1531,23 @@ function abrirOperacaoAdmin(id) {
   v('opa-sla').value = op.sla_minimo || '';
   v('opa-regras').value = op.regras || '';
   document.getElementById('opa-erro').style.display = 'none';
-  renderValoresOpAdmin(op.valores);
+  renderValoresOpAdmin(op.valores, op);
   abrirModal('m-op-admin');
 }
 
-function renderValoresOpAdmin(valores) {
+function renderValoresOpAdmin(valores, op) {
   const el = document.getElementById('opa-valores');
+  const bloco = document.getElementById('opa-bloco-valores');
+  const blocoFrete = document.getElementById('opa-bloco-frete');
+
+  // O First não tem diária por perfil: quem paga é a tabela de frete. Deixar
+  // o editor de diárias aberto aqui foi o que fez a operação virar um Last
+  // disfarçado — o admin preenchia valor que ninguém usava no cálculo.
+  const ehFirst = (op?.tipo || 'last') === 'first';
+  if (bloco)      bloco.style.display      = ehFirst ? 'none' : '';
+  if (blocoFrete) blocoFrete.style.display = ehFirst ? '' : 'none';
+  if (ehFirst) { el.innerHTML = ''; return; }
+
   el.innerHTML = (valores || []).map(vl => `
     <div class="card" style="margin-bottom:8px" data-valor-id="${vl.id}">
       <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 32px;gap:6px;align-items:center">
@@ -1657,33 +1674,59 @@ async function carregarVal() {
 
     if (!encontradas.length) { lista.innerHTML = vazio('📋','Nenhuma operação encontrada com esse nome.'); return; }
 
-    lista.innerHTML = encontradas.map(op => {
-      const linhas = (op.valores || []).map(vl => `
-        <tr style="border-bottom:1px solid var(--border)">
-          <td style="padding:8px 10px">🚐 ${esc(vl.perfil_veiculo)}</td>
-          <td style="padding:8px 10px;text-align:right;color:var(--verde);font-weight:700">${vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}</td>
-          <td style="padding:8px 10px;text-align:right">${moeda(vl.valor_diaria)}</td>
-        </tr>`).join('');
-      return `
-        <div class="card">
-          <div class="card-h">
-            <div><div class="card-nome">📍 ${esc(op.nome)}</div><div class="card-sub">${esc(op.local || 'Local não definido')}</div></div>
-            <span class="tag" style="cursor:pointer" onclick="editarOperacaoDireto('${op.id}')">✏️ Editar</span>
-          </div>
-          <div style="overflow-x:auto;margin-top:8px">
-            <table style="width:100%;border-collapse:collapse;font-size:12.5px">
-              <thead><tr style="background:var(--surface);color:var(--lima)">
-                <th style="padding:8px 10px;text-align:left">Veículo</th>
-                <th style="padding:8px 10px;text-align:right">Fixo Mensal</th>
-                <th style="padding:8px 10px;text-align:right">Diária</th>
-              </tr></thead>
-              <tbody>${linhas || '<tr><td colspan="3" style="padding:10px;text-align:center;color:var(--txt-sec)">Sem valores cadastrados.</td></tr>'}</tbody>
-            </table>
-          </div>
-        </div>`;
-    }).join('');
+    lista.innerHTML = encontradas.map(op =>
+      (op.tipo || 'last') === 'first' ? cardValoresFirst(op) : cardValoresLast(op)
+    ).join('');
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
   finally { pEnd(); }
+}
+
+// Last: cada CD tem sua tabela de fixo mensal + diária por perfil de veículo.
+function cardValoresLast(op) {
+  const linhas = (op.valores || []).map(vl => `
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:8px 10px">🚐 ${esc(vl.perfil_veiculo)}</td>
+      <td style="padding:8px 10px;text-align:right;color:var(--verde-txt);font-weight:700">${vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}</td>
+      <td style="padding:8px 10px;text-align:right">${moeda(vl.valor_diaria)}</td>
+    </tr>`).join('');
+  return `
+    <div class="card">
+      <div class="card-h">
+        <div><div class="card-nome">📍 ${esc(op.nome)}</div><div class="card-sub">${esc(op.local || 'Local não definido')}</div></div>
+        <span class="tag" style="cursor:pointer" onclick="editarOperacaoDireto('${op.id}')">✏️ Editar</span>
+      </div>
+      <div style="overflow-x:auto;margin-top:8px">
+        <table style="width:100%;border-collapse:collapse;font-size:12.5px">
+          <thead><tr style="background:var(--surface);color:var(--verde-txt)">
+            <th style="padding:8px 10px;text-align:left">Veículo</th>
+            <th style="padding:8px 10px;text-align:right">Fixo Mensal</th>
+            <th style="padding:8px 10px;text-align:right">Diária</th>
+          </tr></thead>
+          <tbody>${linhas || '<tr><td colspan="3" style="padding:10px;text-align:center;color:var(--txt-sec)">Sem valores cadastrados.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// First: não tem diária. O valor sai da tabela de frete por faixa de KM, e a
+// tabela é grande demais para o card — daí abrir no modal, uma de cada vez.
+function cardValoresFirst(op) {
+  return `
+    <div class="card" style="border-left:3px solid var(--brand-green)">
+      <div class="card-h">
+        <div><div class="card-nome">🥇 ${esc(op.nome)}</div><div class="card-sub">${op.total_hubs || 0} hub(s) · pagamento por faixa de KM</div></div>
+        <span class="tag" style="cursor:pointer" onclick="editarOperacaoDireto('${op.id}')">✏️ Editar</span>
+      </div>
+      <div class="alerta info" style="margin-top:10px">
+        No First não existe fixo mensal nem diária: o frete de cada coleta sai da
+        <strong>tabela por faixa de KM</strong>, medindo do 1º cliente até o CD e
+        <strong>dobrando</strong> (ida + volta). A tabela vale até ${op.km_maximo || 1500} km rodados.
+      </div>
+      <div class="card-acoes">
+        <button class="btn primario sm" onclick="abrirTabelaFrete('geral')">📊 Tabela · demais regiões</button>
+        <button class="btn ghost sm" onclick="abrirTabelaFrete('mg')">📊 Tabela · Minas Gerais</button>
+      </div>
+    </div>`;
 }
 
 // ── FEEDBACKS ─────────────────────────────────────────────
@@ -1710,14 +1753,14 @@ async function carregarFb() {
         <div class="card-meta"><span class="tag">📅 ${fDataH(f.criado_em)}</span><span class="tag">${setores[f.setor]||setores.operacao}</span></div>
         ${f.resposta ? `
           <div style="margin-top:10px;padding:10px 12px;background:var(--verde-dim);border-left:3px solid var(--brand-green);border-radius:0 8px 8px 0">
-            <div style="font-size:11px;font-weight:700;color:var(--brand-green);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Resposta do administrador</div>
+            <div style="font-size:11px;font-weight:700;color:var(--verde-txt);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px">Resposta do administrador</div>
             <div style="font-size:13px;color:var(--txt)">${esc(f.resposta)}</div>
           </div>` : ''}
         ${f.status!=='resolvido'&&S.user?.perfil!=='motorista'?`
           <div class="card-acoes">
             ${f.status==='aberto'?`<button class="btn ghost sm" onclick="mudaFb('${f.id}','em_analise')">🔍 Analisar</button>`:''}
             <button class="btn ghost sm" data-fb-id="${f.id}" data-fb-resposta="${esc(f.resposta||'')}" onclick="abrirResponderFb(this)">💬 ${f.resposta?'Editar resposta':'Responder'}</button>
-            <button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudaFb('${f.id}','resolvido')">✅ Resolver</button>
+            <button class="btn sm" style="background:var(--verde-fundo);color:#fff" onclick="mudaFb('${f.id}','resolvido')">✅ Resolver</button>
           </div>` : ''}
       </div>`).join('');
   } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
@@ -1946,7 +1989,7 @@ function renderOcorrencias() {
           <div class="card-acoes">
             ${o.status === 'aberta' ? `<button class="btn ghost sm" onclick="mudaOcor('${o.id}','em_analise')">🔍 Analisar</button>` : ''}
             <button class="btn ghost sm" data-oc-id="${o.id}" data-oc-resposta="${esc(o.resposta || '')}" onclick="abrirResponderOcor(this)">💬 ${o.resposta ? 'Editar resposta' : 'Responder'}</button>
-            <button class="btn sm" style="background:var(--verde);color:#fff" onclick="mudaOcor('${o.id}','resolvida')">✅ Resolver</button>
+            <button class="btn sm" style="background:var(--verde-fundo);color:#fff" onclick="mudaOcor('${o.id}','resolvida')">✅ Resolver</button>
           </div>` : ''}
       </div>`;
   }).join('');
@@ -2807,82 +2850,190 @@ async function carregarMinhaOperacao() {
       el.innerHTML = '<div class="alerta erro">Você ainda não foi vinculado a uma operação. Fale com o administrador.</div>';
       return;
     }
-    document.getElementById('op-titulo').textContent = `🚛 Minha Operação – ${esc(op.nome)}`;
+    const ehFirst = (op.tipo || 'last') === 'first';
+    document.getElementById('op-titulo').textContent =
+      `${ehFirst ? '🥇' : '🚚'} Minha Operação – ${esc(op.nome)}`;
 
-    const linhasValores = (op.valores || []).map(vl => `
-      <tr style="border-bottom:1px solid var(--border)">
-        <td style="padding:10px">🚐 ${esc(vl.perfil_veiculo)}</td>
-        <td style="padding:10px;text-align:right;color:var(--verde);font-weight:700">${vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}</td>
-        <td style="padding:10px;text-align:right">${moeda(vl.valor_diaria)}</td>
-      </tr>`).join('');
-
-    el.innerHTML = `
-      <div class="bloco" style="border-left:3px solid var(--lima)">
-        <div class="bloco-titulo">📋 Como Funciona</div>
-        <div style="display:grid;gap:10px;font-size:14px;color:var(--txt-sec)">
-          <div>📍 <strong style="color:var(--txt)">Local:</strong> ${esc(op.local || '—')}</div>
-          <div>📅 <strong style="color:var(--txt)">Escala:</strong> ${esc(op.escala || '—')}</div>
-          <div>🌅 <strong style="color:var(--txt)">Manhã:</strong> ${esc(op.horario_manha || '—')}</div>
-          <div>🌆 <strong style="color:var(--txt)">Tarde:</strong> ${esc(op.horario_tarde || '—')}</div>
-          <div>⚠️ <strong style="color:var(--txt)">SLA mínimo:</strong> ${esc(op.sla_minimo || '—')}</div>
-        </div>
-      </div>
-      <div class="bloco">
-        <div class="bloco-titulo">💰 Remuneração por Perfil</div>
-        <div style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;font-size:13px">
-            <thead><tr style="background:var(--surface);color:var(--lima)">
-              <th style="padding:10px;text-align:left;border-bottom:1px solid var(--border)">Veículo</th>
-              <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Fixo Mensal</th>
-              <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Valor Diária</th>
-            </tr></thead>
-            <tbody>${linhasValores || '<tr><td colspan="3" style="padding:14px;text-align:center;color:var(--txt-sec)">Nenhum valor cadastrado ainda.</td></tr>'}</tbody>
-          </table>
-        </div>
-      </div>
-      <div class="bloco">
-        <div class="bloco-titulo">🧮 Calculadora Rápida</div>
-        <p style="font-size:12px;color:var(--txt-sec);margin-bottom:12px">Estimativa rápida do seu ganho. O fechamento oficial é montado pelo financeiro e chega em <strong>Meu Faturamento</strong>.</p>
-        <div class="grid-2">
-          <div class="campo"><label>Perfil do veículo</label>
-            <select id="calcop-perfil" onchange="atualizarCalcOperacao()">
-              ${(op.valores || []).map(vl => `<option value="${vl.valor_diaria}">${esc(vl.perfil_veiculo)} — ${moeda(vl.valor_diaria)}/dia</option>`).join('') || '<option value="0">Nenhum valor cadastrado</option>'}
-            </select>
-          </div>
-          <div class="campo"><label>Dias trabalhados</label><input type="number" id="calcop-dias" min="0" placeholder="0" oninput="atualizarCalcOperacao()"></div>
-        </div>
-        <div class="grid-2">
-          <div class="campo"><label>Pedágio total no período (R$)</label><input type="number" id="calcop-pedagio" min="0" step="0.01" placeholder="0,00" oninput="atualizarCalcOperacao()"></div>
-          <div class="campo"><label>Você é</label>
-            <select id="calcop-pessoa" onchange="atualizarCalcOperacao()">
-              <option value="pj">Pessoa Jurídica (sem desconto)</option>
-              <option value="pf">Pessoa Física (desconto ~3% SEST/SENAT)</option>
-            </select>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px">
-          <div style="background:var(--surface);border-radius:var(--rs);padding:12px;text-align:center">
-            <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.04em">Bruto</div>
-            <div id="calcop-bruto" style="font-size:17px;font-weight:800;color:var(--txt)">R$ 0,00</div>
-          </div>
-          <div style="background:var(--surface);border-radius:var(--rs);padding:12px;text-align:center">
-            <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.04em">Desconto</div>
-            <div id="calcop-desconto" style="font-size:17px;font-weight:800;color:var(--verm)">R$ 0,00</div>
-          </div>
-          <div style="background:var(--verde-dim);border-radius:var(--rs);padding:12px;text-align:center">
-            <div style="font-size:11px;color:var(--brand-green);text-transform:uppercase;letter-spacing:.04em;font-weight:700">Líquido</div>
-            <div id="calcop-liquido" style="font-size:19px;font-weight:800;color:var(--brand-green)">R$ 0,00</div>
-          </div>
-        </div>
-      </div>
-      <div class="bloco">
-        <div class="bloco-titulo">⚠️ Regras Importantes</div>
-        <div style="font-size:13px;color:var(--txt-sec);white-space:pre-line">${esc(op.regras || 'Nenhuma regra cadastrada ainda.')}</div>
-      </div>`;
-    atualizarCalcOperacao();
+    S.minhaOperacao = op;
+    el.innerHTML = ehFirst ? montarOperacaoFirst(op) : montarOperacaoLast(op);
+    if (ehFirst) atualizarCalcFirst(); else atualizarCalcOperacao();
   } catch (e) {
     el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`;
   }
+}
+
+// ── Last: rota fixa, fixo mensal + diária por perfil de veículo ──
+function montarOperacaoLast(op) {
+  const linhasValores = (op.valores || []).map(vl => `
+    <tr style="border-bottom:1px solid var(--border)">
+      <td style="padding:10px">🚐 ${esc(vl.perfil_veiculo)}</td>
+      <td style="padding:10px;text-align:right;color:var(--verde-txt);font-weight:700">${vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}</td>
+      <td style="padding:10px;text-align:right">${moeda(vl.valor_diaria)}</td>
+    </tr>`).join('');
+
+  return `
+    ${blocoComoFunciona(op)}
+    <div class="bloco">
+      <div class="bloco-titulo">💰 Remuneração por Perfil</div>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:13px">
+          <thead><tr style="background:var(--surface);color:var(--verde-txt)">
+            <th style="padding:10px;text-align:left;border-bottom:1px solid var(--border)">Veículo</th>
+            <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Fixo Mensal</th>
+            <th style="padding:10px;text-align:right;border-bottom:1px solid var(--border)">Valor Diária</th>
+          </tr></thead>
+          <tbody>${linhasValores || '<tr><td colspan="3" style="padding:14px;text-align:center;color:var(--txt-sec)">Nenhum valor cadastrado ainda.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="bloco">
+      <div class="bloco-titulo">🧮 Calculadora Rápida</div>
+      <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px">Estimativa rápida do seu ganho. O fechamento oficial é montado pelo financeiro e chega em <strong>Meu Faturamento</strong>.</p>
+      <div class="grid-2">
+        <div class="campo"><label>Perfil do veículo</label>
+          <select id="calcop-perfil" onchange="atualizarCalcOperacao()">
+            ${(op.valores || []).map(vl => `<option value="${vl.valor_diaria}">${esc(vl.perfil_veiculo)} — ${moeda(vl.valor_diaria)}/dia</option>`).join('') || '<option value="0">Nenhum valor cadastrado</option>'}
+          </select>
+        </div>
+        <div class="campo"><label>Dias trabalhados</label><input type="number" id="calcop-dias" min="0" placeholder="0" oninput="atualizarCalcOperacao()"></div>
+      </div>
+      <div class="grid-2">
+        <div class="campo"><label>Pedágio total no período (R$)</label><input type="number" id="calcop-pedagio" min="0" step="0.01" placeholder="0,00" oninput="atualizarCalcOperacao()"></div>
+        <div class="campo"><label>Você é</label>
+          <select id="calcop-pessoa" onchange="atualizarCalcOperacao()">
+            <option value="pj">Pessoa Jurídica (sem desconto)</option>
+            <option value="pf">Pessoa Física (desconto ~3% SEST/SENAT)</option>
+          </select>
+        </div>
+      </div>
+      ${caixasResultado('calcop')}
+    </div>
+    ${blocoRegras(op)}`;
+}
+
+// ── First: coleta paga por tabela de frete, por faixa de KM ──
+// Aqui não existe diária nem fixo mensal. Mostrar "remuneração por perfil"
+// nesta tela foi o que fez o motorista que migrou continuar vendo a régua do
+// Last: os números eram do Last e não valiam nada para ele.
+function montarOperacaoFirst(op) {
+  const perfis = op.perfis || [];
+  const tabelaNome = op.tabela_frete === 'mg' ? 'Minas Gerais' : 'Demais regiões';
+  const hub = op.hub;
+  const kmMax = op.km_maximo || 1500;
+
+  return `
+    <div class="bloco" style="border-left:3px solid var(--brand-green)">
+      <div class="bloco-titulo">📍 Seus dados na operação</div>
+      <div class="op-base">
+        <div class="op-base-item">
+          <div class="op-base-r">Hub de saída</div>
+          <div class="op-base-v">${hub ? `${esc(hub.cod_hub)} · ${esc(hub.cidade_hub)}/${esc(hub.uf)}` : 'Ainda não definido'}</div>
+        </div>
+        <div class="op-base-item">
+          <div class="op-base-r">Tabela de frete</div>
+          <div class="op-base-v">${esc(tabelaNome)}</div>
+        </div>
+        <div class="op-base-item">
+          <div class="op-base-r">Forma de pagamento</div>
+          <div class="op-base-v">Frete por faixa de KM</div>
+        </div>
+        <div class="op-base-item">
+          <div class="op-base-r">Teto da tabela</div>
+          <div class="op-base-v">${kmMax} km rodados</div>
+        </div>
+      </div>
+      ${hub ? '' : `<div class="alerta aviso" style="margin-top:12px">Seu hub ainda não foi definido. Enquanto isso a tabela usada é a das demais regiões — fale com a operação para confirmar.</div>`}
+    </div>
+
+    <div class="bloco" style="border-left:3px solid var(--brand-green)">
+      <div class="bloco-titulo">💰 Como o seu frete é calculado</div>
+      <div class="first-passos">
+        <div class="first-passo"><span class="first-passo-n">1</span><div>Mede-se a distância do <strong>1º cliente até o CD</strong>.</div></div>
+        <div class="first-passo"><span class="first-passo-n">2</span><div>Esse KM é <strong>dobrado</strong> — conta ida <em>e</em> volta. 100 km de ida = 200 km rodados.</div></div>
+        <div class="first-passo"><span class="first-passo-n">3</span><div>O total cai numa <strong>faixa de KM</strong> e cruza com o <strong>perfil do seu veículo</strong> na tabela.</div></div>
+        <div class="first-passo"><span class="first-passo-n">4</span><div>O valor da tabela é o frete da coleta. Pedágio é pago à parte.</div></div>
+      </div>
+      <div class="card-acoes" style="margin-top:14px">
+        <button class="btn primario sm" onclick="abrirTabelaFrete('${op.tabela_frete === 'mg' ? 'mg' : 'geral'}')">📊 Ver a minha tabela (${esc(tabelaNome)})</button>
+        <button class="btn ghost sm" onclick="abrirTabelaFrete('${op.tabela_frete === 'mg' ? 'geral' : 'mg'}')">📊 Ver a outra tabela</button>
+      </div>
+    </div>
+
+    <div class="bloco">
+      <div class="bloco-titulo">🧮 Calculadora do Frete</div>
+      <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px">Digite o KM só da <strong>ida</strong> — o sistema dobra sozinho. É uma estimativa: o fechamento oficial é montado pelo financeiro e chega em <strong>Meu Faturamento</strong>.</p>
+      <div class="grid-2">
+        <div class="campo"><label>Perfil do veículo</label>
+          <select id="calcf-perfil" onchange="atualizarCalcFirst()">
+            ${perfis.length
+              ? perfis.map(p => `<option value="${esc(p)}"${p === op.perfil_sugerido ? ' selected' : ''}>${esc(p)}</option>`).join('')
+              : '<option value="">Tabela de frete não carregada</option>'}
+          </select>
+        </div>
+        <div class="campo"><label>KM do 1º cliente até o CD (só ida)</label>
+          <input type="number" id="calcf-km" min="0" step="0.1" placeholder="0" oninput="atualizarCalcFirst()">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="campo"><label>Quantas coletas nesse trajeto</label>
+          <input type="number" id="calcf-qtd" min="1" step="1" value="1" placeholder="1" oninput="atualizarCalcFirst()">
+        </div>
+        <div class="campo"><label>Pedágio no período (R$)</label>
+          <input type="number" id="calcf-pedagio" min="0" step="0.01" placeholder="0,00" oninput="atualizarCalcFirst()">
+        </div>
+      </div>
+      <div class="campo"><label>Você é</label>
+        <select id="calcf-pessoa" onchange="atualizarCalcFirst()">
+          <option value="pj">Pessoa Jurídica (sem desconto)</option>
+          <option value="pf">Pessoa Física (desconto ~3% SEST/SENAT)</option>
+        </select>
+      </div>
+      <div id="calcf-faixa" class="frete-previa" style="display:none"></div>
+      ${caixasResultado('calcf')}
+    </div>
+
+    ${blocoComoFunciona(op)}
+    ${blocoRegras(op)}`;
+}
+
+function blocoComoFunciona(op) {
+  return `
+    <div class="bloco" style="border-left:3px solid var(--lima)">
+      <div class="bloco-titulo">📋 Como Funciona</div>
+      <div style="display:grid;gap:10px;font-size:14px;color:var(--txt-sec)">
+        <div>📍 <strong style="color:var(--txt)">Local:</strong> ${esc(op.local || '—')}</div>
+        <div>📅 <strong style="color:var(--txt)">Escala:</strong> ${esc(op.escala || '—')}</div>
+        <div>🌅 <strong style="color:var(--txt)">Manhã:</strong> ${esc(op.horario_manha || '—')}</div>
+        <div>🌆 <strong style="color:var(--txt)">Tarde:</strong> ${esc(op.horario_tarde || '—')}</div>
+        <div>⚠️ <strong style="color:var(--txt)">SLA mínimo:</strong> ${esc(op.sla_minimo || '—')}</div>
+      </div>
+    </div>`;
+}
+
+function blocoRegras(op) {
+  return `
+    <div class="bloco">
+      <div class="bloco-titulo">⚠️ Regras Importantes</div>
+      <div style="font-size:13px;color:var(--txt-sec);white-space:pre-line">${esc(op.regras || 'Nenhuma regra cadastrada ainda.')}</div>
+    </div>`;
+}
+
+function caixasResultado(pref) {
+  return `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px">
+      <div style="background:var(--surface);border-radius:var(--rs);padding:12px;text-align:center">
+        <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Bruto</div>
+        <div id="${pref}-bruto" style="font-size:17px;font-weight:800;color:var(--txt)">R$ 0,00</div>
+      </div>
+      <div style="background:var(--surface);border-radius:var(--rs);padding:12px;text-align:center">
+        <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Desconto</div>
+        <div id="${pref}-desconto" style="font-size:17px;font-weight:800;color:var(--verm-txt)">R$ 0,00</div>
+      </div>
+      <div style="background:var(--verde-dim);border-radius:var(--rs);padding:12px;text-align:center">
+        <div style="font-size:11px;color:var(--verde-txt);text-transform:uppercase;letter-spacing:.04em;font-weight:700">Líquido</div>
+        <div id="${pref}-liquido" style="font-size:19px;font-weight:800;color:var(--verde-txt)">R$ 0,00</div>
+      </div>
+    </div>`;
 }
 
 function atualizarCalcOperacao() {
@@ -2899,6 +3050,60 @@ function atualizarCalcOperacao() {
   document.getElementById('calcop-desconto').textContent = moeda(desconto);
   document.getElementById('calcop-liquido').textContent  = moeda(liquido);
 }
+
+// Calculadora do First: a mesma conta que o backend faz, feita na tela para
+// o motorista conferir antes de o fechamento chegar. A tabela já veio junto
+// com a operação, então não precisa ir ao servidor a cada tecla.
+function atualizarCalcFirst() {
+  const caixaFaixa = document.getElementById('calcf-faixa');
+  if (!caixaFaixa) return;
+
+  const op      = S.minhaOperacao || {};
+  const perfil  = document.getElementById('calcf-perfil')?.value || '';
+  const kmIda   = parseFloat(document.getElementById('calcf-km')?.value) || 0;
+  const qtd     = Math.max(1, parseInt(document.getElementById('calcf-qtd')?.value, 10) || 1);
+  const pedagio = parseFloat(document.getElementById('calcf-pedagio')?.value) || 0;
+  const pessoa  = document.getElementById('calcf-pessoa')?.value || 'pj';
+  const kmMax   = op.km_maximo || 1500;
+  const kmTotal = Math.round(kmIda * 2 * 100) / 100;
+
+  let frete = 0;
+  if (!kmIda) {
+    caixaFaixa.style.display = 'none';
+  } else if (kmTotal > kmMax) {
+    caixaFaixa.className = 'frete-previa erro';
+    caixaFaixa.style.display = '';
+    caixaFaixa.innerHTML = `<strong>${fNum(kmTotal)} km rodados</strong> — a tabela vai até ${kmMax} km.
+      Rota acima disso é exceção: fale com a operação antes de rodar.`;
+  } else {
+    const linha = (op.frete || []).find(l =>
+      l.perfil === perfil && kmTotal >= l.km_min && kmTotal <= l.km_max);
+    if (!linha) {
+      caixaFaixa.className = 'frete-previa erro';
+      caixaFaixa.style.display = '';
+      caixaFaixa.innerHTML = `Não encontrei a faixa de <strong>${fNum(kmTotal)} km</strong> para o perfil <strong>${esc(perfil || '—')}</strong>.`;
+    } else {
+      frete = Number(linha.valor) * qtd;
+      const p4 = n => String(n).padStart(4, '0');
+      caixaFaixa.className = 'frete-previa';
+      caixaFaixa.style.display = '';
+      caixaFaixa.innerHTML = `
+        <div class="frete-previa-linha"><span>Ida</span><strong>${fNum(kmIda)} km</strong></div>
+        <div class="frete-previa-linha"><span>Ida + volta</span><strong>${fNum(kmTotal)} km</strong></div>
+        <div class="frete-previa-linha"><span>Faixa da tabela</span><strong>${p4(linha.km_min)}-${p4(linha.km_max)}</strong></div>
+        <div class="frete-previa-linha"><span>Frete por coleta (${esc(perfil)})</span><strong>${moeda(linha.valor)}</strong></div>
+        ${qtd > 1 ? `<div class="frete-previa-linha"><span>× ${qtd} coletas</span><strong>${moeda(frete)}</strong></div>` : ''}`;
+    }
+  }
+
+  const bruto    = frete + pedagio;
+  const desconto = pessoa === 'pf' ? bruto * 0.03 : 0;
+  document.getElementById('calcf-bruto').textContent    = moeda(bruto);
+  document.getElementById('calcf-desconto').textContent = moeda(desconto);
+  document.getElementById('calcf-liquido').textContent  = moeda(bruto - desconto);
+}
+
+const fNum = n => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 // ── FATURAMENTO ────────────────────────────────────────────
 // O fluxo virou de lado: quem monta o fechamento agora é o financeiro. O
 // motorista RECEBE, confere linha a linha e, se discordar, devolve com o valor
@@ -2981,7 +3186,7 @@ async function carregarMeuFaturamento() {
               <div class="card-sub">${f.periodo_inicio ? fData(f.periodo_inicio) + ' a ' + fData(f.periodo_fim) : 'período não informado'} · ${f.qtd_itens} rota(s)</div>
             </div>
             <div style="text-align:right">
-              <div style="font-size:17px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+              <div style="font-size:17px;font-weight:800;color:var(--verde-txt)">${moeda(f.valor_total)}</div>
               <span class="badge ${f.status}">${lFechStatus(f.status)}</span>
             </div>
           </div>
@@ -3039,7 +3244,7 @@ function corpoDoFechamentoMotorista(f) {
       </div>
       <div style="text-align:right">
         <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em">Total</div>
-        <div style="font-size:24px;font-weight:800;color:var(--lima)">${moeda(f.valor_total)}</div>
+        <div style="font-size:24px;font-weight:800;color:var(--verde-txt)">${moeda(f.valor_total)}</div>
       </div>
     </div>
 
@@ -3095,7 +3300,162 @@ function corpoDoFechamentoMotorista(f) {
             </tr>`).join('')}
         </tbody>
       </table>
+    </div>
+
+    ${blocoAnexosFechamento(f)}`;
+}
+
+// ── Comprovantes: a prova fica junto do valor discutido ──
+// Antes o motorista discordava de um pedágio e mandava a foto do cupom por
+// WhatsApp; quando o financeiro ia analisar, a foto já tinha se perdido na
+// conversa. Aqui ela fica presa ao fechamento, dos dois lados à vista.
+const ICONE_ANEXO = {
+  pedagio: '🛣️', abastecimento: '⛽', manutencao: '🔧',
+  nota: '🧾', recibo: '📄', foto: '📷', outro: '📎',
+};
+const ROTULO_ANEXO = {
+  pedagio: 'Pedágio', abastecimento: 'Abastecimento', manutencao: 'Manutenção',
+  nota: 'Nota fiscal', recibo: 'Recibo', foto: 'Foto', outro: 'Outro',
+};
+
+function blocoAnexosFechamento(f) {
+  const anexos = f.anexos || [];
+  const podeAnexar = ['enviado', 'em_analise', 'contestado'].includes(f.status);
+  const souMotorista = S.user?.perfil === 'motorista';
+
+  return `
+    <div class="bloco" style="margin-top:14px">
+      <div class="bloco-titulo">📎 Comprovantes${anexos.length ? ` <span>(${anexos.length})</span>` : ''}</div>
+      <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:4px">
+        ${souMotorista
+          ? 'Anexe aqui o cupom de pedágio, a nota do abastecimento ou a foto que comprova o que você está apontando. Imagem ou PDF, até 5MB cada.'
+          : 'Comprovantes anexados a este fechamento.'}
+      </p>
+      <div class="anexos-lista" id="anexos-lista">
+        ${anexos.length ? anexos.map(a => `
+          <div class="anexo-item">
+            <div class="anexo-ic">${ICONE_ANEXO[a.tipo] || '📎'}</div>
+            <div class="anexo-txt">
+              <div class="anexo-nome">${esc(a.descricao || a.nome_arquivo || ROTULO_ANEXO[a.tipo] || 'Comprovante')}</div>
+              <div class="anexo-sub">${esc(ROTULO_ANEXO[a.tipo] || 'Outro')} · ${a.enviado_por === 'motorista' ? 'enviado por você' : 'enviado pelo escritório'} · ${fDataH(a.criado_em)}</div>
+            </div>
+            <div class="anexo-acoes">
+              <button class="btn ghost sm" onclick="verAnexoFechamento('${a.id}')">👁️ Ver</button>
+              ${podeAnexar && (!souMotorista || a.enviado_por === 'motorista')
+                ? `<button class="btn ghost sm" onclick="removerAnexoFechamento('${a.id}')">🗑️</button>` : ''}
+            </div>
+          </div>`).join('')
+        : '<p style="font-size:13px;color:var(--txt-sec)">Nenhum comprovante anexado ainda.</p>'}
+      </div>
+      ${podeAnexar ? `
+        <div class="card-acoes" style="margin-top:12px">
+          <button class="btn outline sm" onclick="abrirAnexoFechamento()">📎 Anexar comprovante</button>
+        </div>` : ''}
     </div>`;
+}
+
+let anexoFechamentoArquivo = null;
+
+function abrirAnexoFechamento() {
+  anexoFechamentoArquivo = null;
+  v('man-tipo').value = 'pedagio';
+  v('man-desc').value = '';
+  v('man-arq').value  = '';
+  document.getElementById('man-arq-nome').textContent = 'Clique ou arraste um arquivo aqui';
+  document.getElementById('drop-man-arq').classList.remove('preenchido');
+  document.getElementById('man-erro').style.display = 'none';
+  abrirModal('m-anexo-fech');
+}
+
+function prepararAnexoFechamento(input) {
+  const arq = input.files[0];
+  if (!arq) { anexoFechamentoArquivo = null; return; }
+  if (arq.size > 5 * 1024 * 1024) {
+    toast('erro', 'Arquivo muito grande (máx. 5MB).');
+    input.value = '';
+    anexoFechamentoArquivo = null;
+    return;
+  }
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    anexoFechamentoArquivo = { dados: leitor.result, nome: arq.name };
+    document.getElementById('man-arq-nome').textContent = arq.name;
+    document.getElementById('drop-man-arq').classList.add('preenchido');
+  };
+  leitor.readAsDataURL(arq);
+}
+
+async function salvarAnexoFechamento() {
+  const erroEl = document.getElementById('man-erro');
+  erroEl.style.display = 'none';
+  if (!anexoFechamentoArquivo) {
+    erroEl.textContent = 'Escolha o arquivo do comprovante.';
+    erroEl.style.display = '';
+    return;
+  }
+  try {
+    await API.anexarComprovante(idDoFechamentoNaTela(), {
+      tipo:         v('man-tipo').value,
+      descricao:    v('man-desc').value.trim(),
+      nome_arquivo: anexoFechamentoArquivo.nome,
+      arquivo:      anexoFechamentoArquivo.dados,
+    });
+    fechar('m-anexo-fech');
+    toast('ok', 'Comprovante anexado!');
+    await recarregarAnexos();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
+}
+
+// O mesmo bloco aparece nos dois lados: no modal do motorista e no do
+// financeiro. Qual dos dois está aberto decide de quem é o id.
+function idDoFechamentoNaTela() {
+  const abertoMotorista = document.getElementById('m-meu-fech')?.style.display !== 'none';
+  return abertoMotorista ? fechamentoAbertoId : (fechamentoEmEdicao || fechamentoAbertoId);
+}
+
+// Recarrega só o bloco de anexos: reabrir o fechamento inteiro faria a tela
+// piscar e perderia a rolagem de quem está conferindo linha a linha.
+async function recarregarAnexos() {
+  try {
+    const id = idDoFechamentoNaTela();
+    if (!id) return;
+    const f = await API.fechamento(id);
+    if (S.user?.perfil === 'motorista') S.fechamentoAberto = f; else S.fechamentoEdicao = f;
+    const bloco = document.getElementById('anexos-lista')?.closest('.bloco');
+    if (bloco) bloco.outerHTML = blocoAnexosFechamento(f);
+  } catch { /* a lista continua como estava; o anexo já foi salvo */ }
+}
+
+async function verAnexoFechamento(id) {
+  pStart();
+  try {
+    const a = await API.anexoFech(id);
+    const janela = window.open('', '_blank');
+    if (!janela) { toast('erro', 'Libere as janelas pop-up para ver o comprovante.'); return; }
+    const titulo = esc(a.descricao || a.nome_arquivo || 'Comprovante');
+    const ehPdf = String(a.arquivo).startsWith('data:application/pdf');
+    janela.document.write(`<!doctype html><meta charset="utf-8"><title>${titulo}</title>
+      <style>body{margin:0;background:#0B1120;display:flex;align-items:center;justify-content:center;min-height:100vh}
+        img{max-width:100%;max-height:100vh}iframe{border:0;width:100vw;height:100vh}</style>
+      ${ehPdf ? `<iframe src="${a.arquivo}"></iframe>` : `<img src="${a.arquivo}" alt="${titulo}">`}`);
+    janela.document.close();
+  } catch (e) { toast('erro', e.message); }
+  finally { pEnd(); }
+}
+
+function removerAnexoFechamento(id) {
+  confirmarAcao({
+    titulo: 'Remover este comprovante?',
+    texto: 'Ele sai do fechamento e quem for analisar não vai mais vê-lo.',
+    icone: '🗑️', textoOk: 'Remover', perigo: true,
+    aoConfirmar: async () => {
+      try {
+        await API.removerAnexoFech(id);
+        toast('ok', 'Comprovante removido.');
+        await recarregarAnexos();
+      } catch (e) { toast('erro', e.message); }
+    }
+  });
 }
 
 const rotuloCampoAjuste = c =>
@@ -3243,7 +3603,7 @@ async function carregarMeusDescontos() {
             <div class="card-sub">${esc(d.descricao)}</div>
           </div>
           <div style="text-align:right">
-            <div style="font-weight:800;color:var(--verm)">− ${moeda(d.valor)}</div>
+            <div style="font-weight:800;color:var(--verm-txt)">− ${moeda(d.valor)}</div>
             <span class="badge ${d.status}">${lStatusDesconto(d.status)}</span>
           </div>
         </div>
@@ -3403,7 +3763,7 @@ function renderEdicaoFaturamento(f) {
       <div class="bloco-titulo" style="margin:0">Rotas (${f.itens.length})</div>
       <div style="text-align:right">
         <div style="font-size:11px;color:var(--txt-sec);text-transform:uppercase;letter-spacing:.05em">Total</div>
-        <div style="font-size:22px;font-weight:800;color:var(--lima)" id="mef-total">${moeda(f.valor_total)}</div>
+        <div style="font-size:22px;font-weight:800;color:var(--verde-txt)" id="mef-total">${moeda(f.valor_total)}</div>
       </div>
     </div>
 
@@ -3451,11 +3811,13 @@ function renderEdicaoFaturamento(f) {
             ${a.status === 'aberto' ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn ghost sm" onclick="responderAjuste('${jsStr(a.id)}','recusado')">Recusar</button>
-                <button class="btn sm" style="background:var(--verde);color:#fff" onclick="responderAjuste('${jsStr(a.id)}','aceito')">Aceitar</button>
+                <button class="btn sm" style="background:var(--verde-fundo);color:#fff" onclick="responderAjuste('${jsStr(a.id)}','aceito')">Aceitar</button>
               </div>`
               : `<span class="badge ${a.status === 'aceito' ? 'aprovado' : 'reprovado'}">${a.status === 'aceito' ? 'Aceito' : 'Recusado'}</span>`}
           </div>`).join('')}
       </div>` : ''}
+
+    ${f.status === 'rascunho' ? '' : blocoAnexosFechamento(f)}
 
     <div id="mef-erro" class="alerta erro" style="display:none;margin-top:12px"></div>`;
 
@@ -3826,7 +4188,7 @@ function renderDescontosAdmin() {
           <div class="card-sub">${esc(d.descricao)}</div>
         </div>
         <div style="text-align:right">
-          <div style="font-weight:800;color:var(--verm)">− ${moeda(d.valor)}</div>
+          <div style="font-weight:800;color:var(--verm-txt)">− ${moeda(d.valor)}</div>
           <span class="badge ${d.status}">${lStatusDesconto(d.status)}</span>
         </div>
       </div>
@@ -4202,7 +4564,7 @@ function blocoFluxoPagamento(modo) {
         <div>
           <div class="sub-titulo">💵 Adiantamento semanal (opcional)</div>
           <div style="font-size:13px;color:var(--txt-sec);line-height:1.7">
-            Até <strong style="color:var(--brand-green);font-size:19px">80%</strong> do valor a receber.<br>
+            Até <strong style="color:var(--verde-txt);font-size:19px">80%</strong> do valor a receber.<br>
             Solicitação opcional, de acordo com o perfil do parceiro.<br>
             Valor disponível mediante análise e liberação.<br>
             Ajuda no fluxo de caixa para o dia a dia.
@@ -4277,7 +4639,7 @@ function blocoEpis() {
       <div class="bloco-titulo">🦺 Guia de segurança no trabalho</div>
       <div class="grid-2">
         <div>
-          <div class="sub-titulo" style="color:var(--brand-green)">✅ EPIs obrigatórios</div>
+          <div class="sub-titulo" style="color:var(--verde-txt)">✅ EPIs obrigatórios</div>
           <ul class="pol-lista">
             <li>Proteção de mão — luva Cut Oil 10.19.041.41 (CA 36606)</li>
             <li>Proteção de pé — bota Safetline (CA 7589)</li>
@@ -4594,7 +4956,7 @@ async function carregarStatusTreinoLogistic() {
           <i data-lucide="camera"></i>
           <div class="upload-drop-txt" id="treino-logistic-nome">Clique ou arraste a foto do comprovante</div>
         </div>
-        <button class="btn sm" style="background:var(--verm);color:#fff;margin-top:10px" onclick="enviarFotoTreinoLogistic()" id="btn-enviar-treino-logistic" disabled>Enviar comprovante</button>
+        <button class="btn sm" style="background:var(--verm-fundo);color:#fff;margin-top:10px" onclick="enviarFotoTreinoLogistic()" id="btn-enviar-treino-logistic" disabled>Enviar comprovante</button>
         <div id="treino-logistic-erro" class="alerta erro" style="display:none;margin-top:10px"></div>`;
       configurarDropzone('drop-treino-logistic', 'treino-logistic-input');
     }
@@ -5054,7 +5416,7 @@ async function carregarCartaoMot() {
       <span class="badge ${status_cartao}" style="margin-bottom:8px">${lCartao(status_cartao)}</span>
       ${passos}
       <div style="display:flex;gap:10px;align-items:flex-start;background:var(--verde-dim);border-left:3px solid var(--brand-green);border-radius:0 var(--rs) var(--rs) 0;padding:12px 14px;margin-bottom:4px">
-        <i data-lucide="clock" style="width:16px;height:16px;color:var(--brand-green);flex-shrink:0;margin-top:1px"></i>
+        <i data-lucide="clock" style="width:16px;height:16px;color:var(--verde-txt);flex-shrink:0;margin-top:1px"></i>
         <div style="font-size:12.5px;color:var(--txt);line-height:1.5">O prazo para receber o cartão é de no máximo <strong>10 dias</strong>. Em caso de imprevisto, você será notificado.</div>
       </div>
       ${obs_cartao ? `<div class="alerta ok" style="margin-top:10px">${esc(obs_cartao)}</div>` : ''}
@@ -5162,7 +5524,7 @@ function renderTreinamentosAdmin(dados, termo = '') {
         })}
         <div style="margin-top:8px">
           <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--txt-sec);margin-bottom:4px">
-            <span>${m.modulos_vistos} de ${total} módulos</span><span style="font-weight:700;color:var(--brand-green)">${pct}%</span>
+            <span>${m.modulos_vistos} de ${total} módulos</span><span style="font-weight:700;color:var(--verde-txt)">${pct}%</span>
           </div>
           <div class="treino-progresso-trilha"><div class="treino-progresso-preenchido" style="width:${pct}%"></div></div>
         </div>
@@ -5867,7 +6229,7 @@ function blocoComprovante({ titulo, foto, enviadoEm, status, obs, acao, id, nome
     <div class="comprov-acoes">
       <span class="tag ${st.cls}">${st.txt}</span>
       ${podeAvaliar ? `
-        <button class="btn sm" style="background:var(--verde);color:#fff"
+        <button class="btn sm" style="background:var(--verde-fundo);color:#fff"
                 onclick="event.stopPropagation();${acao}('${id}','aprovado','${jsStr(nome)}')">✅ Aprovar</button>
         <button class="btn ghost sm"
                 onclick="event.stopPropagation();${acao}('${id}','reprovado','${jsStr(nome)}')">❌ Reprovar</button>` : ''}
