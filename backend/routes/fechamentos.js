@@ -8,6 +8,7 @@ const seg = require('../lib/seguranca');
 const { podeVerCompleto } = require('../lib/acesso');
 const frete = require('../lib/frete');
 const notif = require('../lib/notificacoes');
+const indicacoes = require('../lib/indicacoes');
 
 // Quem é o motorista, do ponto de vista do pagamento: em que operação ele
 // está, se é Last ou First, e (no First) de que hub ele sai.
@@ -99,6 +100,7 @@ router.get('/operacoes/minha', autenticar, async (req, res) => {
       op.hub = mot.cod_hub ? { cod_hub: mot.cod_hub, cidade_hub: mot.cidade_hub, uf: mot.uf } : null;
       op.tabela_frete = frete.tabelaDoUf(mot.uf);
       op.km_maximo    = frete.KM_MAXIMO;
+      op.total_hubs   = (await one('SELECT COUNT(*)::int AS n FROM hubs_first WHERE ativo = true'))?.n || 0;
       op.perfis       = await frete.perfisDisponiveis(op.tabela_frete);
       op.frete        = await frete.tabelaCompleta(op.tabela_frete);
       op.perfil_sugerido = frete.perfilDoVeiculo(mot.tipo_veiculo, op.perfis);
@@ -1149,6 +1151,11 @@ router.patch('/fechamentos/:id/status', autenticar, exigir('fechamentos'), async
       }
     }
 
+    // Pago → se este motorista veio por indicação e é o primeiro fechamento
+    // pago dele, a bonificação de quem o trouxe fica liberada. É aqui que a
+    // regra fecha: cadastro aprovado + rodou de verdade.
+    if (status === 'pago') await indicacoes.aoPagarFechamento(atualizado.id);
+
     res.json(atualizado);
   } catch (e) {
     console.error('PATCH /fechamentos/:id/status:', e.message);
@@ -1178,8 +1185,11 @@ router.get('/descontos', autenticar, exigirLeituraDinheiro, async (req, res) => 
 
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
     const lista = await all(
+      // O comprovante fica fora da listagem pelo mesmo motivo das ocorrências:
+      // são MB de base64 por linha para desenhar uma lista de valores.
       `SELECT d.id, d.id_motorista, d.id_fechamento, d.tipo, d.descricao, d.valor::float,
-              d.data_ref::text, d.quinzena, d.comprovante, d.status, d.contestacao,
+              d.data_ref::text, d.quinzena, d.status, d.contestacao,
+              (d.comprovante IS NOT NULL) AS tem_comprovante,
               d.contestado_em::text, d.resposta, d.respondido_em::text, d.criado_em::text,
               m.nome AS motorista_nome, u.nome AS criado_por_nome,
               o.nome AS operacao_nome, COALESCE(o.tipo,'last') AS operacao_tipo
@@ -1195,6 +1205,22 @@ router.get('/descontos', autenticar, exigirLeituraDinheiro, async (req, res) => 
     res.json({ total, descontos: lista });
   } catch (e) {
     console.error('GET /descontos:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/descontos/:id/comprovante — o arquivo, sob demanda
+router.get('/descontos/:id/comprovante', autenticar, exigirLeituraDinheiro, async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    const d = await one('SELECT id_motorista, status, comprovante FROM descontos WHERE id = $1', [req.params.id]);
+    if (!d || !d.comprovante) return res.status(404).json({ erro: 'Comprovante não encontrado.' });
+    if (req.user.perfil === 'motorista' && (d.id_motorista !== req.user.id || d.status === 'cancelado')) {
+      return res.status(404).json({ erro: 'Comprovante não encontrado.' });
+    }
+    res.json({ comprovante: d.comprovante });
+  } catch (e) {
+    console.error('GET /descontos/:id/comprovante:', e.message);
     res.status(500).json({ erro: e.message });
   }
 });

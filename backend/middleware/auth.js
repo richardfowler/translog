@@ -106,18 +106,29 @@ const suporteMotorista = adminOuOperador;
 // ── Auditoria ─────────────────────────────────────────────
 // Registrar quem viu ou mudou dado sensível. Nunca derruba a requisição:
 // falhar o log não pode impedir o trabalho de quem está usando o sistema.
-async function auditar(req, acao, { alvo_tipo = null, alvo_id = null, detalhe = null } = {}) {
+// `ator` existe para o login: naquele instante ainda não há req.user, e a
+// forma que se usava era `auditar({ ...req, user }, ...)`. Espalhar um req do
+// Express NÃO copia `headers` (é acessor de protótipo no Node moderno), então
+// a linha do IP explodia e o catch engolia — na prática NENHUM login, troca de
+// senha por 2FA ou registro de dispositivo estava sendo auditado. Passe o
+// req de verdade e diga quem é o ator aqui.
+async function auditar(req, acao, { alvo_tipo = null, alvo_id = null, detalhe = null, ator = null } = {}) {
   try {
+    const quem = ator || req?.user || null;
+    const cabecalhos = req?.headers || {};
+    const ip = String(cabecalhos['x-forwarded-for'] || req?.ip || '')
+      .split(',')[0].trim().slice(0, 64);
     await run(
       `INSERT INTO auditoria (ator_id, ator_nome, ator_perfil, acao, alvo_tipo, alvo_id, detalhe, ip)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [
-        req.user?.id || null, req.user?.nome || null, req.user?.perfil || null,
-        acao, alvo_tipo, alvo_id, detalhe,
-        (req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim().slice(0, 64),
-      ]
+      [quem?.id || null, quem?.nome || null, quem?.perfil || null,
+       acao, alvo_tipo, alvo_id, detalhe, ip]
     );
-  } catch { /* auditoria é best-effort */ }
+  } catch (e) {
+    // Auditoria é best-effort para não derrubar a ação do usuário — mas
+    // falha calada foi exatamente o que escondeu o problema acima.
+    console.error('auditoria falhou:', acao, '-', e.message);
+  }
 }
 
 module.exports = {

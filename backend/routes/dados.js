@@ -362,9 +362,20 @@ router.post('/notificacoes/lidas', autenticar, async (req, res) => {
 // ════════════════════════════════════
 router.get('/hubs-first', autenticar, async (req, res) => {
   try {
+    // O escritório precisa ver a malha inteira do First — as 48 regiões, qual
+    // tabela de frete vale em cada uma e quantos motoristas saem de lá. O
+    // motorista só precisa da lista para escolher; contagem de gente não é
+    // assunto dele.
+    const detalhado = req.user.perfil !== 'motorista';
     res.json(await all(
-      `SELECT id, cod_hub, cidade_hub, uf FROM hubs_first WHERE ativo = true
-        ORDER BY (uf = 'GERAL'), uf, cidade_hub, cod_hub`
+      `SELECT h.id, h.cod_hub, h.cidade_hub, h.uf,
+              CASE WHEN h.uf = 'MG' THEN 'mg' ELSE 'geral' END AS tabela_frete
+              ${detalhado ? `,
+              (SELECT COUNT(*)::int FROM motoristas m
+                WHERE m.id_hub_first = h.id AND m.status <> 'inativo') AS motoristas` : ''}
+         FROM hubs_first h
+        WHERE h.ativo = true
+        ORDER BY (h.uf = 'GERAL'), h.uf, h.cidade_hub, h.cod_hub`
     ));
   } catch (e) {
     console.error('GET /hubs-first:', e.message);
@@ -443,9 +454,15 @@ router.get('/ocorrencias', autenticar, async (req, res) => {
     if (TIPOS_OCOR.includes(tipo))       { params.push(tipo);        conds.push(`o.tipo = $${params.length}`); }
     if (GRAVIDADES.includes(gravidade))  { params.push(gravidade);   conds.push(`o.gravidade = $${params.length}`); }
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+    // A foto NÃO vem na listagem. Vinha, e cada ocorrência arrastava alguns MB
+    // de base64: 300 ocorrências viravam uma resposta de centenas de MB para
+    // desenhar uma lista onde a foto é uma miniatura. Agora a lista diz que
+    // existe foto e o tamanho dela; o conteúdo sai em /ocorrencias/:id/foto,
+    // só quando alguém clica.
     const dados = await all(
       `SELECT o.id, o.id_motorista, o.id_rota, o.tipo, o.gravidade,
-              o.data_ocorrencia::text, o.local, o.descricao, o.foto, o.status,
+              o.data_ocorrencia::text, o.local, o.descricao, o.status,
+              (o.foto IS NOT NULL) AS tem_foto, LENGTH(o.foto) AS foto_bytes,
               o.resposta, o.respondido_em::text, o.criado_em::text,
               m.nome AS motorista_nome,
               r.origem AS rota_origem, r.destino AS rota_destino, r.data_viagem::text AS rota_data,
@@ -464,6 +481,22 @@ router.get('/ocorrencias', autenticar, async (req, res) => {
     res.json(dados);
   } catch (e) {
     console.error('GET /ocorrencias:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/ocorrencias/:id/foto — a foto, só quando pedem
+router.get('/ocorrencias/:id/foto', autenticar, async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+    const o = await one('SELECT id_motorista, foto FROM ocorrencias WHERE id = $1', [req.params.id]);
+    if (!o || !o.foto) return res.status(404).json({ erro: 'Foto não encontrada.' });
+    if (req.user.perfil === 'motorista' && o.id_motorista !== req.user.id) {
+      return res.status(404).json({ erro: 'Foto não encontrada.' });
+    }
+    res.json({ foto: o.foto });
+  } catch (e) {
+    console.error('GET /ocorrencias/:id/foto:', e.message);
     res.status(500).json({ erro: e.message });
   }
 });

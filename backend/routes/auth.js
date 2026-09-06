@@ -9,6 +9,7 @@ const {
 const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
 const { permissoesDe, exigir } = require('../lib/permissoes');
+const indicacoes = require('../lib/indicacoes');
 
 // Microsoft Azure AD config (opcional — só ativa se as env vars existirem)
 const MS_CLIENT_ID     = process.env.MS_CLIENT_ID;
@@ -46,9 +47,20 @@ function minutosRestantes(ate) {
 
 // ── Dispositivos confiáveis ───────────────────────────────
 // Depois de acertar o código uma vez, o navegador guarda um token e passa a
-// pular a verificação por 30 dias — desde que continue sendo o MESMO navegador
-// e o MESMO IP. Amarrar só no IP seria cômodo e furado: todo mundo do escritório
-// sai pelo mesmo endereço, então bastaria alguém saber a senha de um colega.
+// pular a verificação por 30 dias.
+//
+// A primeira versão exigia também o MESMO IP, e foi um erro: o motorista sai
+// do 4G e entra no wi-fi do CD, a operadora troca o IP dele sozinha, o
+// escritório reconecta o roteador — em todos esses casos o IP muda sem que o
+// aparelho tenha mudado, e o sistema pedia o código de novo no mesmo celular
+// dias depois. Prometia 30 dias e cobrava toda semana.
+//
+// Quem prova a identidade aqui é o TOKEN: 32 bytes aleatórios, guardados só
+// como hash, entregues uma única vez àquele navegador. O IP nunca foi o que
+// segurava a porta. O que fica no lugar dele é o par navegador+sistema
+// (Chrome no Android), que não muda de rede para rede: se o token vazar e for
+// usado de outro tipo de aparelho, cai no 2FA como antes. A troca de IP passa
+// a ser registrada na auditoria em vez de barrar o acesso.
 const DIAS_CONFIANCA = Number(process.env.DIAS_DISPOSITIVO_CONFIAVEL) || 30;
 
 function ipDaRequisicao(req) {
@@ -73,14 +85,39 @@ async function dispositivoConfiavel(req, dono, tipo) {
   const token = req.body?.dispositivo;
   if (!token) return null;
   const d = await one(
-    `SELECT id, ip FROM dispositivos_confiaveis
+    `SELECT id, ip, apelido FROM dispositivos_confiaveis
       WHERE token_hash = $1 AND dono_id = $2 AND dono_tipo = $3 AND expira_em > NOW()`,
     [seg.hashToken(token), dono.id, tipo]
   );
   if (!d) return null;
-  // O IP mudou (trocou de rede, saiu do escritório): pede o código de novo.
-  if (d.ip !== ipDaRequisicao(req)) return null;
-  await run('UPDATE dispositivos_confiaveis SET ultimo_uso = NOW() WHERE id = $1', [d.id]);
+
+  // Mudou o tipo de aparelho (era Chrome no Android, chegou Safari no Mac):
+  // token copiado para outro lugar. Aí sim, código de novo.
+  const agora = apelidoDoDispositivo(req);
+  if (d.apelido && d.apelido !== agora) {
+    await auditar(req, 'dispositivo_confiavel_recusado',
+      { ator: { id: dono.id, nome: dono.nome, perfil: tipo },
+        alvo_tipo: tipo, alvo_id: dono.id, detalhe: `token de "${d.apelido}" usado em "${agora}"` });
+    return null;
+  }
+
+  const ipAgora = ipDaRequisicao(req);
+  if (d.ip !== ipAgora) {
+    // Trocar de rede é rotina, não invasão: registra e segue.
+    await auditar(req, 'dispositivo_confiavel_novo_ip',
+      { ator: { id: dono.id, nome: dono.nome, perfil: tipo },
+        alvo_tipo: tipo, alvo_id: dono.id, detalhe: `${d.ip} → ${ipAgora}` });
+  }
+  // Renova a janela a cada uso: "não pedir de novo neste computador" quer
+  // dizer isso mesmo. Quem some por 30 dias volta a verificar; quem usa
+  // todo dia não é interrompido no meio do expediente.
+  await run(
+    `UPDATE dispositivos_confiaveis
+        SET ultimo_uso = NOW(), ip = $2,
+            expira_em = NOW() + ($3 || ' days')::interval
+      WHERE id = $1`,
+    [d.id, ipAgora, String(DIAS_CONFIANCA)]
+  );
   return d;
 }
 
@@ -115,8 +152,13 @@ router.post('/login', async (req, res) => {
       // Motorista entra por e-mail ou CPF. O CPF agora vive cifrado, então a
       // busca é pelo índice cego (HMAC), não pelo número em claro.
       tabela = 'motoristas';
+      // Colunas nomeadas de propósito: o SELECT * daqui arrastava também as
+      // fotos do cartão e do treinamento — vários MB de base64 lidos do banco
+      // a cada tentativa de login, sem que nada disso fosse usado.
       dono = await one(
-        `SELECT * FROM motoristas
+        `SELECT id, nome, email, senha_hash, status, totp_ativo, totp_segredo,
+                tutorial_visto, bloqueado_ate, tentativas_falhas, token_versao
+           FROM motoristas
           WHERE (email = $1 OR cpf_hash = $2 OR cpf = $3) AND status <> 'inativo'`,
         [entrada, entradaCpf ? seg.indice(entradaCpf) : null, entradaCpf || null]
       );
@@ -178,7 +220,7 @@ async function concluirLogin(req, dono, tabela) {
     permissoes: permissoesDe(perfil),
   };
   if (tipo === 'motorista') usuario.status = dono.status;
-  await auditar({ ...req, user: usuario }, 'login', { alvo_tipo: tipo, alvo_id: dono.id });
+  await auditar(req, 'login', { ator: usuario, alvo_tipo: tipo, alvo_id: dono.id });
   return { token: emitirToken(dono, tipo), usuario };
 }
 
@@ -210,8 +252,9 @@ router.post('/login/2fa', async (req, res) => {
       if (rec) {
         await run('UPDATE totp_recuperacao SET usado_em = NOW() WHERE id = $1', [rec.id]);
         valido = true;
-        await auditar({ ...req, user: { id: dono.id, nome: dono.nome, perfil: parcial.tipo } },
-          '2fa_codigo_recuperacao_usado', { alvo_tipo: parcial.tipo, alvo_id: dono.id });
+        await auditar(req, '2fa_codigo_recuperacao_usado',
+          { ator: { id: dono.id, nome: dono.nome, perfil: parcial.tipo },
+            alvo_tipo: parcial.tipo, alvo_id: dono.id });
       }
     }
 
@@ -226,8 +269,9 @@ router.post('/login/2fa', async (req, res) => {
     // "Não pedir de novo neste computador" — marcado por padrão na tela.
     if (req.body.lembrar !== false) {
       resposta.dispositivo = await registrarDispositivo(req, dono, parcial.tipo);
-      await auditar({ ...req, user: resposta.usuario }, 'dispositivo_confiavel_registrado',
-        { alvo_tipo: parcial.tipo, alvo_id: dono.id, detalhe: apelidoDoDispositivo(req) });
+      await auditar(req, 'dispositivo_confiavel_registrado',
+        { ator: resposta.usuario, alvo_tipo: parcial.tipo, alvo_id: dono.id,
+          detalhe: apelidoDoDispositivo(req) });
     }
     res.json(resposta);
   } catch (e) {
@@ -754,19 +798,31 @@ router.post('/convidar-motorista', autenticar, exigir('motoristas'), async (req,
       if (!op) return res.status(400).json({ erro: 'Operação não encontrada.' });
     }
 
+    // O convite pode já nascer amarrado a quem indicou: quando o motorista
+    // avisa "mandei o fulano", o escritório gera o link com o código dele e
+    // o vínculo não depende de o indicado lembrar de digitar nada.
+    let codigoInd = null;
+    if (req.body?.codigo_indicacao) {
+      const indicador = await indicacoes.indicadorDoCodigo(req.body.codigo_indicacao);
+      if (!indicador) return res.status(400).json({ erro: 'Código de indicação não encontrado.' });
+      codigoInd = String(req.body.codigo_indicacao).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+
     const token  = seg.gerarToken(32);
     const expira = new Date(Date.now() + 7 * 24 * 3600 * 1000);   // 7 dias
     const conv = await one(
-      `INSERT INTO convites_motorista (token_hash, id_operacao, observacao, criado_por, expira_em)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id, expira_em`,
-      [seg.hashToken(token), id_operacao || null, val.limpar(observacao || '').slice(0, 200) || null, req.user.id, expira]
+      `INSERT INTO convites_motorista (token_hash, id_operacao, observacao, criado_por, expira_em, codigo_indicacao)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, expira_em`,
+      [seg.hashToken(token), id_operacao || null, val.limpar(observacao || '').slice(0, 200) || null,
+       req.user.id, expira, codigoInd]
     );
 
     await auditar(req, 'convite_motorista_gerado', { alvo_tipo: 'motorista', detalhe: observacao || '—' });
     res.json({
       id: conv.id,
-      link: `${URL_BASE(req)}/cadastro-motorista?token=${token}`,
+      link: `${URL_BASE(req)}/cadastro-motorista?token=${token}${codigoInd ? `&indicacao=${codigoInd}` : ''}`,
       expira_em: conv.expira_em,
+      codigo_indicacao: codigoInd,
     });
   } catch (e) {
     console.error('convidar-motorista:', e.message);
@@ -880,6 +936,16 @@ router.post('/registrar-motorista', async (req, res) => {
     }
 
     await run('UPDATE convites_motorista SET usado = true, id_motorista = $1, usado_em = NOW() WHERE id = $2', [m.id, conv.id]);
+
+    // Todo motorista sai do cadastro já com o código dele — é o que ele vai
+    // passar adiante. E se ele mesmo veio indicado, o vínculo nasce aqui:
+    // depois ninguém consegue provar quem chamou quem.
+    await indicacoes.codigoDe(m.id);
+    await indicacoes.registrarCadastro({
+      idIndicado: m.id,
+      codigo: req.body.codigo_indicacao || conv.codigo_indicacao || null,
+      origem: req.body.codigo_indicacao ? 'codigo' : 'link',
+    });
 
     res.status(201).json({
       token: emitirToken({ ...m, perfil: 'motorista' }, 'motorista'),

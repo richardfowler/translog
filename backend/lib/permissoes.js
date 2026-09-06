@@ -30,6 +30,11 @@ const MATRIZ = {
   espelhos:          ['admin', 'colaborador'],
   tabela_valores:    ['admin', 'colaborador'],
   operacoes_valores: ['admin', 'colaborador'],
+  // Indicação é bonificação, então liberar e pagar é dinheiro: fica com quem
+  // já cuida do resto. O operador consulta para responder ao motorista que
+  // pergunta "e a minha indicação?", mas não decide nada.
+  indicacoes:        ['admin', 'colaborador'],
+  indicacoes_ver:    ['admin', 'colaborador', 'operador'],
 
   // ── Administração ───────────────────────────────────────
   usuarios:          ['admin'],

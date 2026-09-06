@@ -7,6 +7,7 @@ const val = require('../lib/validacao');
 const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
 const { exigir } = require('../lib/permissoes');
 const notif = require('../lib/notificacoes');
+const indicacoes = require('../lib/indicacoes');
 
 // Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
 // de pendências que aparece no card de cada motorista.
@@ -105,7 +106,11 @@ router.get('/motoristas', autenticar, async (req, res) => {
       const termo = val.limpar(busca, 120);
       params.push(`%${termo}%`);
       const n = params.length;
-      const alt = [`m.nome ILIKE $${n}`, `COALESCE(m.email,'') ILIKE $${n}`, `m.cidade_base ILIKE $${n}`];
+      const alt = [`m.nome ILIKE $${n}`, `COALESCE(m.email,'') ILIKE $${n}`, `m.cidade_base ILIKE $${n}`,
+        // Também pelo hub do First: olhando a malha, a pergunta que se faz é
+        // "quem eu tenho saindo de Uberlândia?" — pelo código ou pela cidade.
+        `EXISTS (SELECT 1 FROM hubs_first h WHERE h.id = m.id_hub_first
+                   AND (h.cod_hub ILIKE $${n} OR h.cidade_hub ILIKE $${n}))`];
 
       const d = val.digitos(termo);
       if (d.length >= 10) {
@@ -330,6 +335,9 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
         await notif.avisarMotorista(id, 'cadastro_' + v.dados.status,
           avisos[v.dados.status][0], avisos[v.dados.status][1], 'config-mot');
       }
+      // Se este motorista entrou por indicação, aprovar o cadastro dele é o
+      // primeiro dos dois passos da bonificação de quem o trouxe.
+      if (v.dados.status === 'aprovado') await indicacoes.aoAprovarMotorista(id);
     }
     res.json(prepararMotorista(m, req.user));
   } catch (e) {

@@ -187,6 +187,12 @@
           <small class="dica" id="dica-cm-email"></small>
         </div>
       </div>
+      <div class="campo">
+        <label>Código de indicação</label>
+        <input type="text" id="cm-indicacao" maxlength="16" placeholder="Se algum motorista te indicou, digite o código dele"
+               oninput="conferirCodigoIndicacao(this)" style="text-transform:uppercase">
+        <small class="dica" id="dica-cm-indicacao"></small>
+      </div>
       <div class="grid-2">
         <div class="campo"><label>CEP</label>
           <input type="text" id="cm-cep" placeholder="00000-000" maxlength="9" inputmode="numeric" oninput="mascaraCep(this);validarCampo(this,'cep')" onblur="autofillCepCadastroMot()">
@@ -290,7 +296,9 @@
       <li><a class="mi admin-only" data-recurso="feedbacks" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
       <li><a class="mi admin-only" data-recurso="treinamentos" onclick="ir('treinamentos-admin')"><i data-lucide="graduation-cap"></i> Treinamentos</a></li>
       <li><a class="mi admin-only" data-recurso="cartoes" onclick="ir('cartoes-admin')"><i data-lucide="credit-card"></i> Cartões</a></li>
+      <li><a class="mi admin-only" data-recurso="indicacoes_ver" onclick="ir('indicacoes')"><i data-lucide="user-plus"></i> Indicações</a></li>
       <li><a class="mi motorista-only" onclick="ir('faturamento')"><i data-lucide="wallet"></i> Meu Faturamento</a></li>
+      <li><a class="mi motorista-only" onclick="ir('indicacoes-mot')"><i data-lucide="user-plus"></i> Indique e Ganhe</a></li>
       <li><a class="mi motorista-only" onclick="ir('operacao')"><i data-lucide="route"></i> Minha Operação</a></li>
       <li><a class="mi motorista-only" onclick="ir('ocorrencias')"><i data-lucide="alert-triangle"></i> Ocorrências</a></li>
       <li><a class="mi motorista-only" onclick="ir('feedbacks')"><i data-lucide="message-square"></i> Feedbacks</a></li>
@@ -628,6 +636,55 @@
         <input type="text" id="busca-val" placeholder="🔍 Buscar por região ou operação (ex: Cascavel, First, XD)…" class="busca" oninput="adiar(carregarVal,300)">
       </div>
       <div id="lista-val" class="cards"></div>
+    </section>
+
+    <!-- INDICAÇÕES — controle do escritório -->
+    <section id="s-indicacoes" class="sec">
+      <div class="sec-header">
+        <h2 class="titulo">Indicações</h2>
+        <button class="btn ghost sm somente-financeiro" onclick="abrirNovaIndicacao()"><i data-lucide="plus"></i> Lançar indicação</button>
+      </div>
+      <p style="font-size:13px;color:var(--txt-sec);margin-bottom:12px">
+        Indique e ganhe: o motorista traz outro e recebe por isso. A bonificação é
+        liberada quando o indicado tem o <strong>cadastro aprovado</strong> e o
+        <strong>primeiro fechamento pago</strong> — aí ela aparece aqui para pagamento.
+      </p>
+
+      <div class="stats" id="stats-indic"></div>
+
+      <div class="bloco somente-financeiro" style="margin-bottom:14px">
+        <div class="bloco-titulo">💵 Valor padrão da indicação</div>
+        <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:10px">
+          Vale para as próximas indicações. As já registradas mantêm o valor com que nasceram,
+          e cada uma pode ser ajustada individualmente antes do pagamento.
+        </p>
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+          <div class="campo" style="margin:0;max-width:200px">
+            <label>Valor (R$)</label>
+            <input type="number" id="indic-valor-padrao" step="0.01" min="0" placeholder="300,00">
+          </div>
+          <button class="btn primario sm" onclick="salvarValorIndicacao()">Salvar valor</button>
+        </div>
+        <div id="indic-valor-msg" class="alerta ok" style="display:none;margin-top:10px"></div>
+      </div>
+
+      <div class="tabs" id="tabs-indic">
+        <button class="tab ativo" onclick="tabIndic(this,'')">Todas</button>
+        <button class="tab" onclick="tabIndic(this,'liberado')">A pagar</button>
+        <button class="tab" onclick="tabIndic(this,'cadastrado')">Cadastrado</button>
+        <button class="tab" onclick="tabIndic(this,'aprovado')">Aprovado</button>
+        <button class="tab" onclick="tabIndic(this,'pago')">Pagas</button>
+      </div>
+      <div class="filtros">
+        <input type="text" id="busca-indic" class="busca" placeholder="🔍 Quem indicou, quem foi indicado ou o código…" oninput="adiar(carregarIndicacoes,400)">
+      </div>
+      <div id="lista-indic" class="cards"></div>
+    </section>
+
+    <!-- INDIQUE E GANHE — a tela do motorista -->
+    <section id="s-indicacoes-mot" class="sec">
+      <div class="sec-header"><h2 class="titulo">Indique e Ganhe</h2></div>
+      <div id="indic-mot-conteudo"></div>
     </section>
 
     <!-- METAS -->
@@ -1740,6 +1797,42 @@
 </div>
 
 <!-- Modal: tabela de frete do First -->
+<!-- Modal: lançar uma indicação que aconteceu por fora do sistema -->
+<div class="modal-overlay" id="m-nova-indic" style="display:none" onclick="fecharSe(event,'m-nova-indic')">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-h"><h3>Lançar <span>indicação</span></h3><button class="btn-x" onclick="fechar('m-nova-indic')">✕</button></div>
+    <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px">
+      Para a indicação que veio por telefone, sem o código no cadastro. Os dois já precisam
+      estar cadastrados como motoristas.
+    </p>
+    <div class="campo"><label>Quem indicou *</label><select id="mni-indicador"></select></div>
+    <div class="campo"><label>Quem foi indicado *</label><select id="mni-indicado"></select></div>
+    <div class="campo">
+      <label>Valor (R$)</label>
+      <input type="number" id="mni-valor" step="0.01" min="0">
+      <span class="dica">Em branco usa o valor padrão.</span>
+    </div>
+    <div id="mni-erro" class="alerta erro" style="display:none"></div>
+    <div class="modal-acoes">
+      <button class="btn ghost" onclick="fechar('m-nova-indic')">Cancelar</button>
+      <button class="btn primario" onclick="salvarNovaIndicacao()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: as regiões (hubs) atendidas pelo First -->
+<div class="modal-overlay" id="m-regioes" style="display:none" onclick="fecharSe(event,'m-regioes')">
+  <div class="modal" style="max-width:900px">
+    <div class="modal-h"><h3 id="mrg-titulo">Regiões do First</h3><button class="btn-x" onclick="fechar('m-regioes')">✕</button></div>
+    <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px">
+      A divisão do First é por <strong>hub de saída</strong>, não por CD. O estado do hub é o que
+      decide a tabela de frete: <strong>Minas Gerais</strong> tem a própria, o resto usa a geral.
+    </p>
+    <div id="mrg-conteudo"><p style="font-size:13px;color:var(--txt-sec)">Carregando…</p></div>
+    <div class="modal-acoes"><button class="btn primario" onclick="fechar('m-regioes')">Fechar</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="m-frete" style="display:none" onclick="fecharSe(event,'m-frete')">
   <div class="modal" style="max-width:900px">
     <div class="modal-h"><h3>Tabela de <span id="mf-titulo">Frete</span></h3><button class="btn-x" onclick="fechar('m-frete')">✕</button></div>

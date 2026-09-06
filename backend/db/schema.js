@@ -1271,6 +1271,73 @@ async function initSchema() {
     `);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_anexos_fech ON fechamento_anexos(id_fechamento)`);
 
+    // ══════════════════════════════════════════════════════
+    //  INDIQUE E GANHE
+    // ══════════════════════════════════════════════════════
+    // O programa já existia na prática: um motorista trazia outro e recebia
+    // por isso. O controle vivia na cabeça de quem lembrava — e discussão
+    // sobre "quem indicou fulano" não tem como ser resolvida depois. Agora
+    // cada motorista tem um código próprio, o indicado entra carregando esse
+    // código desde o cadastro, e o pagamento segue um caminho auditável.
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS codigo_indicacao TEXT UNIQUE`);
+    await client.query(`ALTER TABLE convites_motorista ADD COLUMN IF NOT EXISTS codigo_indicacao TEXT`);
+    await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS indicado_por UUID REFERENCES motoristas(id) ON DELETE SET NULL`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_mot_indicado_por ON motoristas(indicado_por)`);
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS indicacoes (
+        id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_indicador   UUID NOT NULL REFERENCES motoristas(id) ON DELETE CASCADE,
+        id_indicado    UUID REFERENCES motoristas(id) ON DELETE SET NULL,
+        nome_indicado  TEXT,
+        telefone_hash  TEXT,
+        codigo_usado   TEXT,
+        valor          NUMERIC(12,2),
+        status         TEXT NOT NULL DEFAULT 'cadastrado'
+                         CHECK(status IN ('cadastrado','aprovado','liberado','pago','recusado','cancelado')),
+        motivo         TEXT,
+        origem         TEXT NOT NULL DEFAULT 'link'
+                         CHECK(origem IN ('link','codigo','manual')),
+        aprovado_em    TIMESTAMPTZ,
+        liberado_em    TIMESTAMPTZ,
+        pago_em        TIMESTAMPTZ,
+        id_fechamento  UUID REFERENCES fechamentos(id) ON DELETE SET NULL,
+        criado_por     UUID REFERENCES usuarios(id),
+        criado_em      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        UNIQUE(id_indicado)
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_indic_indicador ON indicacoes(id_indicador, criado_em DESC)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_indic_status ON indicacoes(status)`);
+
+    // Um código curto e legível por motorista, para caber num WhatsApp. Sem
+    // as letras e números que se confundem lidos em voz alta (0/O, 1/I).
+    const semIndicacao = await client.query(
+      `SELECT id, nome FROM motoristas WHERE codigo_indicacao IS NULL`
+    );
+    const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (const m of semIndicacao.rows) {
+      const base = String(m.nome || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3).padEnd(3, 'X');
+      for (let tentativa = 0; tentativa < 12; tentativa++) {
+        let sufixo = '';
+        for (let i = 0; i < 4; i++) sufixo += ALFABETO[Math.floor(Math.random() * ALFABETO.length)];
+        const r = await client.query(
+          `UPDATE motoristas SET codigo_indicacao = $1
+            WHERE id = $2 AND NOT EXISTS (SELECT 1 FROM motoristas x WHERE x.codigo_indicacao = $1)`,
+          [base + sufixo, m.id]
+        );
+        if (r.rowCount) break;
+      }
+    }
+
+    // Valor padrão da indicação: fica em config para o escritório mudar sem
+    // depender de deploy. O financeiro ainda pode alterar caso a caso.
+    await client.query(
+      `INSERT INTO config (chave, valor) VALUES ('indicacao_valor', '300')
+       ON CONFLICT (chave) DO NOTHING`
+    );
+
     await client.query('COMMIT');
 
     // A migração dos dados sensíveis roda fora da transação do schema, porque

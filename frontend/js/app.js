@@ -88,7 +88,7 @@ const S = {
   filtroOcor: '', ocorrencias: [], fotoOcorrencia: null,
   notificacoes: [], modeloFech: 'last', tabelaFrete: 'geral', fretePrevisto: null,
   hubsFirst: null, minhaOperacao: undefined, fichaCompleta: true,
-  operacaoFin: 'last', meusFechamentos: [], descontosAdmin: [],
+  operacaoFin: 'last', meusFechamentos: [], descontosAdmin: [], filtroIndic: '',
   fechamentoAberto: null, fechamentoEdicao: null, linhasImportar: null,
   tokenParcial: null,
 };
@@ -381,6 +381,11 @@ function mostrarApp() {
     if (u?.perfil !== 'admin') {
       document.querySelectorAll('.somente-admin').forEach(el => el.style.display = 'none');
     }
+    // O operador enxerga as indicações para responder ao motorista que
+    // pergunta, mas liberar e pagar é dinheiro — some para ele.
+    if (!u?.permissoes?.indicacoes) {
+      document.querySelectorAll('.somente-financeiro').forEach(el => el.style.display = 'none');
+    }
     aplicarPermissoesNoMenu();
   }
 
@@ -550,6 +555,16 @@ async function iniciarCadastroMotorista(token) {
   document.getElementById('pg-login').style.display = 'none';
   document.getElementById('pg-cadastro-motorista').style.display = '';
   document.getElementById('cm-token').value = token;
+
+  // O link de indicação traz o código na URL: já preenche e confere, para o
+  // indicado não precisar copiar nada à mão.
+  const codigoNaUrl = new URLSearchParams(location.search).get('indicacao');
+  if (codigoNaUrl) {
+    const campo = document.getElementById('cm-indicacao');
+    campo.value = codigoNaUrl.toUpperCase();
+    conferirCodigoIndicacao(campo);
+  }
+
   try {
     const c = await API.conviteMotorista(token);
     document.getElementById('cm-sub').textContent = c.operacao_nome
@@ -578,6 +593,32 @@ async function autofillCepCadastroMot() {
   if (!cidade.value && data.cidade) cidade.value = `${data.cidade} - ${data.uf}`;
 }
 
+// Confere o código enquanto a pessoa digita e mostra o primeiro nome de quem
+// indicou. É o que evita a indicação perdida por um dígito errado — descobrir
+// isso depois de aprovado significa discussão sem prova.
+let conferindoCodigo = null;
+function conferirCodigoIndicacao(input) {
+  const dica = document.getElementById('dica-cm-indicacao');
+  const codigo = input.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  input.value = codigo;
+  clearTimeout(conferindoCodigo);
+  if (!codigo) { dica.textContent = ''; dica.className = 'dica'; return; }
+  if (codigo.length < 5) { dica.textContent = 'Continue digitando…'; dica.className = 'dica'; return; }
+
+  conferindoCodigo = setTimeout(async () => {
+    try {
+      const r = await API.validarIndicacao(codigo);
+      if (r.valido) {
+        dica.textContent = `✅ Indicado por ${r.indicador}`;
+        dica.className = 'dica ok';
+      } else {
+        dica.textContent = '⚠️ Não encontrei esse código. Confira com quem te indicou.';
+        dica.className = 'dica erro';
+      }
+    } catch { dica.textContent = ''; dica.className = 'dica'; }
+  }, 450);
+}
+
 async function enviarCadastroMotorista() {
   const erro = document.getElementById('cm-erro');
   const btn  = document.getElementById('cm-btn');
@@ -596,6 +637,7 @@ async function enviarCadastroMotorista() {
     cnh_categoria: v('cm-cnh-cat').value,
     cnh_validade:  v('cm-cnh-val').value || undefined,
     senha:       v('cm-senha').value,
+    codigo_indicacao: v('cm-indicacao').value.trim().toUpperCase() || undefined,
   };
 
   const faltando = [
@@ -744,6 +786,8 @@ function ir(secao) {
     'cartao-mot': carregarCartaoMot,
     'cartoes-admin': carregarCartoesAdmin,
     'treinamentos-admin': carregarTreinamentosAdmin,
+    indicacoes: carregarIndicacoes,
+    'indicacoes-mot': carregarMinhasIndicacoes,
   };
   if (loaders[secao]) loaders[secao]();
 }
@@ -1401,22 +1445,10 @@ function renderFechamentos(registros) {
 // ── ESPELHOS DE PAGAMENTO (admin envia PDF) ────────────────
 let espelhoPdfAtual = null;
 
-function prepararEspelhoPdf(input) {
-  const f = input.files[0];
-  if (!f) { espelhoPdfAtual = null; return; }
-  if (f.size > 5 * 1024 * 1024) {
-    toast('erro', 'Arquivo muito grande (máx. 5MB).');
-    input.value = '';
-    espelhoPdfAtual = null;
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    espelhoPdfAtual = reader.result;
-    document.getElementById('esp-arquivo-nome').textContent = f.name;
-    document.getElementById('drop-esp-arquivo').classList.add('preenchido');
-  };
-  reader.readAsDataURL(f);
+async function prepararEspelhoPdf(input) {
+  const r = await receberArquivo(input, { rotulo: 'Espelho',
+    idNome: 'esp-arquivo-nome', idDrop: 'drop-esp-arquivo' });
+  espelhoPdfAtual = r ? r.dados : null;
 }
 
 async function abrirEnvioEspelho() {
@@ -1499,11 +1531,18 @@ function renderGruposOperacao() {
 }
 
 // Passo 2: dentro do grupo escolhido, mostra as regiões atendidas
-function abrirGrupoOperacao(grupo) {
+async function abrirGrupoOperacao(grupo) {
   const grupos = agruparOperacoes();
   const itens = grupos[grupo] || [];
 
-  // Só uma operação nesse grupo (ex: First, XD) → vai direto pra edição
+  // O First é uma operação só, mas atende 48 regiões — a divisão dele é por
+  // HUB, não por CD. Ir direto para o modal de edição escondia justamente a
+  // malha inteira: quem abria "First" não via nenhuma região.
+  if (itens.some(o => (o.tipo || 'last') === 'first')) {
+    return renderHubsFirst(itens[0]);
+  }
+
+  // Só uma operação nesse grupo (ex: XD) → vai direto pra edição
   if (itens.length === 1) { abrirOperacaoAdmin(itens[0].id); return; }
 
   const lista = document.getElementById('lista-operacoes-admin');
@@ -1518,6 +1557,100 @@ function abrirGrupoOperacao(grupo) {
           <div class="nav-card-chev">›</div>
         </div>`).join('')}
     </div>`;
+}
+
+// ── A malha do First: as 48 regiões atendidas ──────────────
+// O Last se divide por CD e cada CD é uma operação. O First é uma operação só
+// que cobre 48 hubs, então a lista de regiões dele mora aqui, agrupada por
+// estado — que é o que decide qual tabela de frete vale (Minas tem a dela).
+function agruparHubsPorUf(hubs) {
+  const porUf = {};
+  hubs.forEach(h => (porUf[h.uf] ||= []).push(h));
+  return porUf;
+}
+
+async function renderHubsFirst(op) {
+  const lista = document.getElementById('lista-operacoes-admin');
+  lista.innerHTML = loading();
+  try {
+    if (!S.hubsFirst) S.hubsFirst = await API.hubsFirst();
+    const hubs  = S.hubsFirst;
+    const porUf = agruparHubsPorUf(hubs);
+    const ufs   = Object.keys(porUf).sort((a, b) => (a === 'GERAL') - (b === 'GERAL') || a.localeCompare(b));
+    const comMotorista = hubs.reduce((s, h) => s + (h.motoristas || 0), 0);
+
+    lista.innerHTML = `
+      <button class="btn ghost sm" style="margin-bottom:14px" onclick="renderGruposOperacao()">‹ Voltar</button>
+
+      <div class="bloco" style="border-left:3px solid var(--brand-green)">
+        <div class="bloco-titulo">🥇 First — ${hubs.length} regiões atendidas</div>
+        <div class="op-base">
+          <div class="op-base-item"><div class="op-base-r">Regiões</div><div class="op-base-v">${hubs.length} hubs em ${ufs.length} estados</div></div>
+          <div class="op-base-item"><div class="op-base-r">Motoristas vinculados</div><div class="op-base-v">${comMotorista}</div></div>
+          <div class="op-base-item"><div class="op-base-r">Pagamento</div><div class="op-base-v">Frete por faixa de KM</div></div>
+          <div class="op-base-item"><div class="op-base-r">Tabelas</div><div class="op-base-v">MG e demais regiões</div></div>
+        </div>
+        <div class="card-acoes" style="margin-top:12px">
+          <button class="btn primario sm" onclick="abrirOperacaoAdmin('${op.id}')">✏️ Editar a operação</button>
+          <button class="btn ghost sm" onclick="abrirTabelaFrete('geral')">📊 Tabela · demais regiões</button>
+          <button class="btn ghost sm" onclick="abrirTabelaFrete('mg')">📊 Tabela · Minas Gerais</button>
+        </div>
+      </div>
+
+      <div class="filtros" style="margin-bottom:10px">
+        <input type="text" id="busca-hub" class="busca" placeholder="🔍 Buscar região, cidade, código ou estado (ex: SMG1, Contagem, MG)…"
+               oninput="filtrarHubsFirst()">
+      </div>
+      <div id="lista-hubs">
+        ${ufs.map(uf => `
+          <div class="hub-uf" data-uf="${esc(uf)}">
+            <div class="hub-uf-h">
+              <span class="hub-uf-sigla">${uf === 'GERAL' ? '🌐' : esc(uf)}</span>
+              <span class="hub-uf-cont">${porUf[uf].length} região(ões)</span>
+              <span class="tag ${uf === 'MG' ? 'op-first' : ''}">${uf === 'MG' ? '📊 tabela de Minas' : '📊 tabela geral'}</span>
+            </div>
+            <div class="hub-grade">
+              ${porUf[uf].map(h => `
+                <div class="hub-card" data-busca="${esc((h.cod_hub + ' ' + h.cidade_hub + ' ' + h.uf).toLowerCase())}"
+                     onclick="verMotoristasDoHub('${jsStr(h.cod_hub)}')">
+                  <div class="hub-cod">${esc(h.cod_hub)}</div>
+                  <div class="hub-cidade">${esc(h.cidade_hub)}</div>
+                  <div class="hub-mot">${h.motoristas ? `👤 ${h.motoristas} motorista(s)` : 'sem motorista ainda'}</div>
+                </div>`).join('')}
+            </div>
+          </div>`).join('')}
+      </div>
+      <p id="hub-vazio" style="display:none;font-size:13px;color:var(--txt-sec);padding:14px;text-align:center">
+        Nenhuma região com esse nome.
+      </p>`;
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
+}
+
+function filtrarHubsFirst() {
+  const termo = (document.getElementById('busca-hub')?.value || '').trim().toLowerCase();
+  let visiveis = 0;
+  document.querySelectorAll('#lista-hubs .hub-uf').forEach(bloco => {
+    let n = 0;
+    bloco.querySelectorAll('.hub-card').forEach(c => {
+      const bate = !termo || c.dataset.busca.includes(termo);
+      c.style.display = bate ? '' : 'none';
+      if (bate) n++;
+    });
+    bloco.style.display = n ? '' : 'none';
+    visiveis += n;
+  });
+  const vazio = document.getElementById('hub-vazio');
+  if (vazio) vazio.style.display = visiveis ? 'none' : '';
+}
+
+// Clicar numa região leva para os motoristas que saem dela — é a pergunta que
+// se faz olhando a malha ("quem eu tenho em Uberlândia?").
+function verMotoristasDoHub(codHub) {
+  ir('motoristas');
+  setTimeout(() => {
+    const busca = document.getElementById('busca-mot');
+    if (busca) { busca.value = codHub; busca.dispatchEvent(new Event('input')); }
+  }, 300);
 }
 
 function abrirOperacaoAdmin(id) {
@@ -1725,8 +1858,348 @@ function cardValoresFirst(op) {
       <div class="card-acoes">
         <button class="btn primario sm" onclick="abrirTabelaFrete('geral')">📊 Tabela · demais regiões</button>
         <button class="btn ghost sm" onclick="abrirTabelaFrete('mg')">📊 Tabela · Minas Gerais</button>
+        <button class="btn ghost sm" onclick="abrirRegioesFirst()">📍 Ver as ${op.total_hubs || 0} regiões</button>
       </div>
     </div>`;
+}
+
+// A malha do First vista de dentro da Tabela de Valores, sem sair da tela.
+async function abrirRegioesFirst() {
+  abrirModal('m-regioes');
+  const box = document.getElementById('mrg-conteudo');
+  box.innerHTML = '<p style="font-size:13px;color:var(--txt-sec)">Carregando…</p>';
+  try {
+    if (!S.hubsFirst) S.hubsFirst = await API.hubsFirst();
+    const porUf = agruparHubsPorUf(S.hubsFirst);
+    const ufs = Object.keys(porUf).sort((a, b) => (a === 'GERAL') - (b === 'GERAL') || a.localeCompare(b));
+    document.getElementById('mrg-titulo').innerHTML =
+      `Regiões do First <span>${S.hubsFirst.length}</span>`;
+    box.innerHTML = ufs.map(uf => `
+      <div class="hub-uf">
+        <div class="hub-uf-h">
+          <span class="hub-uf-sigla">${uf === 'GERAL' ? '🌐' : esc(uf)}</span>
+          <span class="hub-uf-cont">${porUf[uf].length} região(ões)</span>
+          <span class="tag">${uf === 'MG' ? '📊 tabela de Minas' : '📊 tabela geral'}</span>
+        </div>
+        <div class="hub-grade">
+          ${porUf[uf].map(h => `
+            <div class="hub-card" style="cursor:default">
+              <div class="hub-cod">${esc(h.cod_hub)}</div>
+              <div class="hub-cidade">${esc(h.cidade_hub)}</div>
+              ${h.motoristas != null ? `<div class="hub-mot">${h.motoristas ? `👤 ${h.motoristas} motorista(s)` : 'sem motorista ainda'}</div>` : ''}
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+  } catch (e) { box.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
+}
+
+// ══════════════════════════════════════════════════════════
+//  INDIQUE E GANHE
+// ══════════════════════════════════════════════════════════
+// O programa já rodava na conversa: um motorista trazia outro e recebia por
+// isso. Sem registro, "quem indicou o fulano" virava discussão sem prova. O
+// código nasce junto com o cadastro e acompanha o indicado desde a entrada.
+
+const STATUS_INDIC = {
+  cadastrado: { rotulo: 'Cadastrado',  badge: 'pendente',  ic: '📝',
+                ajuda: 'O indicado se cadastrou. Falta o cadastro ser aprovado.' },
+  aprovado:   { rotulo: 'Aprovado',    badge: 'em_analise', ic: '✅',
+                ajuda: 'Cadastro aprovado. Falta o primeiro fechamento dele ser pago.' },
+  liberado:   { rotulo: 'A receber',   badge: 'aprovado',  ic: '💰',
+                ajuda: 'Tudo certo: a bonificação está liberada para pagamento.' },
+  pago:       { rotulo: 'Pago',        badge: 'pago',      ic: '🎉',
+                ajuda: 'Bonificação paga.' },
+  recusado:   { rotulo: 'Recusado',    badge: 'reprovado', ic: '❌', ajuda: '' },
+  cancelado:  { rotulo: 'Cancelado',   badge: 'cancelado', ic: '⚪', ajuda: '' },
+};
+const infoIndic = s => STATUS_INDIC[s] || { rotulo: s, badge: 'pendente', ic: '•', ajuda: '' };
+
+// ── A tela do motorista ───────────────────────────────────
+async function carregarMinhasIndicacoes() {
+  const el = document.getElementById('indic-mot-conteudo');
+  el.innerHTML = loading();
+  pStart();
+  try {
+    const d = await API.minhasIndicacoes();
+    const link = `${location.origin}/cadastro-motorista?indicacao=${encodeURIComponent(d.codigo || '')}`;
+
+    el.innerHTML = `
+      <div class="bloco" style="border-left:3px solid var(--brand-green)">
+        <div class="bloco-titulo">🎁 Seu código de indicação</div>
+        <p style="font-size:13px;color:var(--txt-sec);margin-bottom:12px">
+          Passe o seu código para quem você quer trazer. Quando o cadastro dele for aprovado
+          e o primeiro fechamento dele for pago, a sua bonificação de
+          <strong>${moeda(d.valor_atual)}</strong> é liberada.
+        </p>
+        <div class="codigo-indic">
+          <div class="codigo-indic-valor" id="meu-codigo-indic">${esc(d.codigo || '—')}</div>
+          <button class="btn ghost sm" onclick="copiarTexto('${jsStr(d.codigo || '')}','Código copiado!')">📋 Copiar código</button>
+        </div>
+        <div class="card-acoes" style="margin-top:12px">
+          <button class="btn primario sm" onclick="copiarTexto('${jsStr(link)}','Link copiado!')">🔗 Copiar link de cadastro</button>
+          <a class="btn ghost sm" target="_blank" rel="noopener"
+             href="https://wa.me/?text=${encodeURIComponent(`Vem dirigir comigo na imediato nexway! Use o meu código de indicação ${d.codigo || ''} no cadastro: ${link}`)}">
+            💬 Enviar no WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat destaque"><div class="stat-v">${moeda(d.a_receber)}</div><div class="stat-r">A receber</div></div>
+        <div class="stat"><div class="stat-v">${moeda(d.recebido)}</div><div class="stat-r">Já recebido</div></div>
+        <div class="stat"><div class="stat-v">${d.em_andamento}</div><div class="stat-r">Em andamento</div></div>
+        <div class="stat"><div class="stat-v">${d.total}</div><div class="stat-r">Total de indicações</div></div>
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">👥 Quem você indicou</div>
+        ${d.indicacoes.length ? `<div class="cards">${d.indicacoes.map(i => {
+          const st = infoIndic(i.status);
+          return `
+          <div class="card">
+            <div class="card-h">
+              <div>
+                <div class="card-nome">${st.ic} ${esc(i.indicado_nome || i.nome_indicado || 'Cadastro em andamento')}</div>
+                <div class="card-sub">Indicado em ${fData(i.criado_em)}</div>
+              </div>
+              <span class="badge ${st.badge}">${st.rotulo}</span>
+            </div>
+            <div class="card-meta">
+              <span class="tag">💰 ${moeda(i.valor)}</span>
+              ${i.pago_em ? `<span class="tag">🎉 Pago em ${fData(i.pago_em)}</span>` : ''}
+            </div>
+            ${st.ajuda ? `<div class="indic-passo">${esc(st.ajuda)}</div>` : ''}
+            ${i.motivo ? `<div class="indic-passo" style="border-left-color:#E05878">${esc(i.motivo)}</div>` : ''}
+          </div>`; }).join('')}</div>`
+          : vazio('👥','Você ainda não indicou ninguém. Mande o seu código para quem dirige bem!')}
+      </div>
+
+      <div class="bloco">
+        <div class="bloco-titulo">❓ Como funciona</div>
+        <div class="first-passos">
+          <div class="first-passo"><span class="first-passo-n">1</span><div>Você passa o <strong>seu código</strong> para o motorista que quer indicar.</div></div>
+          <div class="first-passo"><span class="first-passo-n">2</span><div>Ele usa o código no cadastro — é o que registra que a indicação foi sua.</div></div>
+          <div class="first-passo"><span class="first-passo-n">3</span><div>O cadastro dele é <strong>aprovado</strong> pelo escritório.</div></div>
+          <div class="first-passo"><span class="first-passo-n">4</span><div>Ele roda e recebe o <strong>primeiro fechamento</strong>. Aí a sua bonificação é liberada.</div></div>
+        </div>
+      </div>`;
+  } catch (e) { el.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
+  finally { pEnd(); }
+}
+
+// ── Imagens buscadas só quando alguém quer ver ────────────
+// A lista traz apenas o aviso de que existe foto; o arquivo vem agora, de um
+// item só. É o que evita a tela de ocorrências baixar dezenas de MB de fotos
+// que ninguém vai abrir.
+async function verFotoOcorrencia(id) {
+  pStart();
+  try {
+    const { foto } = await API.fotoOcorrencia(id);
+    abrirLightbox(urlSegura(foto));
+  } catch (e) { toast('erro', e.message); }
+  finally { pEnd(); }
+}
+
+async function verComprovanteDesconto(id) {
+  pStart();
+  try {
+    const { comprovante } = await API.comprovanteDesconto(id);
+    abrirArquivoEmJanela(comprovante, 'Comprovante do desconto');
+  } catch (e) { toast('erro', e.message); }
+  finally { pEnd(); }
+}
+
+// Abre imagem ou PDF numa aba nova, sem gravar nada em disco.
+function abrirArquivoEmJanela(dataUrl, titulo) {
+  const url = urlSegura(dataUrl);
+  if (!url) { toast('erro', 'Arquivo inválido.'); return; }
+  const janela = window.open('', '_blank');
+  if (!janela) { toast('erro', 'Libere as janelas pop-up para ver o arquivo.'); return; }
+  const ehPdf = String(url).startsWith('data:application/pdf');
+  janela.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(titulo || 'Arquivo')}</title>
+    <style>body{margin:0;background:#0B1120;display:flex;align-items:center;justify-content:center;min-height:100vh}
+      img{max-width:100%;max-height:100vh}iframe{border:0;width:100vw;height:100vh}</style>
+    ${ehPdf ? `<iframe src="${url}"></iframe>` : `<img src="${url}" alt="${esc(titulo || '')}">`}`);
+  janela.document.close();
+}
+
+async function copiarTexto(texto, mensagem) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    toast('ok', mensagem || 'Copiado!');
+  } catch {
+    // Sem permissão de área de transferência (acontece em webview antigo):
+    // mostra o texto para a pessoa copiar na mão em vez de falhar calada.
+    prompt('Copie o texto abaixo:', texto);
+  }
+}
+
+// ── O controle do escritório ──────────────────────────────
+function tabIndic(btn, status) {
+  S.filtroIndic = status;
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('ativo'));
+  btn.classList.add('ativo');
+  carregarIndicacoes();
+}
+
+async function carregarIndicacoes() {
+  const lista = document.getElementById('lista-indic');
+  lista.innerHTML = loading();
+  pStart();
+  try {
+    const p = {};
+    if (S.filtroIndic) p.status = S.filtroIndic;
+    const busca = (document.getElementById('busca-indic')?.value || '').trim();
+    if (busca) p.busca = busca;
+
+    const d = await API.indicacoes(p);
+    const podeDecidir = !!S.user?.permissoes?.indicacoes;
+
+    document.getElementById('stats-indic').innerHTML = `
+      <div class="stat destaque"><div class="stat-v">${moeda(d.totais.a_pagar)}</div><div class="stat-r">A pagar</div></div>
+      <div class="stat"><div class="stat-v">${moeda(d.totais.pago)}</div><div class="stat-r">Já pago</div></div>
+      <div class="stat"><div class="stat-v">${d.totais.em_andamento}</div><div class="stat-r">Em andamento</div></div>
+      <div class="stat"><div class="stat-v">${d.totais.total}</div><div class="stat-r">Total</div></div>`;
+
+    const campoValor = document.getElementById('indic-valor-padrao');
+    if (campoValor && !campoValor.value) campoValor.value = d.valor_padrao;
+
+    if (!d.indicacoes.length) {
+      lista.innerHTML = vazio('🎁', busca || S.filtroIndic
+        ? 'Nenhuma indicação com esse filtro.'
+        : 'Nenhuma indicação registrada ainda.');
+      return;
+    }
+
+    lista.innerHTML = d.indicacoes.map(i => {
+      const st = infoIndic(i.status);
+      return `
+      <div class="card">
+        <div class="card-h">
+          <div>
+            <div class="card-nome">${st.ic} ${esc(i.indicador_nome)} <span style="color:var(--txt-sec);font-weight:500">indicou</span> ${esc(i.indicado_nome || '—')}</div>
+            <div class="card-sub">${fData(i.criado_em)}${i.codigo_usado ? ` · código ${esc(i.codigo_usado)}` : ''} · ${esc(i.origem)}</div>
+          </div>
+          <span class="badge ${st.badge}">${st.rotulo}</span>
+        </div>
+        <div class="card-meta">
+          <span class="tag">💰 ${moeda(i.valor)}</span>
+          ${i.indicado_status ? `<span class="tag">Indicado: ${esc(i.indicado_status)}</span>` : ''}
+          ${i.aprovado_em ? `<span class="tag">✅ aprovado ${fData(i.aprovado_em)}</span>` : ''}
+          ${i.liberado_em ? `<span class="tag">💰 liberado ${fData(i.liberado_em)}</span>` : ''}
+          ${i.pago_em ? `<span class="tag">🎉 pago ${fData(i.pago_em)}</span>` : ''}
+        </div>
+        ${st.ajuda && ['cadastrado','aprovado'].includes(i.status) ? `<div class="indic-passo">${esc(st.ajuda)}</div>` : ''}
+        ${i.motivo ? `<div class="indic-passo" style="border-left-color:#E05878">${esc(i.motivo)}</div>` : ''}
+        ${podeDecidir ? `
+          <div class="card-acoes">
+            ${i.status === 'liberado' ? `<button class="btn sm" style="background:var(--verde-fundo);color:#fff" onclick="pagarIndicacao('${jsStr(i.id)}')">💰 Marcar como paga</button>` : ''}
+            ${i.status === 'aprovado' ? `<button class="btn ghost sm" onclick="liberarIndicacao('${jsStr(i.id)}')">Liberar sem esperar o fechamento</button>` : ''}
+            ${['cadastrado','aprovado','liberado'].includes(i.status)
+              ? `<button class="btn ghost sm" onclick="abrirValorIndicacao('${jsStr(i.id)}',${Number(i.valor)})">✏️ Valor</button>
+                 <button class="btn ghost sm" onclick="recusarIndicacao('${jsStr(i.id)}')">Recusar</button>` : ''}
+          </div>` : ''}
+      </div>`;
+    }).join('');
+  } catch (e) { lista.innerHTML = `<div class="alerta erro">${esc(e.message)}</div>`; }
+  finally { pEnd(); }
+}
+
+async function mudarIndicacao(id, corpo, mensagem) {
+  try {
+    await API.atualizarIndicacao(id, corpo);
+    toast('ok', mensagem);
+    carregarIndicacoes();
+  } catch (e) { toast('erro', e.message); }
+}
+
+function pagarIndicacao(id) {
+  confirmarAcao({
+    titulo: 'Marcar esta indicação como paga?',
+    texto: 'O motorista é avisado de que a bonificação foi paga.',
+    icone: '💰', textoOk: 'Confirmar pagamento',
+    aoConfirmar: () => mudarIndicacao(id, { status: 'pago' }, 'Indicação paga!'),
+  });
+}
+
+function liberarIndicacao(id) {
+  confirmarAcao({
+    titulo: 'Liberar antes do primeiro fechamento?',
+    texto: 'A regra é liberar só depois que o indicado recebe o primeiro fechamento. Liberar agora é uma exceção — ela fica registrada na auditoria.',
+    icone: '⚠️', textoOk: 'Liberar mesmo assim',
+    aoConfirmar: () => mudarIndicacao(id, { status: 'liberado' }, 'Indicação liberada.'),
+  });
+}
+
+function recusarIndicacao(id) {
+  const motivo = prompt('Por que esta indicação está sendo recusada?\n(o motorista lê exatamente este texto)');
+  if (motivo === null) return;
+  if (!motivo.trim()) { toast('erro', 'Escreva o motivo — o motorista lê essa mensagem.'); return; }
+  mudarIndicacao(id, { status: 'recusado', motivo: motivo.trim() }, 'Indicação recusada.');
+}
+
+function abrirValorIndicacao(id, atual) {
+  const novo = prompt('Valor desta indicação (R$):', String(atual || ''));
+  if (novo === null) return;
+  const n = Number(String(novo).replace(',', '.'));
+  if (!isFinite(n) || n < 0) { toast('erro', 'Valor inválido.'); return; }
+  mudarIndicacao(id, { valor: n }, 'Valor atualizado.');
+}
+
+async function salvarValorIndicacao() {
+  const msg = document.getElementById('indic-valor-msg');
+  msg.style.display = 'none';
+  const valor = Number(v('indic-valor-padrao').value);
+  if (!isFinite(valor) || valor < 0) { toast('erro', 'Informe um valor válido.'); return; }
+  try {
+    await API.salvarValorIndicacao(valor);
+    msg.className = 'alerta ok';
+    msg.textContent = `✅ Novo valor padrão: ${moeda(valor)}. Vale para as próximas indicações.`;
+    msg.style.display = '';
+    carregarIndicacoes();
+  } catch (e) {
+    msg.className = 'alerta erro';
+    msg.textContent = e.message;
+    msg.style.display = '';
+  }
+}
+
+// Lançamento manual: a indicação que aconteceu por telefone, sem código.
+async function abrirNovaIndicacao() {
+  document.getElementById('mni-erro').style.display = 'none';
+  v('mni-valor').value = '';
+  abrirModal('m-nova-indic');
+  for (const id of ['mni-indicador', 'mni-indicado']) {
+    const sel = v(id);
+    sel.innerHTML = '<option>Carregando…</option>';
+  }
+  try {
+    const { dados } = await API.motoristas({ limit: 500 });
+    const opcoes = '<option value="">— Selecione —</option>' +
+      dados.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join('');
+    v('mni-indicador').innerHTML = opcoes;
+    v('mni-indicado').innerHTML  = opcoes;
+    const { valor } = await API.valorIndicacao();
+    v('mni-valor').placeholder = String(valor);
+  } catch (e) {
+    ['mni-indicador', 'mni-indicado'].forEach(id => { v(id).innerHTML = '<option value="">Erro ao carregar</option>'; });
+    toast('erro', e.message);
+  }
+}
+
+async function salvarNovaIndicacao() {
+  const erroEl = document.getElementById('mni-erro');
+  erroEl.style.display = 'none';
+  try {
+    await API.criarIndicacao({
+      id_indicador: v('mni-indicador').value,
+      id_indicado:  v('mni-indicado').value,
+      valor: v('mni-valor').value || undefined,
+    });
+    fechar('m-nova-indic');
+    toast('ok', 'Indicação registrada!');
+    carregarIndicacoes();
+  } catch (e) { erroEl.textContent = e.message; erroEl.style.display = ''; }
 }
 
 // ── FEEDBACKS ─────────────────────────────────────────────
@@ -1969,7 +2442,7 @@ function renderOcorrencias() {
         </div>
 
         <div style="display:flex;gap:10px;margin-top:10px;align-items:flex-start">
-          ${o.foto ? `<img class="ocor-foto" src="${urlSegura(o.foto)}" alt="Foto da ocorrência" onclick="abrirLightbox('${jsStr(urlSegura(o.foto))}')">` : ''}
+          ${o.tem_foto ? `<button class="ocor-foto-btn" onclick="verFotoOcorrencia('${jsStr(o.id)}')" title="Ver a foto">📷<span>Ver foto</span></button>` : ''}
           <div class="ocor-desc" style="flex:1;margin-top:0">${esc(o.descricao)}</div>
         </div>
 
@@ -2032,22 +2505,10 @@ async function abrirOcor() {
   } catch {}
 }
 
-function prepararFotoOcorrencia(input) {
-  const f = input.files[0];
-  if (!f) { S.fotoOcorrencia = null; return; }
-  if (f.size > 5 * 1024 * 1024) {
-    toast('erro', 'Foto muito grande (máx. 5MB).');
-    input.value = '';
-    S.fotoOcorrencia = null;
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    S.fotoOcorrencia = reader.result;
-    document.getElementById('moc-foto-nome').textContent = f.name;
-    document.getElementById('drop-moc-foto').classList.add('preenchido');
-  };
-  reader.readAsDataURL(f);
+async function prepararFotoOcorrencia(input) {
+  const r = await receberArquivo(input, { rotulo: 'Foto',
+    idNome: 'moc-foto-nome', idDrop: 'drop-moc-foto' });
+  S.fotoOcorrencia = r ? r.dados : null;
 }
 
 async function salvarOcor() {
@@ -2384,6 +2845,126 @@ function adiar(fn, ms = 300) {
 const v     = id => document.getElementById(id) || {value:'',innerHTML:''};
 const esc   = s  => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const moeda = n  => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n||0);
+
+// ── Fotos: encolher ANTES de subir ────────────────────────
+// Todo comprovante vai para o banco como base64, e base64 é 33% maior que o
+// arquivo. Uma foto de celular hoje sai com 4 MB — viram 5,5 MB de texto numa
+// coluna do Postgres, por cupom de pedágio. Com algumas centenas de motoristas
+// isso enche o banco em meses, deixa o backup lento e cobra banda do motorista
+// que está subindo pelo 4G na rua.
+//
+// A conta é simples: um cupom fotografado continua perfeitamente legível a
+// 1600px e qualidade 0,72 — e passa de ~4 MB para ~250 KB. Mesma informação,
+// 15x menos peso. Quem decide isso é o navegador do motorista, então nada
+// disso custa servidor.
+const FOTO_LADO_MAX = 1600;
+const FOTO_QUALIDADE = 0.72;
+const MAX_ARQUIVO_BRUTO = 15 * 1024 * 1024;  // antes de encolher
+const MAX_ARQUIVO_FINAL = 5 * 1024 * 1024;   // o que o servidor aceita
+
+function tamanhoDeDataUrl(dataUrl) {
+  const base64 = String(dataUrl).split(',')[1] || '';
+  return Math.round(base64.length * 3 / 4);
+}
+const kb = b => b >= 1024 * 1024 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
+
+// Nada de URL.createObjectURL aqui: a CSP do app permite imagem só de 'self'
+// e data:, então um blob: era recusado pelo navegador, a imagem nunca
+// carregava e a compressão caía calada no arquivo original — exatamente o
+// contrário do que se queria. createImageBitmap lê o File direto, sem URL
+// nenhuma; onde ele não existir, o data: URL passa pela CSP.
+async function carregarImagem(arquivo) {
+  if (typeof createImageBitmap === 'function') {
+    try { return await createImageBitmap(arquivo); } catch { /* cai no plano B */ }
+  }
+  const dataUrl = await lerComoDataUrl(arquivo);
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload  = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
+async function encolherImagem(arquivo) {
+  try {
+    const img = await carregarImagem(arquivo);
+    if (!img) return null;
+    const largura = img.width || img.naturalWidth;
+    const altura  = img.height || img.naturalHeight;
+    if (!largura || !altura) return null;
+
+    const escala = Math.min(1, FOTO_LADO_MAX / Math.max(largura, altura));
+    const c = document.createElement('canvas');
+    c.width  = Math.round(largura * escala);
+    c.height = Math.round(altura  * escala);
+    const ctx = c.getContext('2d');
+    // Fundo branco: PNG com transparência vira JPEG, e sem isso o
+    // transparente sairia preto — cupom escaneado ficaria ilegível.
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    if (img.close) img.close();          // libera o ImageBitmap
+    return c.toDataURL('image/jpeg', FOTO_QUALIDADE);
+  } catch { return null; }
+}
+
+const lerComoDataUrl = arquivo => new Promise((resolve, reject) => {
+  const leitor = new FileReader();
+  leitor.onload  = () => resolve(leitor.result);
+  leitor.onerror = () => reject(new Error('Não consegui ler o arquivo.'));
+  leitor.readAsDataURL(arquivo);
+});
+
+// Devolve { dados, nome, bytes, encolhido } ou lança com a mensagem pronta
+// para o toast. PDF e outros formatos passam direto — só imagem encolhe.
+async function prepararArquivo(arquivo, { rotulo = 'Arquivo' } = {}) {
+  if (arquivo.size > MAX_ARQUIVO_BRUTO) {
+    throw new Error(`${rotulo} muito grande (${kb(arquivo.size)}). O limite é ${kb(MAX_ARQUIVO_BRUTO)}.`);
+  }
+
+  if (/^image\//i.test(arquivo.type)) {
+    const menor = await encolherImagem(arquivo);
+    // Só troca se realmente ficou menor: foto já pequena não precisa passar
+    // por recompressão, que só tiraria qualidade à toa.
+    if (menor && tamanhoDeDataUrl(menor) < arquivo.size) {
+      return {
+        dados: menor,
+        nome: arquivo.name.replace(/\.[^.]+$/, '') + '.jpg',
+        bytes: tamanhoDeDataUrl(menor),
+        encolhido: { de: arquivo.size, para: tamanhoDeDataUrl(menor) },
+      };
+    }
+  }
+
+  if (arquivo.size > MAX_ARQUIVO_FINAL) {
+    throw new Error(`${rotulo} muito grande (${kb(arquivo.size)}). O limite é ${kb(MAX_ARQUIVO_FINAL)} para este tipo de arquivo.`);
+  }
+  const dados = await lerComoDataUrl(arquivo);
+  return { dados, nome: arquivo.name, bytes: arquivo.size, encolhido: null };
+}
+
+// O caminho comum dos seis campos de upload da tela: prepara, mostra o nome
+// (e o quanto encolheu) e devolve os dados — ou avisa e limpa o campo.
+async function receberArquivo(input, { rotulo = 'Arquivo', idNome, idDrop } = {}) {
+  const arquivo = input.files[0];
+  if (!arquivo) return null;
+  try {
+    const r = await prepararArquivo(arquivo, { rotulo });
+    if (idNome) {
+      const el = document.getElementById(idNome);
+      if (el) el.textContent = r.encolhido
+        ? `${arquivo.name} — ${kb(r.encolhido.de)} → ${kb(r.encolhido.para)}`
+        : `${arquivo.name} — ${kb(r.bytes)}`;
+    }
+    if (idDrop) document.getElementById(idDrop)?.classList.add('preenchido');
+    return r;
+  } catch (e) {
+    toast('erro', e.message);
+    input.value = '';
+    return null;
+  }
+}
 // Corta a hora seja qual for o separador: DATE vem "2026-09-04", mas
 // TIMESTAMPTZ::text vem "2026-09-04 15:43:03.97+00" (espaço, não "T") — e só
 // separar por "T" produzia coisas como "04 15:43:03.97+00/09/2026" na tela.
@@ -2956,6 +3537,7 @@ function montarOperacaoFirst(op) {
       <div class="card-acoes" style="margin-top:14px">
         <button class="btn primario sm" onclick="abrirTabelaFrete('${op.tabela_frete === 'mg' ? 'mg' : 'geral'}')">📊 Ver a minha tabela (${esc(tabelaNome)})</button>
         <button class="btn ghost sm" onclick="abrirTabelaFrete('${op.tabela_frete === 'mg' ? 'geral' : 'mg'}')">📊 Ver a outra tabela</button>
+        <button class="btn ghost sm" onclick="abrirRegioesFirst()">📍 Regiões atendidas${op.total_hubs ? ` (${op.total_hubs})` : ''}</button>
       </div>
     </div>
 
@@ -3367,22 +3949,10 @@ function abrirAnexoFechamento() {
   abrirModal('m-anexo-fech');
 }
 
-function prepararAnexoFechamento(input) {
-  const arq = input.files[0];
-  if (!arq) { anexoFechamentoArquivo = null; return; }
-  if (arq.size > 5 * 1024 * 1024) {
-    toast('erro', 'Arquivo muito grande (máx. 5MB).');
-    input.value = '';
-    anexoFechamentoArquivo = null;
-    return;
-  }
-  const leitor = new FileReader();
-  leitor.onload = () => {
-    anexoFechamentoArquivo = { dados: leitor.result, nome: arq.name };
-    document.getElementById('man-arq-nome').textContent = arq.name;
-    document.getElementById('drop-man-arq').classList.add('preenchido');
-  };
-  leitor.readAsDataURL(arq);
+async function prepararAnexoFechamento(input) {
+  const r = await receberArquivo(input, { rotulo: 'Comprovante',
+    idNome: 'man-arq-nome', idDrop: 'drop-man-arq' });
+  anexoFechamentoArquivo = r ? { dados: r.dados, nome: r.nome } : null;
 }
 
 async function salvarAnexoFechamento() {
@@ -3610,7 +4180,7 @@ async function carregarMeusDescontos() {
         <div class="card-meta">
           <span class="tag">📅 ${fData(d.data_ref)}</span>
           ${d.quinzena ? `<span class="tag">🗓️ ${esc(d.quinzena)}</span>` : ''}
-          ${urlSegura(d.comprovante) ? `<a class="tag" style="text-decoration:none" href="${urlSegura(d.comprovante)}" target="_blank" rel="noopener noreferrer">📎 Comprovante</a>` : ''}
+          ${d.tem_comprovante ? `<button class="tag" style="border:none;cursor:pointer;font:inherit" onclick="verComprovanteDesconto('${jsStr(d.id)}')">📎 Comprovante</button>` : ''}
         </div>
         ${d.contestacao ? `<div class="ajuste-obs" style="margin-top:8px"><strong>Sua contestação:</strong> ${esc(d.contestacao)}</div>` : ''}
         ${d.resposta ? `<div class="ocor-resposta"><div class="ocor-resposta-tit">Resposta do financeiro</div><div style="font-size:13px">${esc(d.resposta)}</div></div>` : ''}
@@ -4118,22 +4688,10 @@ async function abrirNovoDesconto() {
   } catch { sel.innerHTML = '<option value="">Erro ao carregar</option>'; }
 }
 
-function prepararComprovanteDesconto(input) {
-  const f = input.files[0];
-  if (!f) { comprovanteDesconto = null; return; }
-  if (f.size > 5 * 1024 * 1024) {
-    toast('erro', 'Arquivo muito grande (máx. 5MB).');
-    input.value = '';
-    comprovanteDesconto = null;
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    comprovanteDesconto = reader.result;
-    document.getElementById('mds-comp-nome').textContent = f.name;
-    document.getElementById('drop-mds-comp').classList.add('preenchido');
-  };
-  reader.readAsDataURL(f);
+async function prepararComprovanteDesconto(input) {
+  const r = await receberArquivo(input, { rotulo: 'Comprovante',
+    idNome: 'mds-comp-nome', idDrop: 'drop-mds-comp' });
+  comprovanteDesconto = r ? r.dados : null;
 }
 
 async function salvarDesconto() {
@@ -4964,22 +5522,11 @@ async function carregarStatusTreinoLogistic() {
 }
 
 let fotoTreinoLogisticAtual = null;
-function prepararFotoTreinoLogistic(input) {
-  const f = input.files[0];
-  if (!f) { fotoTreinoLogisticAtual = null; return; }
-  if (f.size > 5 * 1024 * 1024) {
-    toast('erro', 'Arquivo muito grande (máx. 5MB).');
-    input.value = ''; fotoTreinoLogisticAtual = null;
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    fotoTreinoLogisticAtual = reader.result;
-    document.getElementById('treino-logistic-nome').textContent = f.name;
-    document.getElementById('drop-treino-logistic').classList.add('preenchido');
-    document.getElementById('btn-enviar-treino-logistic').disabled = false;
-  };
-  reader.readAsDataURL(f);
+async function prepararFotoTreinoLogistic(input) {
+  const r = await receberArquivo(input, { rotulo: 'Comprovante',
+    idNome: 'treino-logistic-nome', idDrop: 'drop-treino-logistic' });
+  fotoTreinoLogisticAtual = r ? r.dados : null;
+  document.getElementById('btn-enviar-treino-logistic').disabled = !r;
 }
 async function enviarFotoTreinoLogistic() {
   const erroEl = document.getElementById('treino-logistic-erro');
@@ -5430,22 +5977,11 @@ async function carregarCartaoMot() {
 }
 
 let fotoCartaoAtual = null;
-function prepararFotoCartao(input) {
-  const f = input.files[0];
-  if (!f) { fotoCartaoAtual = null; return; }
-  if (f.size > 5 * 1024 * 1024) {
-    toast('erro', 'Arquivo muito grande (máx. 5MB).');
-    input.value = ''; fotoCartaoAtual = null;
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => {
-    fotoCartaoAtual = reader.result;
-    document.getElementById('cartao-foto-nome').textContent = f.name;
-    document.getElementById('drop-cartao-foto').classList.add('preenchido');
-    document.getElementById('btn-confirmar-cartao').disabled = false;
-  };
-  reader.readAsDataURL(f);
+async function prepararFotoCartao(input) {
+  const r = await receberArquivo(input, { rotulo: 'Foto do cartão',
+    idNome: 'cartao-foto-nome', idDrop: 'drop-cartao-foto' });
+  fotoCartaoAtual = r ? r.dados : null;
+  document.getElementById('btn-confirmar-cartao').disabled = !r;
 }
 
 async function confirmarRecebimentoCartao() {

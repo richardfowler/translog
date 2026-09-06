@@ -92,12 +92,17 @@ app.use('/api/auth/login/2fa',      limite(15, 20 * F, 'Muitas tentativas de có
 app.use('/api/auth/esqueci-senha',  limite(15, 10 * F));
 app.use('/api/auth/registrar',      limite(60, 10 * F));
 app.use('/api/auth/2fa',            limite(15, 30 * F));
+// A conferência do código de indicação é aberta (quem se cadastra ainda não
+// tem login) e devolve o primeiro nome de quem indicou. Sem limite, dava para
+// varrer códigos e montar uma lista de motoristas da empresa.
+app.use('/api/indicacoes/validar',  limite(15, 20 * F, 'Muitas tentativas de código. Aguarde alguns minutos.'));
 
 // ── Rotas da API ──────────────────────────────────────────
 app.use('/api/auth',  require('./routes/auth'));
 app.use('/api',       require('./routes/motoristas'));
 app.use('/api',       require('./routes/dados'));
 app.use('/api',       require('./routes/fechamentos'));
+app.use('/api',       require('./routes/indicacoes'));
 
 // ── Health check ──────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

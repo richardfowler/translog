@@ -479,25 +479,29 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
 .fab-wrap.visivel{display:flex}
 .fab-overlay{position:fixed;inset:0;background:rgba(0,20,42,0);backdrop-filter:blur(0px);pointer-events:none;transition:all .3s ease;z-index:-1}
 .fab-wrap.aberto .fab-overlay{background:rgba(0,20,42,.28);backdrop-filter:blur(2px);pointer-events:auto}
-/* O botão fica discreto em repouso — ele vive por cima do conteúdo e estava
-   roubando a atenção da tela inteira. Só ganha cor quando a pessoa chega
-   perto: hover, foco de teclado, clique ou com o menu aberto. */
+/* O botão continua verde e visível — o que muda em repouso é só a opacidade,
+   para ele não roubar a atenção da tela por onde passa. Ao chegar perto
+   (hover, foco de teclado, clique ou menu aberto) volta ao cheio. */
 .fab-main{width:58px;height:58px;border-radius:50%;
-  background:transparent;border:1.5px solid rgba(5,150,105,.35);box-shadow:none;
+  background:linear-gradient(145deg,var(--brand-green),#047857);border:none;
+  box-shadow:0 6px 18px rgba(5,150,105,.30),0 2px 6px rgba(0,0,0,.12);
   cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative;z-index:2;
-  opacity:.55;backdrop-filter:blur(2px);
-  transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,background .25s ease,opacity .25s ease,border-color .25s ease}
+  opacity:.6;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,opacity .25s ease}
 .fab-main:hover,.fab-main:focus-visible,.fab-main:active,.fab-wrap.aberto .fab-main{
-  background:linear-gradient(145deg,var(--brand-green),#047857);border-color:transparent;opacity:1;
-  box-shadow:0 8px 24px rgba(5,150,105,.45),0 2px 8px rgba(0,0,0,.15)}
+  opacity:1;box-shadow:0 8px 24px rgba(5,150,105,.45),0 2px 8px rgba(0,0,0,.15)}
 .fab-main:hover{transform:scale(1.08);box-shadow:0 10px 30px rgba(5,150,105,.55),0 2px 8px rgba(0,0,0,.15)}
 .fab-main:focus-visible{outline:2px solid var(--brand-green);outline-offset:3px}
 .fab-main:active{transform:scale(.92)}
-.fab-icon{font-size:26px;color:var(--verde-txt);font-weight:300;line-height:1;
-  transition:transform .35s cubic-bezier(.34,1.56,.64,1),color .25s ease;display:block}
-.fab-main:hover .fab-icon,.fab-main:focus-visible .fab-icon,.fab-main:active .fab-icon,
-.fab-wrap.aberto .fab-icon{color:#fff}
-.fab-wrap.aberto .fab-icon{transform:rotate(135deg)}
+/* Em tela de toque não existe hover: lá ele fica sempre no cheio, senão o
+   motorista veria um botão apagado e sem jeito de "acordar". */
+@media(hover:none){.fab-main{opacity:1}}
+/* O ícone é o SVG do Lucide (.fab-icon-lucide). As regras antigas miravam só
+   .fab-icon, que não existe no HTML — por isso o "+" nunca virava "×" ao
+   abrir o menu. Agora valem para os dois nomes. */
+.fab-icon,.fab-icon-lucide{font-size:26px;color:#fff;font-weight:300;line-height:1;
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1);display:block}
+.fab-wrap.aberto .fab-icon,.fab-wrap.aberto .fab-icon-lucide{transform:rotate(135deg)}
 .fab-wrap.aberto .fab-main{box-shadow:0 8px 24px rgba(0,31,64,.35)}
 .fab-item{position:absolute;right:0;bottom:0;width:46px;height:46px;border-radius:50%;background:var(--card);border:1px solid var(--border);box-shadow:0 6px 18px rgba(0,31,64,.18);display:flex;align-items:center;justify-content:center;font-size:19px;cursor:pointer;z-index:1;
   --tx:0px;--ty:0px;transform:translate(0,0) scale(.3);opacity:0;pointer-events:none;
@@ -991,3 +995,36 @@ body{font-family:var(--font);background:var(--bg);color:var(--txt);min-height:10
   text-overflow:ellipsis;white-space:nowrap}
 .anexo-sub{font-size:11.5px;color:var(--txt-sec);margin-top:2px}
 .anexo-acoes{display:flex;gap:6px;flex-shrink:0}
+
+/* ── First: a malha de 48 regiões (hubs) ── */
+.hub-uf{margin-bottom:16px}
+.hub-uf-h{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.hub-uf-sigla{font-size:13px;font-weight:800;color:var(--txt);background:var(--surface);
+  border:1px solid var(--border);border-radius:var(--rx);padding:3px 9px;letter-spacing:.04em}
+.hub-uf-cont{font-size:12px;color:var(--txt-sec)}
+.hub-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px}
+.hub-card{padding:11px 13px;border-radius:var(--rs);background:var(--card);
+  border:1px solid var(--border);border-left:3px solid var(--brand-green);cursor:pointer;
+  transition:transform var(--tr),box-shadow var(--tr),border-color var(--tr)}
+.hub-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:var(--verde-txt)}
+.hub-cod{font-size:12.5px;font-weight:800;color:var(--verde-txt);letter-spacing:.04em}
+.hub-cidade{font-size:13.5px;font-weight:600;color:var(--txt);margin-top:2px;line-height:1.3}
+.hub-mot{font-size:11.5px;color:var(--txt-sec);margin-top:4px}
+
+/* ── Indique e ganhe ── */
+.codigo-indic{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;
+  border-radius:var(--rs);background:var(--verde-dim);border:1px dashed var(--brand-green)}
+.codigo-indic-valor{font-size:26px;font-weight:800;letter-spacing:.14em;color:var(--verde-txt);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.indic-passo{margin-top:9px;padding:9px 12px;border-radius:var(--rs);background:var(--surface);
+  border-left:3px solid var(--brand-green);font-size:12.5px;color:var(--txt-sec);line-height:1.5}
+.dica.ok{color:var(--verde-txt);font-weight:600}
+
+/* A foto da ocorrência agora é buscada sob demanda: no lugar da miniatura
+   entra o botão que a abre. */
+.ocor-foto-btn{flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;width:84px;height:84px;border-radius:var(--rs);background:var(--surface);
+  border:1px dashed var(--border);color:var(--txt-sec);font-size:22px;cursor:pointer;
+  transition:border-color var(--tr),color var(--tr),background var(--tr)}
+.ocor-foto-btn span{font-size:10.5px;font-weight:600;letter-spacing:.02em}
+.ocor-foto-btn:hover{border-color:var(--verde-txt);color:var(--verde-txt);background:var(--verde-dim)}
