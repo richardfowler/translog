@@ -13,6 +13,10 @@ import { Ocorrencias } from '@/pages/Ocorrencias';
 import { Rotas } from '@/pages/Rotas';
 import { Veiculos } from '@/pages/Veiculos';
 import { Feedbacks } from '@/pages/Feedbacks';
+import { Cartoes } from '@/pages/Cartoes';
+import { Treinamentos } from '@/pages/Treinamentos';
+import { Indicacoes } from '@/pages/indicacoes/Indicacoes';
+import { IndiqueEGanhe } from '@/pages/indicacoes/IndiqueEGanhe';
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -33,6 +37,10 @@ const TELAS: Record<string, () => React.ReactNode> = {
   '/rotas': Rotas,
   '/ocorrencias': Ocorrencias,
   '/feedbacks': Feedbacks,
+  '/cartoes': Cartoes,
+  '/treinamentos': Treinamentos,
+  '/indicacoes': Indicacoes,
+  '/indique-e-ganhe': IndiqueEGanhe,
 };
 
 function Roteador() {

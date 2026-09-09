@@ -51,6 +51,12 @@ export interface Motorista {
   totp_ativo?: boolean;
   _completo?: boolean;
 
+  // Comprovantes que o motorista envia — a foto vem como data URL base64.
+  foto_treinamento_logistic?: string | null;
+  foto_treinamento_enviada_em?: string | null;
+  cartao_foto_frente?: string | null;
+  cartao_confirmado_em?: string | null;
+
   /** Só no dashboard: 'Last' | 'First' | 'Sem operação' */
   grupo?: string;
 

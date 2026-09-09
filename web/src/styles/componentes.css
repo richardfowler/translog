@@ -368,3 +368,297 @@
   font-size: 13px;
   color: var(--txt-sec);
 }
+
+/* ── Lightbox ──────────────────────────────────────────────────────────── */
+/* O `.lightbox-overlay` de legado.css nasce com display:none e o app.js
+   trocava para "flex" por style inline. Como em React o elemento só existe
+   quando há imagem, a classe abaixo faz o mesmo sem style inline. */
+.lightbox-overlay.visivel {
+  display: flex;
+}
+
+/* ── Cartões ───────────────────────────────────────────────────────────── */
+/* A trilha de 4 etapas era montada com style inline dentro de um template
+   string. Os valores abaixo são os mesmos; o que muda é estarem aqui. */
+
+.trilha-cartao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 18px;
+}
+
+.trilha-item {
+  flex: 1;
+  text-align: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* era: width:30px;height:30px;border-radius:50%;margin:0 auto 6px;… */
+.trilha-bola {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  margin: 0 auto 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--txt-muted);
+  border: 1px solid var(--border);
+}
+.trilha-bola.feita {
+  background: var(--brand-green);
+  color: #fff;
+  border-color: var(--brand-green);
+}
+
+/* era: font-size:10.5px;color:…;font-weight:… */
+.trilha-rotulo {
+  font-size: 10.5px;
+  color: var(--txt-sec);
+  font-weight: 400;
+}
+.trilha-rotulo.feita {
+  color: var(--txt);
+}
+.trilha-rotulo.atual {
+  font-weight: 700;
+}
+
+/* era: flex:0 0 20px;height:2px;background:…;margin-bottom:20px */
+.trilha-linha {
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 19px);
+  right: calc(-50% + 19px);
+  height: 2px;
+  background: var(--border);
+}
+.trilha-linha.feita {
+  background: var(--brand-green);
+}
+
+/* era: display:flex;gap:10px;align-items:flex-start;background:var(--verde-dim);
+         border-left:3px solid var(--brand-green);
+         border-radius:0 var(--rs) var(--rs) 0;padding:12px 14px;margin-bottom:4px */
+.aviso-prazo {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--verde-dim);
+  border-left: 3px solid var(--brand-green);
+  border-radius: 0 var(--rs) var(--rs) 0;
+  padding: 12px 14px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--txt);
+  line-height: 1.5;
+}
+.aviso-prazo svg {
+  color: var(--verde-txt);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* era: <div class="alerta …" style="display:flex;gap:12px;align-items:center;margin-top:10px"> */
+.linha-confirmacao {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+/* era: style="width:56px;height:36px;object-fit:cover;border-radius:6px;
+         margin-left:auto;cursor:pointer" */
+.miniatura-cartao {
+  width: 56px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+/* era: <select style="font-size:12px;padding:6px 8px;border-radius:var(--rx);
+         border:1px solid var(--border);background:var(--surface)"> */
+.select-status-cartao {
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: var(--rx);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font);
+  color: var(--txt);
+}
+
+/* era: <span class="tag" style="cursor:pointer" onclick="…"> — virou botão. */
+.tag-acao {
+  cursor: pointer;
+  font-family: var(--font);
+}
+
+/* era: <p style="font-size:12px;color:var(--txt-sec);margin-top:14px"> */
+.texto-rodape-bloco {
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-top: 14px;
+}
+
+/* ── Utilitários de espaçamento vistos em vários style="" ──────────────── */
+.margem-topo { margin-top: 10px; }
+.margem-topo-menor { margin-top: 8px; }
+.margem-baixo { margin-bottom: 10px; }
+.negrito { font-weight: 700; }
+.texto-menor { font-size: 12px; }
+
+/* ── Visualizador de slides ────────────────────────────────────────────── */
+/* Como o `.slide-viewer-overlay` de legado.css nasce com display:none e o
+   app.js trocava para "flex" por style inline, a classe abaixo faz o mesmo. */
+.slide-viewer-overlay.visivel {
+  display: flex;
+}
+
+/* A troca de slide era animada com GSAP. Aqui é CSS: mesma ideia (fade curto
+   com deslocamento lateral), sem precisar da biblioteca só para isso. */
+@keyframes slideEntraNext {
+  from { opacity: 0; transform: translateX(6%); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes slideEntraPrev {
+  from { opacity: 0; transform: translateX(-6%); }
+  to   { opacity: 1; transform: none; }
+}
+.slide-anima.next { animation: slideEntraNext 0.32s ease-out; }
+.slide-anima.prev { animation: slideEntraPrev 0.32s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-anima.next,
+  .slide-anima.prev { animation: none; }
+}
+
+/* ── Treinamentos ──────────────────────────────────────────────────────── */
+
+/* era: <div class="bloco" style="border-left:3px solid var(--verm);
+         background:var(--verm-dim);margin:14px 0"> */
+.bloco-alerta {
+  border-left: 3px solid var(--verm);
+  background: var(--verm-dim);
+  margin: 14px 0;
+}
+
+/* era: <div style="display:flex;gap:12px;align-items:flex-start"> */
+.linha-alerta {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.linha-alerta > svg {
+  color: var(--verm-txt);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+/* era: <div style="flex:1"> */
+.linha-alerta-corpo {
+  flex: 1;
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px"> */
+.texto-abaixo-curto {
+  margin-bottom: 4px;
+}
+
+/* era: <div style="display:flex;gap:10px;align-items:center"> no status do comprovante */
+.linha-comprovante-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* era: style="width:44px;height:44px;object-fit:cover;border-radius:6px;
+         margin-left:auto;cursor:pointer" */
+.miniatura-comprovante {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+/* era: <div style="display:flex;justify-content:space-between;font-size:12px;
+         color:var(--txt-sec);margin-bottom:4px"> */
+.linha-progresso-rotulo {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-bottom: 4px;
+}
+/* era: <span style="font-weight:700;color:var(--verde-txt)"> */
+.pct-verde {
+  font-weight: 700;
+  color: var(--verde-txt);
+}
+
+/* era: <button class="btn sm" style="background:var(--verm-fundo);color:#fff"> */
+.btn.btn-alerta {
+  background: var(--verm-fundo);
+  color: #fff;
+}
+
+/* ── Mais utilitários de espaçamento e tipografia ──────────────────────── */
+.texto-14 { font-size: 14px; }
+.cor-secundaria { color: var(--txt-sec); }
+.sem-margem { margin: 0; }
+.margem-topo-pequena { margin-top: 6px; }
+.margem-baixo-curta { margin-bottom: 4px; }
+
+/* ── Indicações ────────────────────────────────────────────────────────── */
+
+/* era: <div class="indic-passo" style="border-left-color:#E05878"> —
+   o passo vira vermelho quando o texto é o motivo da recusa. */
+.indic-passo-recusa {
+  border-left-color: #e05878;
+}
+
+/* era: <span style="color:var(--txt-sec);font-weight:500"> no "indicou" */
+.peso-normal {
+  color: var(--txt-sec);
+  font-weight: 500;
+}
+
+/* era: <div class="campo" style="margin:0;max-width:200px"> */
+.campo.campo-estreito {
+  max-width: 200px;
+}
+
+.linha-valor-padrao {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+/* ── Correção declarada: .stat-r nunca existiu no CSS ──────────────────── */
+/* O app.js usa `<div class="stat-r">` em 8 lugares (Indicações, Indique e
+   Ganhe), mas o app.css não tem NENHUMA regra para `.stat-r` — só para
+   `.stat-l`, a irmã usada no Dashboard. O resultado hoje é que esses rótulos
+   saem com a fonte do corpo, sem o versalete cinza dos demais cartões de
+   número, quebrando a consistência dentro da própria tela.
+   Aqui `.stat-r` recebe exatamente as regras de `.stat-l`. É uma correção de
+   um esquecimento, não uma mudança de identidade — mas está anotada porque
+   muda o que aparece na tela em relação ao sistema atual. */
+.stat-r {
+  font-size: 11px;
+  color: var(--txt-sec);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}

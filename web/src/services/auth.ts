@@ -73,7 +73,7 @@ export const msStatus = () => get<{ ativo: boolean }>('/auth/microsoft/status');
 
 // ── Painel de segurança (admin) ────────────────────────────────────────────
 
-export const painelSeguranca = () => get<Record<string, unknown>>('/auth/seguranca');
+export const painelSeguranca = () => get<import('./config').PainelSeguranca>('/auth/seguranca');
 
 // ── Convites e registro ────────────────────────────────────────────────────
 
@@ -102,13 +102,26 @@ export const registrarMotorista = (corpo: Record<string, unknown>) =>
 
 // ── Usuários internos ──────────────────────────────────────────────────────
 
-export const usuarios = () => get<Record<string, unknown>[]>('/auth/usuarios');
+export interface UsuarioSistema {
+  id: string;
+  nome: string;
+  email: string;
+  perfil: Perfil;
+  setor: string | null;
+  ativo: boolean;
+  totp_ativo?: boolean;
+  bloqueado_ate?: string | null;
+  criado_em?: string;
+  ultimo_login?: string | null;
+}
+
+export const usuarios = () => get<UsuarioSistema[]>('/auth/usuarios');
 
 export const criarUsuario = (corpo: Record<string, unknown>) =>
-  post<Record<string, unknown>>('/auth/usuarios', corpo);
+  post<UsuarioSistema>('/auth/usuarios', corpo);
 
 export const editarUsuario = (id: string, corpo: Record<string, unknown>) =>
-  patch<Record<string, unknown>>(`/auth/usuarios/${id}`, corpo);
+  patch<UsuarioSistema>(`/auth/usuarios/${id}`, corpo);
 
 export const senhaUsuario = (id: string, senha_nova: string) =>
   patch<{ mensagem?: string }>(`/auth/usuarios/${id}/senha`, { senha_nova });
