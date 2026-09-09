@@ -96,8 +96,11 @@ export function Motoristas() {
   const status = params.get('status') ?? '';
   const grupo = params.get('grupo') ?? '';
   const abrirId = params.get('abrir');
+  const buscaDaUrl = params.get('busca') ?? '';
 
-  const [busca, setBusca] = useState('');
+  // A busca também chega pela URL: é assim que clicar numa região do First
+  // (Operações → malha) leva para "quem eu tenho saindo daqui".
+  const [busca, setBusca] = useState(buscaDaUrl);
   const buscaAtrasada = useDebounce(busca, 400);
 
   const [pagina, setPagina] = useState(1);
@@ -130,6 +133,12 @@ export function Motoristas() {
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // Chegar com ?busca= na URL preenche o campo — inclusive quando a tela já
+  // estava aberta e a navegação só trocou o parâmetro.
+  useEffect(() => {
+    if (buscaDaUrl) setBusca(buscaDaUrl);
+  }, [buscaDaUrl]);
 
   // O dashboard leva para cá com ?abrir=<id> quando alguém clica num card.
   useEffect(() => {

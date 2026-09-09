@@ -662,3 +662,285 @@
   letter-spacing: 0.05em;
   font-weight: 500;
 }
+
+/* ── Configurações ─────────────────────────────────────────────────────── */
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);margin:-4px 0 12px"> */
+.texto-logo-abaixo {
+  margin: -4px 0 12px;
+}
+
+/* era: <div style="max-height:280px;overflow-y:auto;display:flex;
+         flex-direction:column;gap:6px"> */
+.lista-auditoria {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* era: <div style="font-size:12.5px;color:var(--txt-sec);
+         border-left:2px solid var(--border);padding:4px 0 4px 10px"> */
+.linha-auditoria {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  border-left: 2px solid var(--border);
+  padding: 4px 0 4px 10px;
+}
+.linha-auditoria strong {
+  color: var(--txt);
+}
+
+/* era: <div id="pref-pgto-explicacao" style="font-size:12.5px;
+         color:var(--txt-sec);line-height:1.6;background:var(--surface);
+         border-radius:var(--rs);padding:12px 14px"> */
+.explicacao-pagamento {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  line-height: 1.6;
+  background: var(--surface);
+  border-radius: var(--rs);
+  padding: 12px 14px;
+}
+
+/* era: <input id="cf-placa" style="text-transform:uppercase"> */
+.campo.campo-maiusculas input {
+  text-transform: uppercase;
+}
+
+/* era: <div class="campo" style="grid-column:span 2"> */
+.campo.ocupa-duas-colunas {
+  grid-column: span 2;
+}
+
+/* era: <div class="card" style="margin-bottom:10px"> */
+.card-espacado {
+  margin-bottom: 10px;
+}
+
+/* era: <span style="font-size:13.5px;font-weight:600"> */
+.negrito-13 {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Bloco interno de um modal (o de 2FA dentro da edição de usuário). */
+.bloco-interno {
+  background: var(--surface);
+  border-radius: var(--rs);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+/* O resultado do cadastro de usuário preserva as quebras de linha. */
+.texto-multilinha {
+  white-space: pre-line;
+}
+
+/* era: <div class="alerta ..." style="margin:0 0 12px"> */
+.alerta-sem-margem {
+  margin: 0 0 12px;
+}
+
+.margem-baixo-media { margin-bottom: 14px; }
+.margem-baixo-menor { margin-bottom: 8px; }
+
+/* ── Minha Operação ────────────────────────────────────────────────────── */
+
+/* era: <div class="bloco" style="border-left:3px solid var(--lima)"> */
+.bloco-borda-lima {
+  border-left: 3px solid var(--lima);
+}
+
+/* era: <div style="display:grid;gap:10px;font-size:14px;color:var(--txt-sec)">
+   com <strong style="color:var(--txt)"> em cada rótulo */
+.lista-como-funciona {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--txt-sec);
+}
+.lista-como-funciona strong {
+  color: var(--txt);
+}
+
+/* era: <div style="font-size:13px;color:var(--txt-sec);white-space:pre-line"> */
+.texto-regras {
+  font-size: 13px;
+  color: var(--txt-sec);
+  white-space: pre-line;
+}
+
+/* As três caixas de resultado das calculadoras.
+   era: <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px"> */
+.caixas-resultado {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+.caixa-resultado {
+  background: var(--surface);
+  border-radius: var(--rs);
+  padding: 12px;
+  text-align: center;
+}
+.caixa-resultado.destaque {
+  background: var(--verde-dim);
+}
+.caixa-resultado-r {
+  font-size: 11px;
+  color: var(--txt-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.caixa-resultado.destaque .caixa-resultado-r {
+  color: var(--verde-txt);
+  font-weight: 700;
+}
+.caixa-resultado-v {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--txt);
+}
+.caixa-resultado-v.cor-vermelha {
+  color: var(--verm-txt);
+}
+.caixa-resultado.destaque .caixa-resultado-v {
+  color: var(--verde-txt);
+}
+.caixa-resultado-v.grande {
+  font-size: 19px;
+}
+
+/* era: <div style="overflow-x:auto"> em volta das tabelas.
+   Tabela larga rola dentro da própria caixa, sem empurrar a página. */
+.tabela-rolavel {
+  overflow-x: auto;
+}
+
+.tabela-valores-op,
+.tabela-frete {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tabela-valores-op th,
+.tabela-frete th {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--verde-txt);
+}
+.tabela-valores-op td,
+.tabela-frete td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.tabela-valores-op th.dir,
+.tabela-valores-op td.dir,
+.tabela-frete th.dir,
+.tabela-frete td.dir {
+  text-align: right;
+}
+.tabela-valores-op td.verde-forte {
+  color: var(--verde-txt);
+  font-weight: 700;
+}
+.celula-vazia {
+  padding: 14px;
+  text-align: center;
+  color: var(--txt-sec);
+}
+
+/* Regiões do First, agrupadas por UF. */
+.grupo-uf {
+  margin-bottom: 14px;
+}
+.grupo-uf-titulo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--verde-txt);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+.grupo-uf-itens {
+  display: grid;
+  gap: 4px;
+}
+.hub-linha {
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+.hub-linha strong {
+  color: var(--txt);
+  margin-right: 6px;
+}
+
+.margem-topo-media { margin-top: 12px; }
+
+/* ── Operações (escritório) ────────────────────────────────────────────── */
+
+/* era: <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 32px;
+         gap:6px;align-items:center"> dentro de um card por linha */
+.linha-valor-op {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 32px;
+  gap: 6px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 10px;
+  margin-bottom: 8px;
+}
+.linha-valor-op input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--rs);
+  font-size: 13px;
+  font-family: var(--font);
+  color: var(--txt);
+}
+/* era: <button class="btn ghost sm" style="padding:6px;min-width:0"> */
+.btn.botao-remover-linha {
+  padding: 6px;
+  min-width: 0;
+}
+
+/* era: <h2 class="titulo" style="font-size:16px"> */
+.titulo.titulo-menor {
+  font-size: 16px;
+}
+
+/* A tabela dentro do card da Tabela de Valores é um pouco menor. */
+.tabela-valores-op.compacta {
+  font-size: 12.5px;
+}
+.tabela-valores-op.compacta th,
+.tabela-valores-op.compacta td {
+  padding: 8px 10px;
+}
+
+/* era: <div class="hub-card" style="cursor:default"> */
+.hub-card.sem-clique {
+  cursor: default;
+}
+
+.texto-centralizado {
+  text-align: center;
+  padding: 14px;
+}
+
+/* Referência da operação aberta, discreta ao pé da malha. */
+.texto-oculto-referencia {
+  margin-top: 14px;
+  font-size: 12px;
+}
