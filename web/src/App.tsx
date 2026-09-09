@@ -8,6 +8,7 @@ import { NAVEGACAO } from '@/navegacao';
 import { Dashboard } from '@/pages/Dashboard';
 import { EmMigracao } from '@/pages/EmMigracao';
 import { Login } from '@/pages/Login';
+import { Motoristas } from '@/pages/motoristas/Motoristas';
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -23,6 +24,7 @@ import { Login } from '@/pages/Login';
 
 const TELAS: Record<string, () => React.JSX.Element> = {
   '/': Dashboard,
+  '/motoristas': Motoristas,
 };
 
 function Rotas() {

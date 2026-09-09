@@ -179,3 +179,102 @@
 .banner-pendente {
   margin-bottom: 18px;
 }
+
+/* ── Modal de motorista ────────────────────────────────────────────────── */
+
+/* era: <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
+   O número da CNH ocupa a linha; a categoria é uma coluna estreita ao lado. */
+.grid-cnh {
+  display: grid;
+  grid-template-columns: 1fr 70px;
+  gap: 10px;
+}
+
+/* era: <div id="mm-esp-bloco" style="background:var(--lar-dim);
+         border-radius:var(--rs);padding:12px 14px;margin-bottom:14px"> */
+.bloco-esporadico {
+  background: var(--lar-dim);
+  border-radius: var(--rs);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+/* era: <div style="font-size:12.5px;color:var(--txt)"> */
+.esporadico-dias {
+  font-size: 12.5px;
+  color: var(--txt);
+}
+
+/* era: <div id="mm-esp-obs-mot" style="font-size:12.5px;color:var(--txt-sec);margin-top:4px"> */
+.esporadico-obs {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  margin-top: 4px;
+}
+
+/* era: <div class="campo" style="margin-top:10px;margin-bottom:0"> */
+.campo.campo-sem-margem {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+/* ── Tela de motoristas ────────────────────────────────────────────────── */
+
+/* era: <div class="bloco" id="bloco-convite-mot" style="border-left:3px solid var(--brand-green)"> */
+.bloco-convite {
+  border-left: 3px solid var(--brand-green);
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);line-height:1.6;margin-bottom:12px"> */
+.texto-explicativo {
+  font-size: 13px;
+  color: var(--txt-sec);
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec)"> e <div style="font-size:13px;color:var(--txt-sec)"> */
+.texto-secundario {
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+
+/* era: <div class="bloco-titulo" style="font-size:13px"> */
+.bloco-titulo-menor {
+  font-size: 13px;
+}
+
+/* era: <div id="cvm-link" style="margin-top:12px"> */
+.convite-resultado {
+  margin-top: 12px;
+}
+
+/* era: <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+   e     <div style="display:flex;gap:8px"> no cabeçalho da seção */
+.linha-botoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.convite-resultado .linha-botoes {
+  margin-top: 8px;
+}
+
+/* era: <div class="alerta ok" id="cvm-res" style="word-break:break-all"> */
+.quebra-palavra {
+  word-break: break-all;
+}
+
+/* era: <span class="tag" style="cursor:pointer;color:var(--verm-txt)" onclick="..."> —
+   virou <button> porque é uma ação, não um rótulo. */
+.tag-acao-perigo {
+  cursor: pointer;
+  color: var(--verm-txt);
+  font-family: var(--font);
+}
+
+/* era: <button class="btn sm" style="background:var(--verde-fundo);color:#fff"> */
+.btn.btn-aprovar {
+  background: var(--verde-fundo);
+  color: #fff;
+}
