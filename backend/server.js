@@ -115,14 +115,30 @@ app.get('/api/health', async (req, res) => {
 });
 
 // ── Frontend ──────────────────────────────────────────────
-app.use(express.static(path.join(__dirname, '../frontend'), {
-  setHeaders: (res, caminho) => {
-    // index.html sempre fresco; o resto pode ficar em cache.
-    if (caminho.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
-  },
-}));
+// Durante a migração para React convivem dois frontends:
+//   frontend/dist  → o app React compilado pelo Vite (npm run build)
+//   frontend/      → o frontend Vanilla original, intacto
+// Se o build existe, ele manda. Se não existe — porque ninguém rodou o build
+// ainda, ou porque o dist foi apagado — cai no Vanilla e o sistema continua
+// no ar exatamente como antes. Apagar frontend/dist reverte a migração.
+const DIST   = path.join(__dirname, '../frontend/dist');
+const VANILLA = path.join(__dirname, '../frontend');
+const temBuildReact = require('fs').existsSync(path.join(DIST, 'index.html'));
+
+const cacheDoIndex = (res, caminho) => {
+  // index.html sempre fresco; o resto pode ficar em cache.
+  if (caminho.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+};
+
+if (temBuildReact) {
+  app.use(express.static(DIST, { setHeaders: cacheDoIndex }));
+}
+// Segue servindo /img, /docs e /vendor — que continuam morando em frontend/ e
+// são usados pelas duas versões, sem cópia duplicada dentro do dist.
+app.use(express.static(VANILLA, { setHeaders: cacheDoIndex }));
+
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, '../frontend/index.html'));
+  res.sendFile(path.join(temBuildReact ? DIST : VANILLA, 'index.html'));
 });
 
 // ── Error handler ─────────────────────────────────────────

@@ -1,0 +1,177 @@
+/* ══════════════════════════════════════════════════════════════════════
+   TransLog — imediato nexway | Tokens da identidade visual
+   ──────────────────────────────────────────────────────────────────────
+   Este arquivo é a ÚNICA fonte da verdade de cor, raio, sombra e medida.
+   Os valores abaixo vieram, sem alteração, do :root do frontend Vanilla
+   (frontend/css/app.css). Nenhuma cor foi inventada, trocada ou "ajustada
+   para o tema do HeroUI" — é o contrário: o HeroUI é que foi adaptado a
+   estes valores, no bloco de mapeamento no fim do arquivo.
+   ══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Tokens de marca — travados */
+  --brand-blue:   #0F172A;
+  --brand-green:  #059669;
+  --brand-green-light: #10B981;
+  --brand-gray:   #DADADA;
+  --brand-white:  #FFFFFF;
+  --brand-black:  #050505;
+
+  /* Superfícies */
+  --bg:           #F8FAFC;
+  --card:         #FFFFFF;
+  --surface:      #F8FAFC;
+  --border:       #CBD5E1;
+  --hover:        #F1F5F9;
+
+  /* Texto */
+  --txt:          #0B1120;
+  --txt-sec:      #475569;
+  --txt-muted:    #5A6B80;   /* era #7C8AA0 — 3.5:1, sumia na tela clara */
+  --txt-invertido:#FFFFFF;
+
+  /* Versões de TEXTO das cores de marca.
+     O verde e o vermelho da identidade nasceram para preencher (botão, borda,
+     fundo), e ali funcionam. Como letra sobre fundo claro eles ficavam em
+     3.7:1 e 3.6:1 — abaixo do mínimo legível, o que deixava rótulo, valor e
+     título "apagados". As de preencher continuam as mesmas; estas aqui são
+     só para escrever. */
+  --verde-txt:    #047857;
+  --verm-txt:     #C2415F;
+  --laranja-txt:  #8A6209;
+
+  /* E o inverso: fundo cheio com letra branca por cima. Branco sobre o verde
+     da marca dá 3.8:1 — num botão de 12px isso é o texto sumindo. Estes dois
+     são os tons de preencher quando quem vai por cima é o branco. */
+  --verde-fundo:  #047857;
+  --verm-fundo:   #C2415F;
+
+  /* Papéis semânticos */
+  --verde:        var(--brand-green);
+  --verde-dim:    rgba(5,150,105,.10);
+  --laranja:      #F0B040;
+  --lar-dim:      rgba(240,176,64,.14);
+  --verm:         #E05878;
+  --verm-dim:     rgba(224,88,120,.12);
+  --azul:         #4A9EFF;
+  --azul-dim:     rgba(74,158,255,.12);
+
+  /* Compatibilidade com nomes antigos usados no app.js/HTML */
+  --lima:         var(--brand-green);
+  --lima-dim:     var(--verde-dim);
+  --preto:        var(--bg);
+
+  --r:  12px;
+  --rs: 8px;
+  --rx: 6px;
+  --tr: .18s ease;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --shadow-sm: 0 2px 6px -1px rgba(15,23,42,.09), 0 1px 3px -1px rgba(15,23,42,.06);
+  --shadow-md: 0 10px 24px -4px rgba(15,23,42,.14), 0 4px 8px -4px rgba(15,23,42,.08);
+  --shadow-float: 0 16px 36px -8px rgba(15,23,42,.22), 0 6px 12px -6px rgba(15,23,42,.12);
+  --sidebar: 264px;
+  --topbar:  64px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   MAPEAMENTO PARA O HEROUI v3
+   ──────────────────────────────────────────────────────────────────────
+   O HeroUI v3 pinta seus componentes a partir de variáveis CSS em oklch.
+   Os valores abaixo são os MESMOS hex de cima, convertidos para oklch —
+   nenhuma cor nova. Assim um <Button variant="primary"> do HeroUI sai
+   exatamente com o verde do sistema, e não com o azul do tema padrão.
+
+   O sistema é claro apenas: o projeto Vanilla nunca teve modo escuro e a
+   migração não introduz um. As variáveis do bloco .dark do HeroUI ficam
+   como o pacote as define e nunca são acionadas (nada aplica a classe).
+   ══════════════════════════════════════════════════════════════════════ */
+
+@layer base {
+  :root,
+  .light,
+  [data-theme="light"] {
+    color-scheme: light;
+
+    /* ── Base ────────────────────────────────────────────────────────
+       --background = --bg #F8FAFC   |   --foreground = --txt #0B1120 */
+    --background: oklch(0.9842 0.0034 247.86);
+    --foreground: oklch(0.1802 0.0325 266.62);
+
+    /* Superfícies: card branco sobre fundo cinza-claro, como hoje.
+       --surface = --card #FFFFFF   |   --hover #F1F5F9 */
+    --surface: oklch(1 0 89.88);
+    --surface-foreground: var(--foreground);
+    --surface-secondary: oklch(0.9683 0.0069 247.9);
+    --surface-secondary-foreground: var(--foreground);
+    --surface-tertiary: oklch(0.9842 0.0034 247.86);
+    --surface-tertiary-foreground: var(--foreground);
+
+    /* Modal, tooltip, popover e menu — todos brancos, como no Vanilla. */
+    --overlay: oklch(1 0 89.88);
+    --overlay-foreground: var(--foreground);
+
+    /* --muted = --txt-muted #5A6B80 (o tom já corrigido para 4.5:1) */
+    --muted: oklch(0.5217 0.0391 253.89);
+
+    /* --default = --hover #F1F5F9, o cinza dos botões neutros */
+    --default: oklch(0.9683 0.0069 247.9);
+    --default-foreground: oklch(0.1802 0.0325 266.62);
+
+    /* ── Ação principal ──────────────────────────────────────────────
+       O verde da marca. Repare que o preenchimento usa --verde-fundo
+       #047857 e NÃO o --brand-green #059669: branco sobre #059669 dá
+       3.8:1, e num botão de 12px isso é o texto sumindo. A distinção
+       entre "verde de preencher" e "verde de escrever" vem do Vanilla e
+       é decisão de acessibilidade — foi preservada de propósito. */
+    --accent: oklch(0.5081 0.1049 165.61);
+    --accent-foreground: var(--white);
+
+    /* ── Estados ─────────────────────────────────────────────────────
+       success = --verde-fundo #047857 (branco por cima)
+       danger  = --verm-fundo  #C2415F (branco por cima)
+       warning = --laranja     #F0B040 (texto escuro por cima) */
+    --success: oklch(0.5081 0.1049 165.61);
+    --success-foreground: var(--white);
+
+    --danger: oklch(0.5648 0.165 10.21);
+    --danger-foreground: var(--white);
+
+    --warning: oklch(0.7983 0.1439 77.53);
+    --warning-foreground: oklch(0.1802 0.0325 266.62);
+
+    /* ── Bordas e separadores = --border #CBD5E1 ─────────────────── */
+    --border: oklch(0.869 0.0198 252.89);
+    --separator: oklch(0.869 0.0198 252.89);
+
+    /* Foco: o mesmo verde-texto do :focus dos inputs do Vanilla. */
+    --focus: oklch(0.5081 0.1049 165.61);
+    --link: oklch(0.5081 0.1049 165.61);
+
+    /* ── Campos de formulário ────────────────────────────────────────
+       O HeroUI nasce sem borda nos campos; o TransLog sempre teve
+       borda de 1.5px em --border, com fundo --surface. Reproduzido. */
+    --field-background: oklch(0.9842 0.0034 247.86);
+    --field-foreground: oklch(0.1802 0.0325 266.62);
+    --field-placeholder: oklch(0.5217 0.0391 253.89);
+    --field-border: oklch(0.869 0.0198 252.89);
+    --field-border-width: 1.5px;
+
+    /* ── Geometria ───────────────────────────────────────────────────
+       Botões e campos do Vanilla usam --rs (8px). O HeroUI calcula
+       --field-radius como radius × 1.5; aqui ele é fixado em 8px para
+       o campo não ficar mais arredondado que o botão ao lado. */
+    --radius: 0.5rem;
+    --field-radius: 0.5rem;
+    --border-width: 1px;
+
+    /* ── Sombras = --shadow-sm / --shadow-md / --shadow-float ──────── */
+    --surface-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.09), 0 1px 3px -1px rgba(15, 23, 42, 0.06);
+    --overlay-shadow: 0 16px 36px -8px rgba(15, 23, 42, 0.22), 0 6px 12px -6px rgba(15, 23, 42, 0.12);
+    --field-shadow: 0 0 0 0 transparent;
+
+    /* O backdrop do modal do Vanilla (.modal-overlay): rgba(0,15,32,.55).
+       O blur(5px) que o acompanha fica na classe .modal-overlay em
+       legado.css, porque --backdrop só carrega a cor. */
+    --backdrop: rgba(0, 15, 32, 0.55);
+  }
+}
