@@ -1,0 +1,61 @@
+import { del, get, patch, post, query, type ParametrosQuery } from './http';
+import type { Feedback, Ocorrencia, Rota, Veiculo } from '@/types/operacional';
+
+/** Veículos, rotas, feedbacks e ocorrências. Mesmos caminhos do api.js. */
+
+// ── Veículos ───────────────────────────────────────────────────────────────
+
+export const listarVeiculos = (p?: ParametrosQuery) =>
+  get<Veiculo[]>('/veiculos?' + query(p));
+
+export const criarVeiculo = (corpo: Record<string, unknown>) =>
+  post<Veiculo>('/veiculos', corpo);
+
+// ── Rotas ──────────────────────────────────────────────────────────────────
+
+export const listarRotas = (p?: ParametrosQuery) =>
+  get<{ total: number; pagina: number; dados: Rota[] }>('/rotas?' + query(p));
+
+export const criarRota = (corpo: Record<string, unknown>) => post<Rota>('/rotas', corpo);
+
+export const mudarStatusRota = (id: string, status: string) =>
+  patch<Rota>(`/rotas/${id}/status`, { status });
+
+// ── Feedbacks ──────────────────────────────────────────────────────────────
+
+export const listarFeedbacks = (p?: ParametrosQuery) =>
+  get<Feedback[]>('/feedbacks?' + query(p));
+
+export const criarFeedback = (corpo: Record<string, unknown>) =>
+  post<Feedback>('/feedbacks', corpo);
+
+export const mudarStatusFeedback = (id: string, status: string) =>
+  patch<Feedback>(`/feedbacks/${id}/status`, { status });
+
+export const responderFeedback = (id: string, resposta: string) =>
+  patch<Feedback>(`/feedbacks/${id}/resposta`, { resposta });
+
+// ── Ocorrências ────────────────────────────────────────────────────────────
+
+export const listarOcorrencias = (p?: ParametrosQuery) =>
+  get<Ocorrencia[]>('/ocorrencias?' + query(p));
+
+export const criarOcorrencia = (corpo: Record<string, unknown>) =>
+  post<Ocorrencia>('/ocorrencias', corpo);
+
+export const mudarStatusOcorrencia = (id: string, status: string) =>
+  patch<Ocorrencia>(`/ocorrencias/${id}/status`, { status });
+
+export const responderOcorrencia = (id: string, resposta: string) =>
+  patch<Ocorrencia>(`/ocorrencias/${id}/resposta`, { resposta });
+
+/**
+ * A foto vem numa chamada separada, sob demanda. Na listagem ela não vem de
+ * propósito: é base64 e carregaria megabytes por card sem ninguém ter pedido.
+ */
+export const fotoOcorrencia = (id: string) =>
+  get<{ foto: string }>(`/ocorrencias/${id}/foto`);
+
+// ── Tabela de valores e financeiro (usados por outras telas) ───────────────
+
+export const excluirTabelaValor = (id: string) => del<{ mensagem?: string }>(`/tabela-valores/${id}`);

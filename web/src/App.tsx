@@ -9,6 +9,10 @@ import { Dashboard } from '@/pages/Dashboard';
 import { EmMigracao } from '@/pages/EmMigracao';
 import { Login } from '@/pages/Login';
 import { Motoristas } from '@/pages/motoristas/Motoristas';
+import { Ocorrencias } from '@/pages/Ocorrencias';
+import { Rotas } from '@/pages/Rotas';
+import { Veiculos } from '@/pages/Veiculos';
+import { Feedbacks } from '@/pages/Feedbacks';
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -22,12 +26,16 @@ import { Motoristas } from '@/pages/motoristas/Motoristas';
  * migrado cai em <EmMigracao />, que deixa isso explícito.
  */
 
-const TELAS: Record<string, () => React.JSX.Element> = {
+const TELAS: Record<string, () => React.ReactNode> = {
   '/': Dashboard,
   '/motoristas': Motoristas,
+  '/veiculos': Veiculos,
+  '/rotas': Rotas,
+  '/ocorrencias': Ocorrencias,
+  '/feedbacks': Feedbacks,
 };
 
-function Rotas() {
+function Roteador() {
   const { usuario, carregando } = useAuth();
 
   // Enquanto o bootstrap decide se há sessão, nada é desenhado — evita o
@@ -72,7 +80,7 @@ export function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <Rotas />
+          <Roteador />
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

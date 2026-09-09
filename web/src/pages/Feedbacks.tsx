@@ -1,0 +1,389 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { CampoArea, CampoSelect } from '@/components/ui/Campo';
+import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
+import { Modal } from '@/components/ui/Modal';
+import { Tabs } from '@/components/ui/Tabs';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import * as motoristasApi from '@/services/motoristas';
+import * as operacionalApi from '@/services/operacional';
+import type { Motorista } from '@/types/motorista';
+import type { Feedback } from '@/types/operacional';
+import { fDataHora } from '@/utils/formato';
+import { lStatus } from '@/utils/rotulos';
+
+/**
+ * Feedbacks: elogio, reclamação e sugestão, endereçados a um setor.
+ *
+ * Coisa diferente de Ocorrência — lá é problema que aconteceu NA ROTA.
+ * Enquanto os dois moravam na mesma lista, um acidente ficava embaixo de um
+ * elogio.
+ */
+
+const ICONES_TIPO: Record<string, string> = {
+  elogio: '👍',
+  reclamacao: '👎',
+  sugestao: '💡',
+  ocorrencia: '🚨',
+};
+
+const SETORES: Record<string, string> = {
+  operacao: '🚚 Operação',
+  captacao: '🧲 Captação',
+  financeiro: '💰 Financeiro',
+};
+
+const ABAS = [
+  { valor: '', rotulo: 'Todos' },
+  { valor: 'aberto', rotulo: 'Abertos' },
+  { valor: 'em_analise', rotulo: 'Em Análise' },
+  { valor: 'resolvido', rotulo: 'Resolvidos' },
+];
+
+export function Feedbacks() {
+  const toast = useToast();
+  const { usuario, ehMotorista } = useAuth();
+
+  const [filtro, setFiltro] = useState('');
+  const [lista, setLista] = useState<Feedback[] | null>(null);
+  const [erro, setErro] = useState('');
+
+  const [modalNovo, setModalNovo] = useState(false);
+  const [respondendo, setRespondendo] = useState<Feedback | null>(null);
+
+  const carregar = useCallback(async () => {
+    setLista(null);
+    setErro('');
+    try {
+      setLista(await operacionalApi.listarFeedbacks(filtro ? { status: filtro } : undefined));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui carregar os feedbacks.');
+      setLista([]);
+    }
+  }, [filtro]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  async function mudarStatus(id: string, status: string) {
+    try {
+      await operacionalApi.mudarStatusFeedback(id, status);
+      void carregar();
+    } catch (e) {
+      toast('erro', e instanceof Error ? e.message : 'Não consegui mudar o status.');
+    }
+  }
+
+  return (
+    <section className="sec ativa">
+      <div className="sec-header">
+        <h2 className="titulo">💬 Feedbacks</h2>
+        <button type="button" className="btn primario sm" onClick={() => setModalNovo(true)}>
+          + Novo
+        </button>
+      </div>
+
+      <Tabs abas={ABAS} valor={filtro} aoTrocar={setFiltro} />
+
+      <div className="cards">
+        {erro ? (
+          <div className="alerta erro">{erro}</div>
+        ) : lista === null ? (
+          <Carregando />
+        ) : lista.length === 0 ? (
+          <Vazio icone="💬">Nenhum feedback.</Vazio>
+        ) : (
+          lista.map((f) => (
+            <div className="card" key={f.id}>
+              <div className="card-h">
+                <div>
+                  <Badge status={f.tipo}>
+                    {ICONES_TIPO[f.tipo] || ''} {f.tipo}
+                  </Badge>
+                  <div className="card-sub card-sub-abaixo">👤 {f.motorista_nome || '–'}</div>
+                </div>
+                <Badge status={f.status}>{lStatus(f.status)}</Badge>
+              </div>
+
+              <div className="card-body caixa-mensagem">{f.mensagem}</div>
+
+              <div className="card-meta">
+                <Tag>📅 {fDataHora(f.criado_em)}</Tag>
+                <Tag>{SETORES[f.setor] || SETORES.operacao}</Tag>
+              </div>
+
+              {f.resposta && (
+                <div className="bloco-resposta">
+                  <div className="bloco-resposta-tit">Resposta do administrador</div>
+                  <div className="bloco-resposta-txt">{f.resposta}</div>
+                </div>
+              )}
+
+              {f.status !== 'resolvido' && !ehMotorista && (
+                <div className="card-acoes">
+                  {f.status === 'aberto' && (
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => void mudarStatus(f.id, 'em_analise')}
+                    >
+                      🔍 Analisar
+                    </button>
+                  )}
+                  <button type="button" className="btn ghost sm" onClick={() => setRespondendo(f)}>
+                    💬 {f.resposta ? 'Editar resposta' : 'Responder'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm btn-aprovar"
+                    onClick={() => void mudarStatus(f.id, 'resolvido')}
+                  >
+                    ✅ Resolver
+                  </button>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      <ModalNovoFeedback
+        aberto={modalNovo}
+        ehMotorista={ehMotorista}
+        idDoMotoristaLogado={usuario?.id ?? ''}
+        aoFechar={() => setModalNovo(false)}
+        aoSalvar={() => {
+          toast('ok', 'Feedback enviado!');
+          void carregar();
+        }}
+      />
+
+      <ModalResposta
+        feedback={respondendo}
+        aoFechar={() => setRespondendo(null)}
+        aoSalvar={() => {
+          toast('ok', 'Resposta enviada!');
+          void carregar();
+        }}
+      />
+    </section>
+  );
+}
+
+// ── Novo feedback ──────────────────────────────────────────────────────────
+
+function ModalNovoFeedback({
+  aberto,
+  ehMotorista,
+  idDoMotoristaLogado,
+  aoFechar,
+  aoSalvar,
+}: {
+  aberto: boolean;
+  ehMotorista: boolean;
+  idDoMotoristaLogado: string;
+  aoFechar: () => void;
+  aoSalvar: () => void;
+}) {
+  const [motoristas, setMotoristas] = useState<Motorista[] | null>(null);
+  const [idMotorista, setIdMotorista] = useState('');
+  const [tipo, setTipo] = useState('elogio');
+  const [setor, setSetor] = useState('operacao');
+  const [mensagem, setMensagem] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    if (!aberto) return;
+    setErro('');
+    setTipo('elogio');
+    setSetor('operacao');
+    setMensagem('');
+
+    // Motorista manda o próprio feedback; a equipe escolhe de quem é.
+    if (ehMotorista) return;
+
+    let vivo = true;
+    setMotoristas(null);
+    motoristasApi
+      .listar({ limit: 500 })
+      .then((r) => {
+        if (!vivo) return;
+        setMotoristas(r.dados);
+        setIdMotorista(r.dados[0]?.id ?? '');
+      })
+      .catch(() => vivo && setMotoristas([]));
+    return () => {
+      vivo = false;
+    };
+  }, [aberto, ehMotorista]);
+
+  async function salvar() {
+    setErro('');
+    setSalvando(true);
+    try {
+      await operacionalApi.criarFeedback({
+        id_motorista: ehMotorista ? idDoMotoristaLogado : idMotorista,
+        tipo,
+        setor,
+        mensagem: mensagem.trim(),
+      });
+      aoFechar();
+      aoSalvar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui enviar.');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <Modal
+      aberto={aberto}
+      aoFechar={aoFechar}
+      titulo={
+        <>
+          Novo <span>Feedback</span>
+        </>
+      }
+    >
+      {!ehMotorista && (
+        <CampoSelect
+          id="mfb-mot"
+          label="Motorista *"
+          value={idMotorista}
+          onChange={(e) => setIdMotorista(e.target.value)}
+        >
+          {motoristas === null ? (
+            <option>Carregando…</option>
+          ) : (
+            motoristas.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))
+          )}
+        </CampoSelect>
+      )}
+
+      <div className="grid-2">
+        <CampoSelect id="mfb-tipo" label="Tipo *" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+          <option value="elogio">👍 Elogio</option>
+          <option value="reclamacao">👎 Reclamação</option>
+          <option value="sugestao">💡 Sugestão</option>
+        </CampoSelect>
+
+        <CampoSelect
+          id="mfb-setor"
+          label="Setor *"
+          value={setor}
+          onChange={(e) => setSetor(e.target.value)}
+        >
+          <option value="operacao">🚚 Operação</option>
+          <option value="captacao">🧲 Captação</option>
+          <option value="financeiro">💰 Financeiro</option>
+        </CampoSelect>
+      </div>
+
+      <CampoArea
+        id="mfb-msg"
+        label="Mensagem *"
+        rows={4}
+        placeholder="Descreva com detalhes…"
+        value={mensagem}
+        onChange={(e) => setMensagem(e.target.value)}
+      />
+
+      {erro && <div className="alerta erro">{erro}</div>}
+
+      <div className="modal-acoes">
+        <button type="button" className="btn ghost" onClick={aoFechar}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="btn primario"
+          onClick={() => void salvar()}
+          disabled={salvando}
+        >
+          {salvando ? 'Enviando…' : 'Enviar'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ── Responder ──────────────────────────────────────────────────────────────
+
+function ModalResposta({
+  feedback,
+  aoFechar,
+  aoSalvar,
+}: {
+  feedback: Feedback | null;
+  aoFechar: () => void;
+  aoSalvar: () => void;
+}) {
+  const [texto, setTexto] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    setTexto(feedback?.resposta ?? '');
+    setErro('');
+  }, [feedback]);
+
+  async function salvar() {
+    if (!feedback) return;
+    setErro('');
+    setSalvando(true);
+    try {
+      await operacionalApi.responderFeedback(feedback.id, texto.trim());
+      aoFechar();
+      aoSalvar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui enviar a resposta.');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <Modal
+      aberto={feedback !== null}
+      aoFechar={aoFechar}
+      titulo={
+        <>
+          Responder <span>Feedback</span>
+        </>
+      }
+    >
+      <CampoArea
+        id="rfb-texto"
+        label="Resposta"
+        rows={4}
+        placeholder="Escreva a resposta que o motorista vai ver…"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+      />
+
+      {erro && <div className="alerta erro">{erro}</div>}
+
+      <div className="modal-acoes">
+        <button type="button" className="btn ghost" onClick={aoFechar}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="btn primario"
+          onClick={() => void salvar()}
+          disabled={salvando}
+        >
+          {salvando ? 'Enviando…' : 'Enviar resposta'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
