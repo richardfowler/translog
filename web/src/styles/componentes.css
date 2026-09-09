@@ -944,3 +944,125 @@
   margin-top: 14px;
   font-size: 12px;
 }
+
+/* ── Financeiro / Fechamentos ──────────────────────────────────────────── */
+
+/* era: <div style="text-align:right"> à direita do card, com o valor grande
+   por cima do badge de status */
+.card-valor {
+  text-align: right;
+}
+/* era: <div style="font-size:17px;font-weight:800;color:var(--verde-txt)"> */
+.card-valor-v {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--verde-txt);
+}
+/* era: <div style="font-weight:800;color:var(--verm-txt)"> nos descontos */
+.card-valor-v.vermelho {
+  font-size: inherit;
+  color: var(--verm-txt);
+}
+
+/* era: <div style="display:flex;justify-content:space-between;
+         align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+   no topo do fechamento do motorista */
+.fech-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.fech-total {
+  text-align: right;
+}
+/* era: <div style="font-size:11px;color:var(--txt-sec);
+         text-transform:uppercase;letter-spacing:.05em">Total</div> */
+.fech-total-r {
+  font-size: 11px;
+  color: var(--txt-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+/* era: font-size:22px no modal do financeiro (mef-total). Os outros dois usos
+   tinham tamanhos próprios no original e continuam tendo. */
+.fech-total-v {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--verde-txt);
+}
+/* era: font-size:24px no modal do motorista */
+.fech-total-v.grande {
+  font-size: 24px;
+}
+/* era: font-size:20px;color:var(--verm-txt) no total dos descontos */
+.fech-total-v.vermelho {
+  font-size: 20px;
+  color: var(--verm-txt);
+}
+
+/* era: <div style="display:grid;gap:8px"> nas duas listas de ajuste */
+.lista-ajustes {
+  display: grid;
+  gap: 8px;
+}
+
+/* era: <div style="display:flex;align-items:center;justify-content:space-between;
+         flex-wrap:wrap;gap:10px"> — título do bloco com um valor à direita */
+.bloco-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* era: <div style="font-size:13px"> na resposta do financeiro */
+.texto-13 {
+  font-size: 13px;
+}
+
+/* era: o cabeçalho do bloco de importação, com a borda verde à esquerda */
+.bloco-importacao {
+  border-left: 3px solid var(--brand-green);
+}
+
+/* era: <div style="margin-top:6px;font-family:monospace;font-size:11.5px;
+         word-break:break-all"> — a prévia da primeira linha da planilha */
+.previa-linha {
+  margin-top: 6px;
+  font-family: monospace;
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+/* era: <div style="display:flex;justify-content:space-between;align-items:center;
+         flex-wrap:wrap;gap:10px;margin:14px 0 8px"> — "Rotas (n)" + total */
+.fech-rotas-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 8px;
+}
+
+/* era: <div style="display:flex;gap:6px;flex-wrap:wrap"> nos botões do ajuste */
+.ajuste-botoes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* era: style="background:var(--verde-fundo);color:#fff" no botão de aceitar */
+.btn.aceitar {
+  background: var(--verde-fundo);
+  color: #fff;
+}
+
+/* era: <h2 class="titulo" style="font-size:16px"> — o subtítulo dentro da
+   seção, para não competir com o título da tela */
+.titulo.titulo-bloco {
+  font-size: 16px;
+}

@@ -21,6 +21,8 @@ import { Configuracoes } from '@/pages/configuracoes/Configuracoes';
 import { MinhaOperacao } from '@/pages/MinhaOperacao';
 import { Operacoes } from '@/pages/operacoes/Operacoes';
 import { TabelaValores } from '@/pages/operacoes/TabelaValores';
+import { Financeiro } from '@/pages/financeiro/Financeiro';
+import { MeuFaturamento } from '@/pages/financeiro/MeuFaturamento';
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -49,6 +51,8 @@ const TELAS: Record<string, () => React.ReactNode> = {
   '/minha-operacao': MinhaOperacao,
   '/operacoes': Operacoes,
   '/tabela-valores': TabelaValores,
+  '/financeiro': Financeiro,
+  '/faturamento': MeuFaturamento,
 };
 
 function Roteador() {

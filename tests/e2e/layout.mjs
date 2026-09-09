@@ -92,10 +92,14 @@ await passo('URL inexistente volta para o Dashboard', async () => {
 });
 
 secao('Sino de notificações');
-await passo('abre o painel e mostra o estado vazio', async () => {
+await passo('abre o painel e ele sai do carregando', async () => {
   await page.click('.sino');
   await page.waitForSelector('.sino-painel.aberto', { timeout: 5000 });
-  await page.waitForSelector('.sino-vazio', { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const vazio = document.querySelector('.sino-painel .sino-vazio');
+    if (vazio) return !vazio.textContent.includes('Carregando');
+    return !!document.querySelector('.sino-painel .sino-item');
+  }, { timeout: 5000 });
 });
 await passo('fecha ao clicar fora', async () => {
   await page.click('.main', { position: { x: 5, y: 5 } });

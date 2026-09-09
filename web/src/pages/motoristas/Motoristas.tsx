@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { SelosOperacao } from '@/components/SelosOperacao';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Paginacao } from '@/components/ui/Paginacao';
 import { Tabs } from '@/components/ui/Tabs';
@@ -32,34 +33,6 @@ const ABAS = [
   { valor: 'suspenso', rotulo: 'Suspensos' },
   { valor: 'inativo', rotulo: 'Inativos' },
 ];
-
-/**
- * Em que operação o motorista está — e, no First, de que hub ele sai.
- * Last e First se pagam por contas diferentes, então quem vai analisar o
- * fechamento precisa ver isso ANTES de abrir os itens.
- */
-function SelosOperacao({ m }: { m: Motorista }) {
-  if (!m.operacao) return <Tag cor="verm">🏷️ Sem operação definida</Tag>;
-
-  const ehFirst = m.operacao_tipo === 'first';
-  const nomeCurto = m.operacao.replace(/^(Last|First)\s*-\s*/, '');
-
-  return (
-    <>
-      <Tag cor={ehFirst ? 'op-first' : 'op-last'}>
-        {ehFirst ? '📦 First' : '🚚 Last'} · {nomeCurto}
-      </Tag>
-      {ehFirst &&
-        (m.cod_hub ? (
-          <Tag>
-            📍 Hub {m.cod_hub} · {m.hub_cidade}/{m.hub_uf}
-          </Tag>
-        ) : (
-          <Tag cor="verm">📍 Hub não definido</Tag>
-        ))}
-    </>
-  );
-}
 
 function TagsPendencias({ m }: { m: Motorista }) {
   const total = m.treino_total ?? 5;
@@ -258,7 +231,13 @@ export function Motoristas() {
 
                 <div className="card-meta">
                   <Tag>📍 {m.cidade_base}</Tag>
-                  <SelosOperacao m={m} />
+                  <SelosOperacao
+                    operacao={m.operacao}
+                    operacao_tipo={m.operacao_tipo}
+                    cod_hub={m.cod_hub}
+                    hub_cidade={m.hub_cidade}
+                    hub_uf={m.hub_uf}
+                  />
                   {m.tipo_motorista === 'esporadico' && (
                     <Tag cor="lar">
                       📅 Esporádico{m.dias_esporadico ? `: ${m.dias_esporadico}` : ''}

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Tag, type CorTag } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { Modal } from '@/components/ui/Modal';
-import { CampoArea } from '@/components/ui/Campo';
+import { MotivoRecusa } from '@/components/ui/MotivoRecusa';
 import type { StatusComprovante } from '@/services/cartoes';
 import { fDataHora, urlSegura } from '@/utils/formato';
 
@@ -149,10 +149,11 @@ export function Comprovante({
         </div>
       </Modal>
 
-      <ModalReprovar
+      <MotivoRecusa
         aberto={reprovando}
-        nome={nome}
-        oQue={oQue}
+        titulo={`Reprovar o ${oQue}`}
+        sub={`${nome} vai ver esta mensagem e poderá enviar de novo.`}
+        placeholder="Ex: a foto está desfocada, não dá para ler o número."
         aoFechar={() => setReprovando(false)}
         aoConfirmar={(motivo) => {
           setReprovando(false);
@@ -160,66 +161,5 @@ export function Comprovante({
         }}
       />
     </>
-  );
-}
-
-// ── Motivo da reprovação ───────────────────────────────────────────────────
-
-function ModalReprovar({
-  aberto,
-  nome,
-  oQue,
-  aoFechar,
-  aoConfirmar,
-}: {
-  aberto: boolean;
-  nome: string;
-  oQue: string;
-  aoFechar: () => void;
-  aoConfirmar: (motivo: string) => void;
-}) {
-  const [motivo, setMotivo] = useState('');
-  const [erro, setErro] = useState('');
-
-  function confirmar() {
-    const texto = motivo.trim();
-    // O mínimo existe por um motivo prático: "não serve" não diz nada a quem
-    // precisa enviar de novo.
-    if (texto.length < 5) {
-      setErro('Escreva o motivo — o motorista precisa saber o que corrigir.');
-      return;
-    }
-    setMotivo('');
-    setErro('');
-    aoConfirmar(texto);
-  }
-
-  return (
-    <Modal aberto={aberto} aoFechar={aoFechar} titulo={`Reprovar o ${oQue}`}>
-      <p className="texto-modal-nota">{nome} vai ver esta mensagem e poderá enviar de novo.</p>
-
-      <CampoArea
-        id="rep-motivo"
-        label="Motivo"
-        rows={3}
-        autoFocus
-        placeholder="Ex: a foto está desfocada, não dá para ler o número."
-        value={motivo}
-        onChange={(e) => {
-          setMotivo(e.target.value);
-          setErro('');
-        }}
-        erro={erro || null}
-      />
-
-      <div className="modal-acoes">
-        <button type="button" className="btn ghost" onClick={aoFechar}>
-          Cancelar
-        </button>
-        <button type="button" className="btn vermelho" onClick={confirmar}>
-          Reprovar
-        </button>
-      </div>
-    </Modal>
   );
 }

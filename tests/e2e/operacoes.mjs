@@ -6,18 +6,11 @@
  * que o PRÓPRIO BACKEND calcula (POST /frete-first/calcular), que é a fonte da
  * verdade em backend/lib/frete.js. Se os dois divergirem, o teste falha.
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao } from './_lib.mjs';
 import { ADMIN, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
 
-function sql(c) {
-  const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
-  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim();
-  execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-q', '-c', c], { stdio: 'pipe' });
-}
 async function api(caminho, opts = {}) {
   const res = await fetch(BASE + caminho, {
     ...opts,
@@ -26,11 +19,7 @@ async function api(caminho, opts = {}) {
   return { status: res.status, dados: await res.json().catch(() => ({})) };
 }
 
-sql(`
-  DELETE FROM documentos WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  DELETE FROM veiculos WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  DELETE FROM motoristas WHERE nome LIKE 'Teste %';
-`);
+limparMotoristasDeTeste();
 
 const SENHA_MOT = 'MotoristaTeste@2025';
 

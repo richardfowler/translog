@@ -1,18 +1,11 @@
 /**
  * Configurações — escritório e motorista.
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, consultar, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao, sql } from './_lib.mjs';
 import { ADMIN, OPERADOR, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
 
-function sql(c) {
-  const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
-  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim();
-  execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-q', '-c', c], { stdio: 'pipe' });
-}
 async function api(caminho, opts = {}) {
   const res = await fetch(BASE + caminho, {
     ...opts,
@@ -21,12 +14,8 @@ async function api(caminho, opts = {}) {
   return { status: res.status, dados: await res.json().catch(() => ({})) };
 }
 
-sql(`
-  DELETE FROM usuarios WHERE email = 'descartavel@local.test';
-  DELETE FROM documentos WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  DELETE FROM veiculos WHERE placa = 'CFG1A23';
-  DELETE FROM motoristas WHERE nome LIKE 'Teste %';
-`);
+sql("DELETE FROM usuarios WHERE email = 'descartavel@local.test'");
+limparMotoristasDeTeste("DELETE FROM veiculos WHERE placa = 'CFG1A23';");
 
 const SENHA_MOT = 'MotoristaTeste@2025';
 const r = await api('/api/motoristas', {
@@ -227,11 +216,12 @@ await passo('salva os dados e grava no banco', async () => {
 
   // A listagem do escritório não devolve preferencia_pagamento (só a ficha do
   // próprio motorista traz), então a conferência é feita no banco.
-  const linha = execFileSync('psql', [
-    readFileSync(new URL('../../.env', import.meta.url), 'utf8').match(/^DATABASE_URL=(.*)$/m)[1].trim(),
-    '-tAF', '|', '-c',
-    "SELECT cidade_base, preferencia_pagamento, tipo_motorista, dias_esporadico FROM motoristas WHERE nome = 'Teste Config'",
-  ]).toString().trim().split('|');
+  // preferencia_pagamento não vem na listagem do admin, então a conferência é
+  // direto no banco.
+  const linha = consultar(
+    "SELECT cidade_base, preferencia_pagamento, tipo_motorista, dias_esporadico" +
+    " FROM motoristas WHERE nome = 'Teste Config'"
+  ).split('|');
   const [cidade, pref, tipo, dias] = linha;
   if (cidade !== 'Uberlândia') throw new Error('cidade = ' + cidade);
   if (pref !== 'semanal') throw new Error('pref = ' + pref);

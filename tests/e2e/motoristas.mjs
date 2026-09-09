@@ -5,7 +5,7 @@
  * Roda contra o backend e o PostgreSQL de verdade — o que é testado aqui é o
  * comportamento completo, não a aparência da tela.
  */
-import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao } from './_lib.mjs';
 import { ADMIN, OPERADOR, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
@@ -22,23 +22,11 @@ async function api(caminho, opts = {}) {
   return { status: res.status, dados: await res.json().catch(() => ({})) };
 }
 
-// Estado limpo entre execuções. Não existe endpoint de exclusão de motorista
-// (e nem deveria existir: apagar cadastro é decisão de negócio, não de tela),
-// então a limpeza do ambiente de teste é feita direto no banco.
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-
-function limparMotoristasDeTeste() {
-  const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
-  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim();
-  if (!url) throw new Error('DATABASE_URL não encontrada no .env');
-  execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-q', '-c', `
-    DELETE FROM documentos WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-    DELETE FROM convites_motorista WHERE observacao = 'Convite de teste automatizado';
-    DELETE FROM motoristas WHERE nome LIKE 'Teste %';
-  `], { stdio: 'pipe' });
-}
-limparMotoristasDeTeste();
+// Estado limpo entre execuções, com toda a cadeia de dependências — ver
+// limparMotoristasDeTeste em _lib.mjs.
+limparMotoristasDeTeste(
+  "DELETE FROM convites_motorista WHERE observacao = 'Convite de teste automatizado';"
+);
 
 const { browser, page, erros, respostasRuins } = await abrirNavegador();
 

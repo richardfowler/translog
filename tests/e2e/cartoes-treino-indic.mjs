@@ -1,18 +1,11 @@
 /**
  * Cartões, Treinamentos e Indicações — visões de escritório e de motorista.
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao } from './_lib.mjs';
 import { ADMIN, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
 
-function sql(comando) {
-  const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
-  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim();
-  execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-q', '-c', comando], { stdio: 'pipe' });
-}
 
 async function api(caminho, opts = {}) {
   const res = await fetch(BASE + caminho, {
@@ -22,14 +15,9 @@ async function api(caminho, opts = {}) {
   return { status: res.status, dados: await res.json().catch(() => ({})) };
 }
 
-sql(`
-  DELETE FROM treinamento_progresso WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  DELETE FROM indicacoes WHERE id_indicador IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %')
-                            OR id_indicado  IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  DELETE FROM documentos WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  UPDATE motoristas SET indicado_por = NULL WHERE nome LIKE 'Teste %';
-  DELETE FROM motoristas WHERE nome LIKE 'Teste %';
-`);
+limparMotoristasDeTeste(
+  "DELETE FROM indicacoes WHERE nome_indicado LIKE 'Teste %';"
+);
 
 const SENHA_MOT = 'MotoristaTeste@2025';
 async function criarMotorista(nome, cpf, telefone) {

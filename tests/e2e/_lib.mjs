@@ -80,3 +80,67 @@ export async function entrar(page, email = 'admin@local.test', senha = 'SenhaLoc
   await page.click('.btn.primario');
   await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
 }
+
+// ── Limpeza do banco entre execuções ───────────────────────────────────────
+// Não existe endpoint de exclusão de motorista (e nem deveria: apagar cadastro
+// é decisão de negócio, não de tela), então a limpeza do ambiente de teste é
+// feita direto no banco.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const URL_BANCO = (() => {
+  const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
+  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim();
+  if (!url) throw new Error('DATABASE_URL não encontrada no .env');
+  return url;
+})();
+
+export function sql(comando) {
+  execFileSync('psql', [URL_BANCO, '-v', 'ON_ERROR_STOP=1', '-q', '-c', comando], { stdio: 'pipe' });
+}
+
+/** Uma linha só, com as colunas separadas por `|`. */
+export function consultar(comando) {
+  return execFileSync('psql', [URL_BANCO, '-tAF', '|', '-c', comando]).toString().trim();
+}
+
+/**
+ * Apaga os motoristas 'Teste %' e TUDO que pende deles, na ordem das chaves
+ * estrangeiras. Vive aqui, e não em cada suíte, porque a suíte que roda depois
+ * herda o que a anterior deixou: o teste do Financeiro fecha um faturamento e
+ * isso cria um lançamento em `financeiro`, que segura o motorista. Cada suíte
+ * apagando só o que ela mesma cria funciona isolada e quebra em sequência.
+ */
+export function limparMotoristasDeTeste(extras = '') {
+  sql(`
+    DELETE FROM financeiro WHERE id_fechamento IN (
+      SELECT f.id FROM fechamentos f JOIN motoristas m ON m.id = f.id_motorista
+       WHERE m.nome LIKE 'Teste %');
+    DELETE FROM financeiro WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM fechamento_anexos WHERE id_fechamento IN (
+      SELECT f.id FROM fechamentos f JOIN motoristas m ON m.id = f.id_motorista
+       WHERE m.nome LIKE 'Teste %');
+    DELETE FROM fechamento_ajustes WHERE id_fechamento IN (
+      SELECT f.id FROM fechamentos f JOIN motoristas m ON m.id = f.id_motorista
+       WHERE m.nome LIKE 'Teste %');
+    DELETE FROM fechamento_itens WHERE id_fechamento IN (
+      SELECT f.id FROM fechamentos f JOIN motoristas m ON m.id = f.id_motorista
+       WHERE m.nome LIKE 'Teste %');
+    DELETE FROM fechamentos          WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM descontos            WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM espelhos_pagamento   WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM treinamento_progresso WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM indicacoes  WHERE id_indicador IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %')
+                               OR id_indicado  IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM ocorrencias WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM feedbacks   WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM rotas       WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM documentos  WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    DELETE FROM veiculos    WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    ${extras}
+    -- motoristas aponta para si mesma em indicado_por: um motorista de teste
+    -- indicado por outro segura a exclusão do indicador.
+    UPDATE motoristas SET indicado_por = NULL WHERE nome LIKE 'Teste %';
+    DELETE FROM motoristas WHERE nome LIKE 'Teste %';
+  `);
+}

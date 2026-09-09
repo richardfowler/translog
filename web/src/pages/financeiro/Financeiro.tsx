@@ -1,0 +1,277 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+
+import { Icone } from '@/components/layout/Icone';
+import { SelosOperacao } from '@/components/SelosOperacao';
+import { Badge, Tag, Vazio } from '@/components/ui/Estado';
+import { Tabs } from '@/components/ui/Tabs';
+import { useDebounce } from '@/hooks/useDebounce';
+import * as fin from '@/services/financeiro';
+import type { FechamentoLista } from '@/services/financeiro';
+import { fData, normalizar } from '@/utils/formato';
+import { moeda } from '@/utils/mascaras';
+import { fCpf } from '@/utils/rotulos';
+import { DescontosAdmin, ModalNovoDesconto } from './DescontosAdmin';
+import { ModalEspelho } from './ModalEspelho';
+import { ModalFaturamento } from './ModalFaturamento';
+import { ModalNovoFaturamento } from './ModalNovoFaturamento';
+import { lFechStatusCurto } from './rotulos';
+
+/**
+ * Financeiro — montar o faturamento da quinzena, enviar ao motorista e
+ * acompanhar a conferência. Se ele apontar divergência, a contestação chega
+ * aqui para o financeiro responder.
+ *
+ * As duas faixas de abas vêm da URL, não de `S.operacaoFin`/`S.filtroFech`:
+ * `?operacao=first&status=contestado` sobrevive ao F5 e pode ser mandado para
+ * o colega que vai responder. O filtro de operação é do servidor (Last e First
+ * não se misturam); o de nome é local, sobre a lista que veio.
+ */
+
+const ABAS_OPERACAO = [
+  { valor: 'last', rotulo: '🚚 Last' },
+  { valor: 'first', rotulo: '📦 First' },
+  { valor: '', rotulo: 'Todas' },
+];
+
+const ABAS_STATUS = [
+  { valor: '', rotulo: 'Todos' },
+  { valor: 'rascunho', rotulo: 'Rascunhos' },
+  { valor: 'enviado', rotulo: 'Aguardando conferência' },
+  { valor: 'contestado', rotulo: 'Contestados' },
+  { valor: 'conferido', rotulo: 'Conferidos' },
+  { valor: 'aprovado', rotulo: 'Aprovados' },
+  { valor: 'pago', rotulo: 'Pagos' },
+];
+
+export function Financeiro() {
+  const [params, setParams] = useSearchParams();
+
+  // O padrão é Last, como a aba que já vinha marcada no HTML.
+  const operacao = params.get('operacao') ?? 'last';
+  const status = params.get('status') ?? '';
+
+  const [lista, setLista] = useState<FechamentoLista[] | null>(null);
+  const [erro, setErro] = useState('');
+  const [busca, setBusca] = useState('');
+  const buscaAtrasada = useDebounce(busca, 300);
+
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [criando, setCriando] = useState(false);
+  const [lancandoDesconto, setLancandoDesconto] = useState(false);
+  const [enviandoEspelho, setEnviandoEspelho] = useState(false);
+  // Responder uma contestação muda o fechamento; recarregar os dois blocos
+  // juntos é o que o `carregarFechamentos()` fazia ao chamar os descontos.
+  const [versao, setVersao] = useState(0);
+
+  const carregar = useCallback(async () => {
+    setLista(null);
+    setErro('');
+    try {
+      setLista(
+        await fin.listar({
+          ...(status ? { status } : {}),
+          ...(operacao ? { operacao } : {}),
+        })
+      );
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui carregar os fechamentos.');
+      setLista([]);
+    }
+  }, [status, operacao]);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar, versao]);
+
+  function trocarParam(chave: string, valor: string) {
+    const novos = new URLSearchParams(params);
+    if (valor) novos.set(chave, valor);
+    else novos.delete(chave);
+    setParams(novos);
+  }
+
+  const visiveis = useMemo(() => {
+    if (!lista) return null;
+    const termo = normalizar(buscaAtrasada);
+    return termo ? lista.filter((f) => normalizar(f.motorista_nome).includes(termo)) : lista;
+  }, [lista, buscaAtrasada]);
+
+  return (
+    <section className="sec ativa">
+      <div className="sec-header">
+        <h2 className="titulo">
+          <Icone nome="wallet" /> Financeiro
+        </h2>
+        <div className="linha-botoes">
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => setEnviandoEspelho(true)}
+          >
+            <Icone nome="file-up" /> Enviar Espelho
+          </button>
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={() => setLancandoDesconto(true)}
+          >
+            💸 Lançar desconto
+          </button>
+          <button type="button" className="btn primario sm" onClick={() => setCriando(true)}>
+            + Novo faturamento
+          </button>
+        </div>
+      </div>
+
+      <p className="texto-secundario margem-baixo-media">
+        Monte o faturamento da quinzena, envie ao motorista e acompanhe a conferência. Se ele
+        apontar divergência, a contestação chega aqui para você responder.
+      </p>
+
+      {/* Last e First se pagam por contas diferentes: uma operação de cada vez */}
+      <Tabs
+        abas={ABAS_OPERACAO}
+        valor={operacao}
+        aoTrocar={(v) => trocarParam('operacao', v)}
+        id="tabs-operacao-fin"
+      />
+
+      <Tabs
+        abas={ABAS_STATUS}
+        valor={status}
+        aoTrocar={(v) => trocarParam('status', v)}
+        id="tabs-fech"
+      />
+
+      <div className="filtros">
+        <input
+          type="text"
+          id="busca-fech"
+          className="busca"
+          placeholder="🔍 Buscar motorista…"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+        />
+      </div>
+
+      <div className="cards" id="lista-fech">
+        {erro ? (
+          <div className="alerta erro">{erro}</div>
+        ) : visiveis === null ? (
+          <p className="texto-secundario">Carregando…</p>
+        ) : visiveis.length === 0 ? (
+          <Vazio icone="🧾">Nenhum fechamento.</Vazio>
+        ) : (
+          visiveis.map((f) => (
+            <CardFechamento key={f.id} f={f} aoAbrir={() => setAberto(f.id)} />
+          ))
+        )}
+      </div>
+
+      <DescontosAdmin
+        operacao={operacao}
+        recarregar={versao}
+        aoRecarregar={() => setVersao((v) => v + 1)}
+      />
+
+      <ModalFaturamento
+        id={aberto}
+        aoFechar={() => setAberto(null)}
+        aoMudar={() => setVersao((v) => v + 1)}
+      />
+
+      <ModalNovoFaturamento
+        aberto={criando}
+        operacao={operacao}
+        aoFechar={() => setCriando(false)}
+        aoCriar={(id) => {
+          setVersao((v) => v + 1);
+          setAberto(id);
+        }}
+      />
+
+      <ModalNovoDesconto
+        aberto={lancandoDesconto}
+        aoFechar={() => setLancandoDesconto(false)}
+        aoSalvar={() => setVersao((v) => v + 1)}
+      />
+
+      <ModalEspelho aberto={enviandoEspelho} aoFechar={() => setEnviandoEspelho(false)} />
+    </section>
+  );
+}
+
+/**
+ * Período a que o valor se refere — é o que o financeiro precisa para saber de
+ * quais dias é aquele dinheiro. Sem período informado, cai no intervalo das
+ * próprias rotas, e isso fica dito na etiqueta.
+ */
+function TagPeriodo({ f }: { f: FechamentoLista }) {
+  if (f.periodo_inicio && f.periodo_fim) {
+    return (
+      <Tag>
+        🗓️ {fData(f.periodo_inicio)} a {fData(f.periodo_fim)}
+      </Tag>
+    );
+  }
+  if (f.primeira_viagem && f.ultima_viagem) {
+    return (
+      <Tag cor="lar">
+        🗓️ {fData(f.primeira_viagem)} a {fData(f.ultima_viagem)} (pelas rotas)
+      </Tag>
+    );
+  }
+  return <Tag cor="lar">🗓️ Período não informado</Tag>;
+}
+
+function CardFechamento({ f, aoAbrir }: { f: FechamentoLista; aoAbrir: () => void }) {
+  return (
+    <div
+      className={`card ${f.status} card-clicavel`}
+      role="button"
+      tabIndex={0}
+      onClick={aoAbrir}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          aoAbrir();
+        }
+      }}
+    >
+      <div className="card-h">
+        <div>
+          <div className="card-nome">👤 {f.motorista_nome}</div>
+          <div className="card-sub">
+            CPF {fCpf(f.motorista_cpf)} · {f.quinzena || f.mes_ref} · {f.total_itens}{' '}
+            {f.operacao_tipo === 'first' ? 'coleta(s)' : 'rota(s)'}
+          </div>
+        </div>
+        <div className="card-valor">
+          <div className="card-valor-v">{moeda(f.valor_total)}</div>
+          <Badge status={f.status}>{lFechStatusCurto(f.status)}</Badge>
+        </div>
+      </div>
+
+      <div className="card-meta">
+        <SelosOperacao
+          operacao={f.operacao_nome}
+          operacao_tipo={f.operacao_tipo}
+          cod_hub={f.cod_hub}
+          hub_cidade={f.hub_cidade}
+          hub_uf={f.hub_uf}
+        />
+        <TagPeriodo f={f} />
+        {/* Como o motorista prefere receber — vem do cadastro dele. */}
+        {f.preferencia_pagamento && (
+          <Tag>💳 {f.preferencia_pagamento === 'semanal' ? 'Semanal' : 'Quinzenal'}</Tag>
+        )}
+        {f.ajustes_abertos > 0 && (
+          <Tag cor="verm">⚖️ {f.ajustes_abertos} ajuste(s) para responder</Tag>
+        )}
+        {f.status === 'enviado' && <Tag cor="lar">⏳ Com o motorista</Tag>}
+        {f.criado_por_nome && <Tag>👤 {f.criado_por_nome}</Tag>}
+      </div>
+    </div>
+  );
+}

@@ -2,18 +2,11 @@
  * Veículos, Rotas, Feedbacks e Ocorrências.
  * Backend e PostgreSQL reais; os dados de teste são criados e limpos aqui.
  */
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao } from './_lib.mjs';
 import { ADMIN, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
 
-function sql(comando) {
-  const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
-  const url = env.match(/^DATABASE_URL=(.*)$/m)?.[1]?.trim();
-  execFileSync('psql', [url, '-v', 'ON_ERROR_STOP=1', '-q', '-c', comando], { stdio: 'pipe' });
-}
 
 async function api(caminho, opts = {}) {
   const res = await fetch(BASE + caminho, {
@@ -24,13 +17,11 @@ async function api(caminho, opts = {}) {
 }
 
 // Estado limpo.
-sql(`
+limparMotoristasDeTeste(`
   DELETE FROM ocorrencias WHERE descricao LIKE 'Teste %';
   DELETE FROM feedbacks   WHERE mensagem  LIKE 'Teste %';
   DELETE FROM rotas       WHERE origem    LIKE 'Teste %';
   DELETE FROM veiculos    WHERE placa     = 'TST1A23';
-  DELETE FROM documentos  WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
-  DELETE FROM motoristas  WHERE nome LIKE 'Teste %';
 `);
 
 // Um motorista aprovado é pré-requisito de veículo, rota, feedback e ocorrência.
