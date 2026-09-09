@@ -99,7 +99,9 @@ export const del = <T = unknown>(caminho: string) => req<T>('DELETE', caminho);
  * que era o efeito prático já obtido no Vanilla porque os filtros sempre
  * chegavam como string vazia e o backend as ignora.
  */
-export function query(params?: Record<string, string | number | boolean | null | undefined>): string {
+export type ParametrosQuery = Record<string, string | number | boolean | null | undefined>;
+
+export function query(params?: ParametrosQuery): string {
   if (!params) return '';
   const limpos: Record<string, string> = {};
   for (const [chave, valor] of Object.entries(params)) {

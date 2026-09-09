@@ -1,23 +1,35 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
+import { RotaProtegida } from '@/components/RotaProtegida';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
+import { AppLayout } from '@/layouts/AppLayout';
+import { NAVEGACAO } from '@/navegacao';
+import { Dashboard } from '@/pages/Dashboard';
+import { EmMigracao } from '@/pages/EmMigracao';
 import { Login } from '@/pages/Login';
 
 /**
- * Raiz da aplicação.
+ * Raiz da aplicação e tabela de rotas.
  *
- * Enquanto os módulos vão sendo migrados, tudo que já está logado cai numa
- * tela provisória. A estrutura de rotas de verdade (layout, sidebar, telas
- * por permissão) entra na próxima fase.
+ * As rotas saem da mesma lista que monta o menu (navegacao.ts), então não há
+ * como existir item de menu sem tela nem tela fora do menu. Cada uma passa
+ * pela RotaProtegida, que repete no roteador a checagem que o `ir()` fazia
+ * antes de trocar de seção.
+ *
+ * O componente de cada tela é resolvido por `TELAS`; o que ainda não foi
+ * migrado cai em <EmMigracao />, que deixa isso explícito.
  */
+
+const TELAS: Record<string, () => React.JSX.Element> = {
+  '/': Dashboard,
+};
 
 function Rotas() {
   const { usuario, carregando } = useAuth();
 
   // Enquanto o bootstrap decide se há sessão, nada é desenhado — evita o
-  // "pisca" da tela de login aparecendo por um instante para quem já estava
-  // logado, que é o que aconteceria se o padrão fosse deslogado.
+  // "pisca" da tela de login para quem já estava logado.
   if (carregando) return null;
 
   if (!usuario) {
@@ -30,27 +42,26 @@ function Rotas() {
 
   return (
     <Routes>
-      <Route path="/" element={<PlaceholderApp />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route element={<AppLayout />}>
+        {NAVEGACAO.map((item) => {
+          const Tela = TELAS[item.caminho] ?? EmMigracao;
+          return (
+            <Route
+              key={item.caminho}
+              path={item.caminho}
+              element={
+                <RotaProtegida>
+                  <Tela />
+                </RotaProtegida>
+              }
+            />
+          );
+        })}
+        {/* Endereço que não existe volta para o Dashboard, que é o que o
+            sistema Vanilla fazia por não ter rotas: tudo caía na tela inicial. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
     </Routes>
-  );
-}
-
-function PlaceholderApp() {
-  const { usuario, sair } = useAuth();
-  return (
-    <div style={{ padding: 32, maxWidth: 560, margin: '0 auto' }}>
-      <h2 className="titulo">Sessão ativa</h2>
-      <p style={{ fontSize: 13, color: 'var(--txt-sec)', marginBottom: 16 }}>
-        {usuario?.nome} · {usuario?.perfil}
-      </p>
-      <p style={{ fontSize: 13, color: 'var(--txt-sec)', marginBottom: 18 }}>
-        O layout e as telas entram na próxima fase da migração.
-      </p>
-      <button type="button" className="btn ghost sm" onClick={sair}>
-        Sair
-      </button>
-    </div>
   );
 }
 

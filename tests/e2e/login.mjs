@@ -1,58 +1,14 @@
-import { existsSync } from 'node:fs';
-import { chromium } from 'playwright';
+/**
+ * Autenticação: login, validação, senha errada, sessão e logout.
+ */
+import { abrirNavegador, BASE, conferirErros, encerrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
 
-const BASE = process.env.BASE_URL || 'http://localhost:3000';
-
-// O container já traz um Chromium; usá-lo evita baixar outro a cada versão do
-// Playwright. Se não existir, deixa o Playwright resolver do jeito dele.
-const CHROMIUM = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
-const opcoesNavegador = existsSync(CHROMIUM) ? { executablePath: CHROMIUM } : {};
-
-// O <link> do Google Fonts no <head> bloqueia a execução do script até
-// resolver — comportamento normal do navegador, e o mesmo que o index.html
-// Vanilla sempre teve. Neste container o domínio é bloqueado e leva ~20s para
-// falhar, então tudo que acontece depois de um reload precisa desta folga.
-// Em produção a fonte responde e a espera é instantânea.
-const ESPERA_RELOAD = 30000;
 const EMAIL = 'admin@local.test';
 const SENHA = 'SenhaLocal@2025';
 
-// Erros de rede de terceiros (Google Fonts, telemetria do Chrome) não são
-// erros do app. Neste container o proxy bloqueia esses domínios, e a falha
-// aparece no console — filtrar aqui evita ruído sem esconder erro nosso.
-const RUIDO_EXTERNO = /fonts\.googleapis|fonts\.gstatic|accounts\.google|content-autofill|ERR_CONNECTION_RESET/;
+const { browser, page, erros, respostasRuins } = await abrirNavegador();
 
-const erros = [];
-// Respostas HTTP com erro são acompanhadas à parte: o Chrome registra toda
-// resposta 4xx/5xx como "erro de console", e este roteiro provoca uma 401 de
-// propósito (o teste de senha errada). Contar por URL+status deixa distinguir
-// a esperada das inesperadas.
-const respostasRuins = [];
-
-const browser = await chromium.launch(opcoesNavegador);
-const page = await browser.newPage();
-page.on('response', r => {
-  if (r.status() < 400) return;
-  const u = new URL(r.url());
-  if (u.host !== 'localhost:3000') return;
-  respostasRuins.push(`${r.status()} ${u.pathname}`);
-});
-page.on('console', m => {
-  if (m.type() !== 'error') return;
-  const t = m.text();
-  // "Failed to load resource" é o eco do Chrome para respostas HTTP com erro;
-  // essas são verificadas em `respostasRuins`, com URL e status.
-  if (RUIDO_EXTERNO.test(t) || t.startsWith('Failed to load resource')) return;
-  erros.push('console: ' + t);
-});
-page.on('pageerror', e => erros.push('pageerror: ' + e.message));
-
-async function passo(nome, fn) {
-  try { await fn(); console.log('  ✓', nome); }
-  catch (e) { console.log('  ✗', nome, '->', e.message); process.exitCode = 1; }
-}
-
-console.log('\n== Tela de login ==');
+secao('Tela de login');
 await page.goto(BASE, { waitUntil: 'networkidle' });
 
 await passo('card de login renderizou', async () => {
@@ -81,7 +37,7 @@ await passo('fundo da página = #F8FAFC', async () => {
   if (c !== 'rgb(248, 250, 252)') throw new Error('bg = ' + c);
 });
 
-console.log('\n== Validação local ==');
+secao('Validação local');
 await passo('login vazio mostra "Preencha e-mail e senha."', async () => {
   await page.click('.btn.primario');
   await page.waitForSelector('.alerta.erro', { timeout: 3000 });
@@ -89,7 +45,7 @@ await passo('login vazio mostra "Preencha e-mail e senha."', async () => {
   if (!t.includes('Preencha e-mail e senha')) throw new Error('texto = ' + t);
 });
 
-console.log('\n== Senha errada ==');
+secao('Senha errada');
 await passo('mostra erro do servidor e não derruba a página', async () => {
   await page.fill('#l-email', EMAIL);
   await page.fill('#l-senha', 'senha-errada-mesmo');
@@ -101,7 +57,7 @@ await passo('mostra erro do servidor e não derruba a página', async () => {
   if (!(await page.$('.login-card'))) throw new Error('a tela de login sumiu');
 });
 
-console.log('\n== Login correto ==');
+secao('Login correto');
 await passo('entra e guarda tl_token + tl_user', async () => {
   await page.fill('#l-senha', SENHA);
   await page.click('.btn.primario');
@@ -115,17 +71,19 @@ await passo('toast de boas-vindas apareceu', async () => {
   if (!t || !t.includes('Bem-vindo')) throw new Error('toast = ' + t);
 });
 
-console.log('\n== Sessão persiste no reload ==');
+secao('Sessão persiste no reload');
 await passo('recarregar mantém logado (não volta para o login)', async () => {
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForSelector('.titulo', { timeout: ESPERA_RELOAD });
+  await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
   if (await page.$('.login-card')) throw new Error('voltou para a tela de login');
 });
 
-console.log('\n== Logout ==');
+secao('Logout');
 await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivo', async () => {
   await page.evaluate(() => localStorage.setItem('tl_dispositivo', 'token-de-teste-do-aparelho'));
-  await page.click('.btn.ghost');
+  await page.click('.btn-sair');
+  await page.waitForSelector('.modal .btn.vermelho', { timeout: 5000 });
+  await page.click('.modal .btn.vermelho');
   await page.waitForSelector('.login-card', { timeout: ESPERA_RELOAD });
   const st = await page.evaluate(() => ({
     token: localStorage.getItem('tl_token'),
@@ -137,16 +95,7 @@ await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivo', async 
   if (st.disp !== 'token-de-teste-do-aparelho') throw new Error('tl_dispositivo foi apagado! ' + JSON.stringify(st));
 });
 
-console.log('\n== Erros de JavaScript ==');
-if (erros.length) { console.log(erros.map(e => '  ✗ ' + e).join('\n')); process.exitCode = 1; }
-else console.log('  ✓ nenhum');
-
-console.log('\n== Respostas HTTP com erro ==');
-// A única esperada: a 401 do teste de senha errada.
-const ESPERADAS = ['401 /api/auth/login'];
-const inesperadas = respostasRuins.filter(r => !ESPERADAS.includes(r));
-console.log('  esperadas:', respostasRuins.filter(r => ESPERADAS.includes(r)).join(', ') || '(nenhuma)');
-if (inesperadas.length) { console.log('  ✗ inesperadas:', inesperadas.join(', ')); process.exitCode = 1; }
-else console.log('  ✓ nenhuma inesperada');
-
+// A única resposta com erro esperada é a 401 do teste de senha errada.
+conferirErros(erros, respostasRuins, ['401 /api/auth/login']);
 await browser.close();
+encerrar();

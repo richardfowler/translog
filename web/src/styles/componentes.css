@@ -114,3 +114,68 @@
 .txt-muted {
   color: var(--txt-muted);
 }
+
+/* ── Modais ────────────────────────────────────────────────────────────── */
+/* Os modais de confirmação do HTML antigo traziam estes valores como
+   style="" em cada um. Como todos usavam os mesmos números, viraram classe. */
+
+/* era: <div style="font-size:40px;margin-bottom:12px"> no m-sair
+   e     <div style="font-size:36px;margin-bottom:10px"> no m-confirmar.
+   Ficou com os 36px do genérico, que é o modal reutilizável. */
+.modal-emoji {
+  font-size: 36px;
+  margin-bottom: 10px;
+}
+
+/* era: <h3 style="font-size:17px;font-weight:800;margin-bottom:8px"> */
+.modal-confirma-titulo {
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+/* era: <p style="color:var(--txt-sec);font-size:13.5px;margin-bottom:20px;line-height:1.5"> */
+.modal-confirma-texto {
+  color: var(--txt-sec);
+  font-size: 13.5px;
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+/* ── Área de conteúdo ──────────────────────────────────────────────────── */
+/* No Vanilla todas as telas eram <section class="sec"> dentro do <main>, e a
+   que estava visível ganhava `.ativa`. Com rotas só existe uma tela por vez,
+   então `.sec.ativa` continua sendo a classe usada — o CSS não muda — mas
+   quem decide qual aparece é o React Router. */
+
+/* ── Dashboard e listas ────────────────────────────────────────────────── */
+
+/* era: <div class="sec-header" style="margin-bottom:10px"> */
+.sec-header-compacto {
+  margin-bottom: 10px;
+}
+
+/* era: <div class="bloco-titulo" style="margin:0"> */
+.bloco-titulo-inline {
+  margin: 0;
+}
+
+/* era: <div class="bloco-titulo" style="margin-bottom:10px"> */
+.bloco-titulo-atalhos {
+  margin-bottom: 10px;
+}
+
+/* era: <input class="busca" style="max-width:260px"> */
+.busca-estreita {
+  max-width: 260px;
+}
+
+/* era: <div class="card ..." style="cursor:pointer"> */
+.card-clicavel {
+  cursor: pointer;
+}
+
+/* era: <div id="banner-pendente" class="alerta aviso" style="margin-bottom:18px"> */
+.banner-pendente {
+  margin-bottom: 18px;
+}
