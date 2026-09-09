@@ -175,3 +175,15 @@
     --backdrop: rgba(0, 15, 32, 0.55);
   }
 }
+
+/* O app.js original injetava este keyframe em tempo de execução
+   (`document.head.appendChild(sty)` no fim do arquivo). É a sacudida do card
+   de login quando a senha está errada. Aqui ele vira CSS de verdade — mesmo
+   desenho, sem depender de JavaScript ter rodado antes. */
+@keyframes shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
