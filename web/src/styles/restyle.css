@@ -26,13 +26,27 @@
    a Inter, e corpo pequeno é a maior parte deste sistema — rótulo, campo,
    célula de tabela e legenda continuam todos na Inter. */
 
+/* ── Renderização ──────────────────────────────────────────────────────
+   O suavizado só estava no eixo WebKit; no Firefox do macOS a mesma tela
+   saía mais pesada. `optical-sizing` deixa a fonte ajustar o desenho ao
+   corpo em que está sendo usada, que é o ganho de nitidez que se enxerga
+   sem mexer em tamanho nenhum. */
+body {
+  font-size: var(--t-base);
+  line-height: var(--lh-texto);
+  letter-spacing: var(--tr-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+}
+
 .titulo,
 .painel-saudacao,
 .modal-h h3,
 .login-logo h1,
 .sec-titulo {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tr-titulo);
 }
 
 /* O título de tela ganha corpo. Estava em 22px dividindo a página com
@@ -40,14 +54,14 @@
    pequena demais para a hierarquia se ler de relance. */
 .titulo,
 .painel-saudacao {
-  font-size: 26px;
+  font-size: var(--t-titulo);
   font-weight: 600;
-  line-height: 1.2;
+  line-height: var(--lh-titulo);
 }
 
 @media (min-width: 1024px) {
   .titulo,
-  .painel-saudacao { font-size: 30px; }
+  .painel-saudacao { font-size: calc(var(--t-titulo) * 1.12); }
 }
 
 /* Números em algarismo tabular. Não é enfeite: numa coluna de valores, a
@@ -86,16 +100,58 @@
   letter-spacing: -0.01em;
 }
 
-/* Os eyebrows em caixa alta ficam na Inter e ganham um pouco mais de
-   espaço entre letras: em caixa alta o texto precisa dele para não virar
-   um bloco cinza. */
+/* Os eyebrows em caixa alta ficam na Inter e ganham espaço entre letras:
+   maiúscula sem espaço vira bloco cinza e passa a ser lida letra a letra. */
 .bloco-titulo,
 .stat-l,
 .resumo-rotulo,
+.metrica-rotulo,
+.rota-rotulo,
 .sub-titulo,
+.hero-eyebrow,
 .campo label {
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tr-caps);
 }
+
+/* O rótulo do cartão de métrica não é caixa alta — ele é frase. Herda o
+   tracking do corpo, não o das maiúsculas. */
+.metrica-rotulo { letter-spacing: var(--tr-base); }
+
+/* ── A escala aplicada ─────────────────────────────────────────────────
+   Cada regra abaixo troca um número escrito na mão pelo degrau da escala.
+   O objetivo não é mudar o tamanho de tudo — é que dois textos com o mesmo
+   papel passem a ter o mesmo corpo em todas as telas. */
+
+.campo input,
+.campo select,
+.campo textarea,
+.busca,
+.select-f,
+.mi,
+.btn { font-size: var(--t-base); }
+
+.bloco-titulo,
+.stat-l,
+.hero-eyebrow { font-size: var(--t-micro); }
+
+.card-sub,
+.nav-card-sub,
+.acao-sub,
+.metrica-apoio,
+.painel-legenda,
+.evento-quando,
+.linha-mot-doc { font-size: var(--t-menor); }
+
+.card-nome,
+.acao-titulo,
+.linha-mot-nome,
+.rota-valor { font-size: 14.5px; }
+
+.secao-titulo,
+.painel-nome,
+.modal-h h3 { font-size: var(--t-medio); }
+
+.hero-sub { font-size: var(--t-base); line-height: var(--lh-curto); }
 
 /* ══ 2. SUPERFÍCIES ════════════════════════════════════════════════════
    O sistema inteiro era card branco com borda de 1px e sombra fraca, tudo

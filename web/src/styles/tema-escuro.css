@@ -247,17 +247,19 @@
 /* ── Superfícies que o legado pintou de branco na mão ─────────────────
    O cartão de login e o modal nascem `background:var(--card)`, que já
    segue o token. Estes aqui não seguiam. */
-[data-theme='dark'] .modal,
-[data-theme='dark'] .login-card {
+/* `.login-card` NÃO entra aqui. Ele deixou de ser um cartão: no login novo
+   é só a coluna do formulário dentro do próprio painel, sem fundo nem
+   borda. Enquanto esteve nesta regra, o tema escuro devolvia o fundo e a
+   borda e o "cartão" reaparecia flutuando dentro do painel. */
+[data-theme='dark'] .modal {
   background: var(--card);
   border-color: var(--border);
 }
 
-/* A faixa degradê do topo do modal e do card de login vai do azul da marca
-   ao verde. No escuro o azul da marca É o fundo, e a faixa some pela
-   metade — passa a ir do verde ao verde claro. */
-[data-theme='dark'] .modal::before,
-[data-theme='dark'] .login-card::before {
+/* A faixa degradê do topo do modal vai do azul da marca ao verde. No escuro
+   o azul da marca É o fundo, e a faixa some pela metade — passa a ir do
+   verde ao verde claro. */
+[data-theme='dark'] .modal::before {
   background: linear-gradient(90deg, var(--verde-fundo), var(--verde-txt));
 }
 

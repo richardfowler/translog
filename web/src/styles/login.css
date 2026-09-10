@@ -1,0 +1,297 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Tela de entrada.
+
+   Sai o cartão de 420px flutuando sobre uma foto desfocada; entra uma tela
+   dividida: a foto ocupa metade e o formulário fica no seu próprio painel.
+   É a diferença entre "tem uma imagem no fundo" e a tela ser a imagem.
+
+   No celular a divisão não cabe — ali a foto vira uma faixa no topo, com o
+   formulário embaixo, em vez de a pessoa digitar a senha por cima dela.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* A imagem num token só: quando a foto nova entrar no repositório, muda
+   aqui e muda nos dois lugares que a usam. */
+:root {
+  --login-img: url('/img/login-bg.jpg');
+  --login-img-leve: url('/img/login-bg-1280.jpg');
+}
+
+.login-palco {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(180px, 30vh) 1fr;
+  background: var(--brand-blue);
+}
+
+@media (min-width: 900px) {
+  .login-palco {
+    grid-template-rows: none;
+    grid-template-columns: 1.05fr 1fr;
+  }
+}
+
+/* ══ O lado da foto ═══════════════════════════════════════════════════ */
+
+.login-foto {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  --desloca-x: 0px;
+  --desloca-y: 0px;
+}
+
+/* A foto vive num ::before maior que o contêiner, para poder se deslocar
+   sem descolar da borda. `scale(1.06)` é a folga que a paralaxe consome. */
+.login-foto::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  z-index: -2;
+  background-image: var(--login-img);
+  background-size: cover;
+  /* 58% e não centro: na metade da tela o enquadramento central corta o
+     caminhão na cabine. Deslocando para a direita entra a carreta inteira,
+     que é onde a marca está pintada. */
+  background-position: 58% 50%;
+  transform: translate3d(var(--desloca-x), var(--desloca-y), 0) scale(1.06);
+  transition: transform .35s cubic-bezier(.16, 1, .3, 1);
+  will-change: transform;
+}
+
+/* Telas pequenas e de baixa densidade não ganham nada com o arquivo de
+   1,1 MB e pagam por ele. Regra herdada do Vanilla, mantida. */
+@media (max-width: 900px) and (max-resolution: 1.5dppx) {
+  .login-foto::before { background-image: var(--login-img-leve); }
+}
+
+.login-foto-veu {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(7, 12, 20, .30) 0%, rgba(7, 12, 20, .72) 62%, rgba(7, 12, 20, .94) 100%),
+    linear-gradient(90deg, rgba(4, 120, 87, .16) 0%, transparent 55%);
+}
+
+/* ── A malha ───────────────────────────────────────────────────────────
+   Dois gradientes repetidos formando a grade, mais um brilho que corre no
+   sentido da estrada. Nenhuma imagem, nenhuma biblioteca: o "tecnológico"
+   aqui custa zero byte.
+
+   A animação é lenta de propósito (18s). Movimento rápido numa tela de
+   login vira distração enquanto a pessoa procura o campo. */
+.login-malha {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: .5;
+  background-image:
+    linear-gradient(rgba(16, 185, 129, .10) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16, 185, 129, .10) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(ellipse 90% 70% at 50% 40%, #000 20%, transparent 78%);
+  animation: malhaCorre 18s linear infinite;
+}
+
+@keyframes malhaCorre {
+  to { background-position: 46px 46px, 46px 46px; }
+}
+
+/* ── A marca sobre a foto ─────────────────────────────────────────────── */
+
+.login-marca {
+  position: relative;
+  padding: 32px;
+  max-width: 30rem;
+}
+
+@media (min-width: 900px) {
+  .login-marca { padding: 48px 52px; }
+}
+
+.login-marca img {
+  height: 34px;
+  width: auto;
+  display: block;
+  margin-bottom: 20px;
+}
+
+.login-frase {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 2.6vw, 30px);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: var(--tr-titulo);
+  color: #fff;
+  margin: 0 0 18px;
+  text-wrap: balance;
+}
+
+.login-fio {
+  width: 72px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--brand-green-light), transparent);
+}
+
+/* No celular a faixa é baixa: a frase sai e fica só a marca, senão o texto
+   compete com o campo de e-mail pela atenção. */
+@media (max-width: 899px) {
+  .login-frase,
+  .login-fio { display: none; }
+  .login-marca { padding: 22px 24px; }
+  .login-marca img { height: 28px; margin: 0; }
+}
+
+/* ══ O lado do formulário ═════════════════════════════════════════════ */
+
+.login-painel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px 44px;
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+@media (min-width: 900px) {
+  .login-painel { padding: 40px; }
+}
+
+/* O cartão perde a moldura: dentro do próprio painel ele não precisa de
+   borda nem sombra para se separar de nada. O que ele mantém é a largura
+   de leitura. */
+.login-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 400px;
+  overflow: visible;
+  animation: entraLogin .5s var(--ease-saida) both;
+}
+
+.login-card::before { display: none; }
+
+@keyframes entraLogin {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Cabeçalho ─────────────────────────────────────────────────────────
+   O logo escuro sai: ele existia porque o cartão era branco sobre a foto.
+   Agora o painel é a superfície do sistema, e quem identifica a marca é o
+   lockup grande do outro lado. Aqui fica só o título da etapa. */
+
+.login-logo {
+  text-align: left;
+  margin-bottom: 26px;
+}
+
+.login-logo .logo-img {
+  height: 40px;
+  margin: 0 0 22px;
+}
+
+@media (min-width: 900px) {
+  /* No desktop a marca já está no lado da foto — repetir aqui é dizer duas
+     vezes a mesma coisa em 40px de altura. */
+  .login-logo .logo-img { display: none; }
+}
+
+.login-logo h1 {
+  font-family: var(--font-display);
+  font-size: var(--t-titulo);
+  font-weight: 600;
+  letter-spacing: var(--tr-titulo);
+  line-height: var(--lh-titulo);
+  color: var(--txt);
+}
+
+.login-logo p {
+  font-size: var(--t-base);
+  color: var(--txt-sec);
+  margin-top: 7px;
+}
+
+/* ── Campos ────────────────────────────────────────────────────────────
+   O anel de foco fica mais presente do que no resto do sistema. Aqui é a
+   única coisa que a pessoa faz na tela, e o campo ativo tem de ser óbvio
+   de relance. */
+
+.login-card .campo { margin-bottom: 18px; }
+
+.login-card .campo label {
+  font-size: var(--t-micro);
+  letter-spacing: var(--tr-caps);
+  color: var(--txt-sec);
+}
+
+.login-card .campo input {
+  height: 50px;
+  padding: 0 16px;
+  border-radius: 11px;
+  font-size: var(--t-base);
+  transition:
+    border-color var(--tr-rapida),
+    box-shadow var(--tr-media),
+    background var(--tr-rapida);
+}
+
+.login-card .campo input:focus {
+  border-color: var(--verde-txt);
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, .16);
+  background: var(--card);
+}
+
+.login-card .btn.bloco {
+  height: 50px;
+  border-radius: 11px;
+  font-size: var(--t-base);
+  margin-top: 4px;
+}
+
+/* O botão principal ganha o degradê da marca e um brilho que atravessa no
+   hover — o único movimento decorativo desta tela, e só onde ela pede a
+   ação. */
+.login-card .btn.primario {
+  background: var(--grad-verde);
+  position: relative;
+  overflow: hidden;
+}
+
+.login-card .btn.primario::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .22), transparent);
+}
+
+.login-card .btn.primario:hover::after {
+  animation: brilhoBotao .7s var(--ease-saida);
+}
+
+@keyframes brilhoBotao {
+  to { transform: translateX(120%); }
+}
+
+.login-footer,
+.login-nota {
+  font-size: var(--t-menor);
+  color: var(--txt-muted);
+}
+
+.login-footer { text-align: left; margin-top: 24px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-malha { animation: none; }
+  .login-foto::before { transition: none; }
+  .login-card { animation: none; }
+  .login-card .btn.primario:hover::after { animation: none; }
+}

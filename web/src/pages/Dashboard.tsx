@@ -65,11 +65,11 @@ type GrupoOperacao = 'Last' | 'First' | 'sem_operacao';
 
 const ACOES_ESCRITORIO = [
   { destino: '/motoristas', icone: 'users', cor: 'nc-azul', titulo: 'Motoristas', sub: 'Cadastro e aprovação' },
-  { destino: '/rotas', icone: 'map', cor: 'nc-verde', titulo: 'Rotas', sub: 'Agenda e status' },
+  { destino: '/rotas', icone: 'waypoints', cor: 'nc-verde', titulo: 'Rotas', sub: 'Agenda e status' },
   { destino: '/ocorrencias', icone: 'alert-triangle', cor: 'nc-laranja', titulo: 'Ocorrências', sub: 'Problemas na rota' },
-  { destino: '/financeiro', icone: 'wallet', cor: 'nc-verde', titulo: 'Financeiro', sub: 'Fechamentos e descontos' },
+  { destino: '/financeiro', icone: 'banknote', cor: 'nc-verde', titulo: 'Financeiro', sub: 'Fechamentos e descontos' },
   { destino: '/veiculos', icone: 'truck', cor: 'nc-azul2', titulo: 'Veículos', sub: 'Frota e placas' },
-  { destino: '/operacoes', icone: 'briefcase', cor: 'nc-roxo', titulo: 'Operações', sub: 'Last, First e valores' },
+  { destino: '/operacoes', icone: 'workflow', cor: 'nc-roxo', titulo: 'Operações', sub: 'Last, First e valores' },
   { destino: '/feedbacks', icone: 'message-square', cor: 'nc-azul', titulo: 'Feedbacks', sub: 'Elogio, reclamação' },
   { destino: '/treinamentos', icone: 'graduation-cap', cor: 'nc-cinza', titulo: 'Treinamentos', sub: 'Progresso e avaliação' },
 ] as const;
@@ -293,10 +293,10 @@ interface Atalho {
 }
 
 const ATALHOS: Atalho[] = [
-  { destino: '/rotas', icone: 'map', cor: 'nc-azul', titulo: 'Minhas Rotas', sub: 'Acompanhar' },
+  { destino: '/rotas', icone: 'waypoints', cor: 'nc-azul', titulo: 'Minhas Rotas', sub: 'Acompanhar' },
   {
     destino: '/faturamento',
-    icone: 'bar-chart-3',
+    icone: 'wallet-cards',
     cor: 'nc-verde',
     titulo: 'Meu Faturamento',
     sub: 'Conferir descontos',
@@ -317,7 +317,7 @@ const ATALHOS: Atalho[] = [
   },
   {
     destino: '/minha-operacao',
-    icone: 'route',
+    icone: 'share-2',
     cor: 'nc-azul2',
     titulo: 'Minha Operação',
     sub: 'Acompanhar',

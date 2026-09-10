@@ -139,7 +139,7 @@
 }
 
 .mi.ativo {
-  background: linear-gradient(96deg, var(--verde-fundo), #0A8F63);
+  background: var(--grad-verde);
   color: #fff;
   font-weight: 600;
   border-left-color: transparent;
@@ -239,7 +239,7 @@
   padding: 10px 14px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(96deg, var(--verde-fundo), #0A8F63);
+  background: var(--grad-verde);
   color: #fff;
   font-family: var(--font);
   font-size: 13px;
@@ -424,7 +424,11 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(140deg, var(--brand-green-light), var(--verde-fundo));
+  /* Era um degradê próprio, do --brand-green-light ao --verde-fundo. A
+     inicial é branca, e branco sobre o verde CLARO da marca dá 2,54:1 —
+     o mesmo defeito do botão, num gradiente que eu nem tinha na conta.
+     Passa a usar o token, que já é calibrado para branco por cima. */
+  background: var(--grad-verde);
   border: none;
   font-size: 14px;
 }
