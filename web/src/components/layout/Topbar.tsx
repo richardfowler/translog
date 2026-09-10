@@ -1,14 +1,17 @@
+import { BuscaGlobal } from './BuscaGlobal';
 import { Icone } from './Icone';
 import { SinoNotificacoes } from './SinoNotificacoes';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTema } from '@/hooks/useTema';
+import { lPerfil } from '@/utils/rotulos';
 
 /**
- * Barra do topo: logo que abre o menu no celular, título da tela, sino,
- * atalho para o perfil e o botão de sair.
+ * Barra do topo: busca, sino, tema, perfil e sair.
  *
- * O título vem da URL atual (via navegacao.ts) em vez de ser escrito na mão
- * por `ir()` a cada troca de tela.
+ * O título da tela sai daqui no desktop — o espaço é da busca, e a tela já é
+ * dita pelo item ativo do menu e pelo cabeçalho da própria página. No celular
+ * ele volta, porque lá o menu está fechado e não sobra outra pista de onde a
+ * pessoa está.
  */
 
 const LOGO = '/img/logo-nexway-claro.png';
@@ -53,6 +56,19 @@ export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: Topbar
 
   return (
     <header className="topbar">
+      {/* No celular quem abre o menu é este botão, não o logo: o lockup da
+          marca tem ~190px de largura a 30px de altura e sozinho comia metade
+          da barra — medido, a barra pedia 486px numa tela de 375. A marca
+          continua visível, dentro do próprio menu. */}
+      <button
+        type="button"
+        className="btn-menu"
+        onClick={aoAlternarMenu}
+        aria-label="Abrir menu"
+      >
+        <Icone nome="menu" tamanho={20} />
+      </button>
+
       <img
         onClick={aoAlternarMenu}
         onKeyDown={(e) => {
@@ -70,6 +86,8 @@ export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: Topbar
       />
       <span className="topbar-titulo">{titulo}</span>
 
+      <BuscaGlobal />
+
       <div className="topbar-right">
         <BotaoTema />
         <SinoNotificacoes />
@@ -86,12 +104,19 @@ export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: Topbar
           role="button"
           tabIndex={0}
         >
-          <span className="topbar-nome">{usuario?.nome}</span>
-          <div className="avatar">{inicial}</div>
+          <span className="avatar">{inicial}</span>
+          <span className="perfil-txt">
+            <span className="perfil-nome">{usuario?.nome}</span>
+            <span className="perfil-papel">{lPerfil(usuario?.perfil)}</span>
+          </span>
+          <span className="perfil-seta" aria-hidden="true">
+            <Icone nome="chevron-right" tamanho={15} />
+          </span>
         </div>
 
-        <button type="button" className="btn-sair" onClick={aoSair}>
-          <Icone nome="log-out" /> Sair
+        <button type="button" className="btn-sair" onClick={aoSair} aria-label="Sair do sistema">
+          <Icone nome="log-out" tamanho={17} />
+          <span className="btn-sair-txt">Sair</span>
         </button>
       </div>
     </header>

@@ -100,6 +100,11 @@
   --elev-3: 0 4px 8px rgba(0, 0, 0, .50), 0 24px 48px -12px rgba(0, 0, 0, .65);
 
   --anel-foco: 0 0 0 3px rgba(52, 211, 153, .30);
+
+  /* Sidebar e topbar sobem um degrau em relação ao fundo da página: no
+     escuro o azul da marca fica quase igual ao fundo e as duas superfícies
+     se confundiriam com o conteúdo. */
+  --casca-fundo: #0A121D;
 }
 
 /* ── HeroUI ────────────────────────────────────────────────────────────
@@ -261,12 +266,12 @@
    da marca é quase o fundo da página, e as duas superfícies passariam a
    se confundir com o conteúdo. Um degrau acima resolve. */
 [data-theme='dark'] .sidebar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 220px), #0A121D;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 220px), var(--casca-fundo);
   border-right-color: var(--border);
 }
 
 [data-theme='dark'] .topbar {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .04), transparent), #0A121D;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .04), transparent), var(--casca-fundo);
   border-bottom: 1px solid var(--border);
 }
 

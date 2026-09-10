@@ -1,9 +1,15 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { AcaoRapida } from '@/components/dashboard/AcaoRapida';
+import { CartaoMetrica } from '@/components/dashboard/CartaoMetrica';
+import { FaixaMarca } from '@/components/dashboard/FaixaMarca';
+import { Hero } from '@/components/dashboard/Hero';
+import { PainelEventos } from '@/components/dashboard/PainelEventos';
+import { PainelRota } from '@/components/dashboard/PainelRota';
 import { Icone } from '@/components/layout/Icone';
 import { MotoristaCard } from '@/components/MotoristaCard';
-import { Carregando, Esqueleto, Vazio } from '@/components/ui/Estado';
+import { Carregando, Vazio } from '@/components/ui/Estado';
 import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -19,9 +25,14 @@ import { casaBusca, normalizar } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 
 /**
- * Dashboard. Duas telas diferentes na mesma rota, como no original:
- * o escritório vê números e a lista de motoristas ativos por operação;
- * o motorista vê a grade de atalhos.
+ * Dashboard. Duas telas na mesma rota, como no original: o escritório vê a
+ * operação, o motorista vê o que é dele.
+ *
+ * As duas compartilham a MESMA composição — hero, três métricas, ações
+ * rápidas, uma coluna principal e um trilho à direita com rota e eventos. O
+ * que muda é o conteúdo, porque o trabalho de cada perfil é outro: esconder
+ * cards de um dashboard único faria o operador olhar para buracos onde o
+ * colaborador vê dinheiro.
  */
 
 export function Dashboard() {
@@ -29,53 +40,47 @@ export function Dashboard() {
   return ehMotorista ? <DashboardMotorista /> : <DashboardEscritorio />;
 }
 
-// ── Escritório ─────────────────────────────────────────────────────────────
+/** "Bom dia" / "Boa tarde" / "Boa noite" pelo relógio de quem está lendo. */
+function saudacao(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Bom dia';
+  if (h < 18) return 'Boa tarde';
+  return 'Boa noite';
+}
+
+const primeiroNome = (nome: string | undefined): string => (nome ?? '').trim().split(/\s+/)[0] ?? '';
+
+/** `12/09` — dia e mês, que é o que cabe e o que a pessoa precisa. */
+function diaEMes(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(d.getTime())
+    ? '—'
+    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+// ══ Escritório ═════════════════════════════════════════════════════════════
 
 type GrupoOperacao = 'Last' | 'First' | 'sem_operacao';
 
-function CartaoNumero({
-  destaque,
-  icone,
-  valor,
-  rotulo,
-  cor,
-  aoClicar,
-}: {
-  destaque?: 'destaque' | 'atencao';
-  icone: string;
-  valor: number;
-  rotulo: string;
-  cor?: 'lima' | 'laranja';
-  aoClicar: () => void;
-}) {
-  const animado = useNumeroAnimado(valor);
-  return (
-    <div
-      className={`stat${destaque ? ` ${destaque}` : ''}`}
-      role="button"
-      tabIndex={0}
-      onClick={aoClicar}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          aoClicar();
-        }
-      }}
-    >
-      <span className="stat-ic">
-        <Icone nome={icone} tamanho={24} />
-      </span>
-      <div className={`stat-v${cor ? ` ${cor}` : ''}`}>{animado}</div>
-      <div className="stat-l">{rotulo}</div>
-    </div>
-  );
-}
+const ACOES_ESCRITORIO = [
+  { destino: '/motoristas', icone: 'users', cor: 'nc-azul', titulo: 'Motoristas', sub: 'Cadastro e aprovação' },
+  { destino: '/rotas', icone: 'map', cor: 'nc-verde', titulo: 'Rotas', sub: 'Agenda e status' },
+  { destino: '/ocorrencias', icone: 'alert-triangle', cor: 'nc-laranja', titulo: 'Ocorrências', sub: 'Problemas na rota' },
+  { destino: '/financeiro', icone: 'wallet', cor: 'nc-verde', titulo: 'Financeiro', sub: 'Fechamentos e descontos' },
+  { destino: '/veiculos', icone: 'truck', cor: 'nc-azul2', titulo: 'Veículos', sub: 'Frota e placas' },
+  { destino: '/operacoes', icone: 'briefcase', cor: 'nc-roxo', titulo: 'Operações', sub: 'Last, First e valores' },
+  { destino: '/feedbacks', icone: 'message-square', cor: 'nc-azul', titulo: 'Feedbacks', sub: 'Elogio, reclamação' },
+  { destino: '/treinamentos', icone: 'graduation-cap', cor: 'nc-cinza', titulo: 'Treinamentos', sub: 'Progresso e avaliação' },
+] as const;
 
 function DashboardEscritorio() {
   const toast = useToast();
   const navigate = useNavigate();
+  const { usuario, pode } = useAuth();
 
   const [dados, setDados] = useState<RespostaDashboard | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [grupo, setGrupo] = useState<GrupoOperacao>('Last');
   const [busca, setBusca] = useState('');
 
@@ -87,7 +92,9 @@ function DashboardEscritorio() {
         if (vivo) setDados(r);
       })
       .catch((e: unknown) => {
-        if (vivo) toast('erro', `Erro no dashboard: ${e instanceof Error ? e.message : e}`);
+        if (!vivo) return;
+        setFalhou(true);
+        toast('erro', `Erro no dashboard: ${e instanceof Error ? e.message : e}`);
       });
     return () => {
       vivo = false;
@@ -103,100 +110,179 @@ function DashboardEscritorio() {
     return termo ? lista.filter((m) => casaBusca(m, termo)) : lista;
   }, [porOperacao, grupo, busca]);
 
-  /** `irMotoristasFiltrado(status, grupo)`: leva para a lista já filtrada. */
   function irParaMotoristas(status: string, grupoAlvo?: string) {
     const p = new URLSearchParams({ status });
     if (grupoAlvo) p.set('grupo', grupoAlvo);
     navigate(`/motoristas?${p.toString()}`);
   }
 
+  const st = dados?.stats;
+  const carregando = dados === null && !falhou;
+  const ativos = (st?.motoristas_last ?? 0) + (st?.motoristas_first ?? 0);
+  const pendentes = st?.motoristas_pendentes ?? 0;
+
+  const acoes = ACOES_ESCRITORIO.filter((a) => {
+    // A grade de atalhos respeita a mesma matriz do menu: o operador não vê
+    // Financeiro aqui pelo mesmo motivo que não o vê na lateral.
+    if (a.destino === '/financeiro') return pode('financeiro');
+    if (a.destino === '/operacoes') return pode('operacoes');
+    return true;
+  }).slice(0, 8);
+
   return (
     <section className="sec ativa">
-      <h2 className="titulo">Dashboard</h2>
+      <Hero
+        saudacao={`${saudacao()},`}
+        nome={`${primeiroNome(usuario?.nome)}!`}
+        resumo="Aqui está o resumo da operação de hoje."
+        citacao="Grandes resultados vêm de uma boa gestão."
+      />
 
-      <div className="stats">
-        <CartaoNumero
-          destaque="destaque"
+      <div className="metricas">
+        <CartaoMetrica
           icone="users"
-          cor="lima"
-          valor={dados?.stats.motoristas_last ?? 0}
-          rotulo="Ativos · Last"
-          aoClicar={() => irParaMotoristas('aprovado', 'Last')}
+          cor="verde"
+          rotulo="Motoristas ativos"
+          valor={carregando || falhou ? null : <ValorAnimado n={ativos} />}
+          destaque="verde"
+          apoio={
+            falhou
+              ? 'Não consegui carregar.'
+              : carregando
+                ? 'Carregando…'
+                : `${st?.motoristas_last ?? 0} no Last · ${st?.motoristas_first ?? 0} no First`
+          }
+          apoioErro={falhou}
+          carregando={carregando}
+          aoClicar={() => irParaMotoristas('aprovado')}
         />
-        <CartaoNumero
-          destaque="destaque"
-          icone="medal"
-          cor="lima"
-          valor={dados?.stats.motoristas_first ?? 0}
-          rotulo="Ativos · First"
-          aoClicar={() => irParaMotoristas('aprovado', 'First')}
+
+        <CartaoMetrica
+          icone="truck"
+          cor="azul"
+          rotulo="Rotas em trânsito"
+          valor={carregando || falhou ? null : <ValorAnimado n={st?.em_transito ?? 0} />}
+          apoio={
+            falhou
+              ? 'Não consegui carregar.'
+              : carregando
+                ? 'Carregando…'
+                : `${st?.entregues_mes ?? 0} entregue(s) neste mês`
+          }
+          apoioErro={falhou}
+          carregando={carregando}
+          aoClicar={() => navigate('/rotas')}
         />
-        <CartaoNumero
-          destaque="atencao"
+
+        <CartaoMetrica
           icone="hourglass"
           cor="laranja"
-          valor={dados?.stats.motoristas_pendentes ?? 0}
-          rotulo="Pendentes"
+          rotulo="Cadastros pendentes"
+          valor={carregando || falhou ? null : <ValorAnimado n={pendentes} />}
+          destaque={pendentes > 0 ? 'laranja' : undefined}
+          tique={!carregando && !falhou && pendentes === 0}
+          apoio={
+            falhou
+              ? 'Não consegui carregar.'
+              : carregando
+                ? 'Carregando…'
+                : pendentes > 0
+                  ? 'Aguardando sua aprovação.'
+                  : 'Nenhum pendente. Tudo certo.'
+          }
+          apoioErro={falhou}
+          carregando={carregando}
           aoClicar={() => irParaMotoristas('pendente')}
         />
-        <CartaoNumero
-          icone="ban"
-          valor={dados?.stats.motoristas_inativos ?? 0}
-          rotulo="Inativos"
-          aoClicar={() => irParaMotoristas('inativo')}
-        />
       </div>
 
-      <div className="bloco">
-        <div className="sec-header sec-header-compacto">
-          <div className="bloco-titulo bloco-titulo-inline">Motoristas ativos</div>
-          <input
-            type="text"
-            placeholder="🔍 Buscar motorista…"
-            className="busca busca-estreita"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
+      <h3 className="secao-titulo">Ações rápidas</h3>
+      <div className="acoes">
+        {acoes.map((a) => (
+          <AcaoRapida
+            key={a.destino}
+            icone={a.icone}
+            cor={a.cor}
+            titulo={a.titulo}
+            sub={a.sub}
+            aoClicar={() => navigate(a.destino)}
           />
+        ))}
+      </div>
+
+      <div className="grade-inferior">
+        <div className="painel">
+          <div className="painel-cabeca">
+            <div>
+              <div className="painel-nome">Motoristas ativos</div>
+              <div className="painel-legenda">Aprovados, por operação</div>
+            </div>
+            <input
+              type="text"
+              placeholder="Buscar motorista…"
+              className="busca busca-estreita"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              aria-label="Buscar motorista na lista"
+            />
+          </div>
+
+          <div className="painel-corpo">
+            <Tabs<GrupoOperacao>
+              valor={grupo}
+              aoTrocar={setGrupo}
+              abas={[
+                { valor: 'Last', rotulo: 'Last', contador: porOperacao?.Last.length ?? 0 },
+                { valor: 'First', rotulo: 'First', contador: porOperacao?.First.length ?? 0 },
+                {
+                  valor: 'sem_operacao',
+                  rotulo: 'Sem operação',
+                  contador: semOperacao.length,
+                  // A aba só aparece quando existe alguém sem vínculo — é uma
+                  // pendência de cadastro, não uma aba fixa.
+                  oculta: semOperacao.length === 0,
+                },
+              ]}
+            />
+
+            <div className="cards">
+              {dados === null ? (
+                <Carregando />
+              ) : visiveis.length === 0 ? (
+                busca ? (
+                  <Vazio icone="🔍">Nenhum motorista com esse nome.</Vazio>
+                ) : (
+                  <Vazio icone="👤">Nenhum motorista nessa operação ainda.</Vazio>
+                )
+              ) : (
+                visiveis.map((m) => (
+                  <MotoristaCard
+                    key={m.id}
+                    m={m}
+                    aoAbrir={(id) => navigate(`/motoristas?abrir=${id}`)}
+                  />
+                ))
+              )}
+            </div>
+          </div>
         </div>
 
-        <Tabs<GrupoOperacao>
-          valor={grupo}
-          aoTrocar={setGrupo}
-          abas={[
-            { valor: 'Last', rotulo: 'Last', contador: porOperacao?.Last.length ?? 0 },
-            { valor: 'First', rotulo: 'First', contador: porOperacao?.First.length ?? 0 },
-            {
-              valor: 'sem_operacao',
-              rotulo: 'Sem operação',
-              contador: semOperacao.length,
-              // A aba só aparece quando existe alguém sem vínculo — é uma
-              // pendência de cadastro para o admin resolver, não uma aba fixa.
-              oculta: semOperacao.length === 0,
-            },
-          ]}
-        />
-
-        <div className="cards">
-          {dados === null ? (
-            <Carregando />
-          ) : visiveis.length === 0 ? (
-            busca ? (
-              <Vazio icone="🔍">Nenhum motorista com esse nome.</Vazio>
-            ) : (
-              <Vazio icone="👤">Nenhum motorista nessa operação ainda.</Vazio>
-            )
-          ) : (
-            visiveis.map((m) => (
-              <MotoristaCard key={m.id} m={m} aoAbrir={(id) => navigate(`/motoristas?abrir=${id}`)} />
-            ))
-          )}
+        <div>
+          <PainelEventos />
         </div>
       </div>
+
+      <FaixaMarca />
     </section>
   );
 }
 
-// ── Motorista ──────────────────────────────────────────────────────────────
+/** O contador que sobe até o valor. Isolado para o hook não rodar à toa. */
+function ValorAnimado({ n }: { n: number }) {
+  return <>{useNumeroAnimado(n)}</>;
+}
+
+// ══ Motorista ══════════════════════════════════════════════════════════════
 
 interface Atalho {
   destino: string;
@@ -213,7 +299,7 @@ const ATALHOS: Atalho[] = [
     icone: 'bar-chart-3',
     cor: 'nc-verde',
     titulo: 'Meu Faturamento',
-    sub: 'Conferir fechamentos e descontos',
+    sub: 'Conferir descontos',
   },
   {
     destino: '/ocorrencias',
@@ -239,7 +325,7 @@ const ATALHOS: Atalho[] = [
   {
     destino: '/configuracoes',
     icone: 'id-card',
-    cor: 'nc-cinza',
+    cor: 'nc-roxo',
     titulo: 'Configurações',
     sub: 'CNH, veículo, endereço',
   },
@@ -290,8 +376,8 @@ function useResumoMotorista(): Resumo {
       if (!vivo) return;
 
       /* O fechamento que importa é o que espera por ele. Só se não houver
-         nenhum nessa situação é que mostramos o mais recente, para a faixa
-         não ficar vazia em mês sem pendência. */
+         nenhum nessa situação é que mostramos o mais recente, para o cartão
+         não ficar vazio em mês sem pendência. */
       let fechamento: FechamentoDoMotorista | null = null;
       if (fFech.status === 'fulfilled') {
         const lista = fFech.value;
@@ -341,149 +427,56 @@ function useResumoMotorista(): Resumo {
   return r;
 }
 
-/** "Bom dia" / "Boa tarde" / "Boa noite" pelo relógio de quem está lendo. */
-function saudacao(): string {
-  const h = new Date().getHours();
-  if (h < 12) return 'Bom dia';
-  if (h < 18) return 'Boa tarde';
-  return 'Boa noite';
-}
-
-const primeiroNome = (nome: string | undefined): string => (nome ?? '').trim().split(/\s+/)[0] ?? '';
-
-/** `12/09` — dia e mês, que é o que cabe e o que ele precisa. */
-function diaEMes(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
-}
-
-function CartaoResumo({
-  estado,
-  icone,
-  rotulo,
-  children,
-  apoio,
-  apoioErro,
-  carregando,
-  aoClicar,
-}: {
-  estado: 'ok' | 'atencao' | 'neutro';
-  icone: string;
-  rotulo: string;
-  children: ReactNode;
-  apoio: ReactNode;
-  apoioErro?: boolean;
-  carregando?: boolean;
-  aoClicar?: () => void;
-}) {
-  const conteudo = (
-    <>
-      <div className="resumo-rotulo">
-        <Icone nome={icone} tamanho={14} />
-        {rotulo}
-      </div>
-      {children}
-      <div className={`resumo-apoio${apoioErro ? ' erro' : ''}`}>{apoio}</div>
-    </>
-  );
-
-  /* `aria-busy` é o que comunica a carga a quem usa leitor de tela: o
-     esqueleto é um retângulo cinza e não tem o que ser lido. */
-  const ocupado = carregando ? true : undefined;
-
-  // Sem destino, é um cartão de leitura — não vira botão só por simetria.
-  if (!aoClicar) {
-    return (
-      <div className={`resumo-card ${estado}`} aria-busy={ocupado}>
-        {conteudo}
-      </div>
-    );
-  }
-
-  return (
-    <button type="button" className={`resumo-card ${estado}`} aria-busy={ocupado} onClick={aoClicar}>
-      {conteudo}
-    </button>
-  );
-}
-
-function ResumoMotorista() {
+function DashboardMotorista() {
   const navigate = useNavigate();
+  const { usuario } = useAuth();
   const { fechamento, rota, ocorrenciasAbertas, falhou, carregando } = useResumoMotorista();
 
   const aguardando = fechamento?.status === 'enviado';
   const ajustes = fechamento?.ajustes_abertos ?? 0;
 
   return (
-    <>
-      {/* A chamada só existe quando existe pendência. Numa tela onde tudo
-          está em dia ela some inteira, em vez de virar um aviso permanente
-          que o motorista aprende a ignorar. */}
-      {aguardando && (
-        <button type="button" className="painel-chamada" onClick={() => navigate('/faturamento')}>
-          <span className="painel-chamada-ic">
-            <Icone nome="hourglass" tamanho={18} />
-          </span>
-          {/* O valor NÃO se repete aqui: o cartão de fechamento, 60px abaixo,
-              já o mostra em 24px. Esta faixa carrega a ação; o número é
-              trabalho do cartão. */}
-          {/* Curto de propósito: no celular cada linha a mais aqui empurra os
-              atalhos para fora da primeira tela. A instrução completa ("ou
-              aponte o que estiver diferente") já está no Meu Faturamento, que
-              é para onde este clique leva. */}
-          <span className="painel-chamada-txt">
-            <strong>Um fechamento está aguardando a sua conferência.</strong> Abra e confira as
-            rotas.
-          </span>
-          <span className="painel-chamada-chev">›</span>
-        </button>
-      )}
+    <section className="sec ativa">
+      <Hero
+        saudacao="Bem-vindo de volta,"
+        nome={`${primeiroNome(usuario?.nome)}!`}
+        resumo="Aqui está o resumo de onde as suas coisas estão hoje."
+        citacao="Grandes resultados vêm de uma boa gestão."
+      />
 
-      <div className="resumo">
-        {/* Quando a chamada falha o cartão vai para o estado neutro e mostra
-            "—". Mostrar "0" ou "Sem fechamento" em cima de um erro seria
-            afirmar um fato que não se sabe — é o mesmo defeito que o Vanilla
-            tinha ao engolir a falha e desenhar zero. */}
-        <CartaoResumo
-          estado={falhou.fechamento ? 'neutro' : aguardando ? 'atencao' : fechamento ? 'ok' : 'neutro'}
+      <div className="metricas">
+        <CartaoMetrica
           icone="wallet"
-          rotulo="Fechamento"
+          cor="verde"
+          rotulo="Faturamento"
+          valor={carregando || !fechamento ? null : moeda(fechamento.valor_total)}
+          destaque={aguardando ? 'laranja' : 'verde'}
           apoio={
             falhou.fechamento
               ? 'Não consegui carregar.'
               : carregando
-                ? <Esqueleto variante="apoio" />
+                ? 'Carregando…'
                 : fechamento
                   ? `${lFechStatus(fechamento.status)}${ajustes > 0 ? ` · ${ajustes} ajuste(s) em aberto` : ''}`
                   : 'Nenhum fechamento por enquanto.'
           }
           apoioErro={falhou.fechamento}
           carregando={carregando}
+          selo={aguardando ? { texto: 'Confira', tom: 'atencao' } : undefined}
           aoClicar={() => navigate('/faturamento')}
-        >
-          {carregando ? (
-            <Esqueleto variante="valor" />
-          ) : fechamento ? (
-            <div className={`resumo-valor${aguardando ? ' laranja' : ' verde'}`}>
-              {moeda(fechamento.valor_total)}
-            </div>
-          ) : (
-            <div className="resumo-valor apagado">{falhou.fechamento ? '—' : 'Sem fechamento'}</div>
-          )}
-        </CartaoResumo>
+        />
 
-        <CartaoResumo
-          estado={rota && !falhou.rota ? 'ok' : 'neutro'}
+        <CartaoMetrica
           icone="map"
+          cor="azul"
           rotulo="Próxima rota"
+          valor={carregando || !rota ? null : `${rota.origem} → ${rota.destino}`}
+          comoTexto
           apoio={
             falhou.rota
               ? 'Não consegui carregar.'
               : carregando
-                ? <Esqueleto variante="apoio" />
+                ? 'Carregando…'
                 : rota
                   ? `${diaEMes(rota.data_viagem)}${rota.veiculo_placa ? ` · ${rota.veiculo_placa}` : ''}`
                   : 'Nada agendado para você.'
@@ -491,32 +484,20 @@ function ResumoMotorista() {
           apoioErro={falhou.rota}
           carregando={carregando}
           aoClicar={() => navigate('/rotas')}
-        >
-          {carregando ? (
-            <Esqueleto variante="texto" />
-          ) : rota ? (
-            <div className="resumo-valor texto" title={`${rota.origem} → ${rota.destino}`}>
-              {rota.origem} → {rota.destino}
-            </div>
-          ) : (
-            <div className="resumo-valor apagado">{falhou.rota ? '—' : 'Sem rota agendada'}</div>
-          )}
-        </CartaoResumo>
+        />
 
-        <CartaoResumo
-          /* `carregando` entra no cálculo porque zero ocorrências ainda não é
-             um fato durante a carga: sem isto o cartão pinta a faixa verde de
-             "tudo certo" antes de a resposta chegar. */
-          estado={
-            carregando || falhou.ocorrencias ? 'neutro' : ocorrenciasAbertas > 0 ? 'atencao' : 'ok'
-          }
+        <CartaoMetrica
           icone="alert-triangle"
+          cor="laranja"
           rotulo="Ocorrências"
+          valor={carregando || falhou.ocorrencias ? null : ocorrenciasAbertas}
+          destaque={ocorrenciasAbertas > 0 ? 'laranja' : 'verde'}
+          tique={!carregando && !falhou.ocorrencias && ocorrenciasAbertas === 0}
           apoio={
             falhou.ocorrencias
               ? 'Não consegui carregar.'
               : carregando
-                ? <Esqueleto variante="apoio" />
+                ? 'Carregando…'
                 : ocorrenciasAbertas > 0
                   ? 'Aguardando resposta da operação.'
                   : 'Nenhuma pendente. Tudo certo.'
@@ -524,68 +505,60 @@ function ResumoMotorista() {
           apoioErro={falhou.ocorrencias}
           carregando={carregando}
           aoClicar={() => navigate('/ocorrencias')}
-        >
-          {carregando ? (
-            <Esqueleto variante="valor" />
-          ) : falhou.ocorrencias ? (
-            <div className="resumo-valor apagado">—</div>
-          ) : (
-            <div className={`resumo-valor${ocorrenciasAbertas > 0 ? ' laranja' : ' verde'}`}>
-              {ocorrenciasAbertas}
-            </div>
-          )}
-        </CartaoResumo>
+        />
       </div>
-    </>
-  );
-}
 
-function DashboardMotorista() {
-  const navigate = useNavigate();
-  const { usuario } = useAuth();
-  const nome = primeiroNome(usuario?.nome);
-
-  return (
-    <section className="sec ativa">
-      {/* O "Dashboard" que estava aqui já é o que a topbar escreve ao lado do
-          logo. A linha mais visível da tela passa a dizer algo que só serve
-          para esta pessoa. */}
-      <h2 className="painel-saudacao">
-        {saudacao()}
-        {nome && <>, <strong>{nome}</strong></>}
-      </h2>
-      <p className="painel-sub">Aqui está o resumo de onde as suas coisas estão hoje.</p>
-
-      <ResumoMotorista />
-
-      <div className="bloco-titulo painel-atalhos-titulo">Atalhos</div>
-
-      <div className="acesso-rapido">
+      <h3 className="secao-titulo">Ações rápidas</h3>
+      <div className="acoes">
         {ATALHOS.map((a) => (
-          <div
+          <AcaoRapida
             key={a.destino}
-            className="nav-card"
-            role="button"
-            tabIndex={0}
-            onClick={() => navigate(a.destino)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                navigate(a.destino);
-              }
-            }}
-          >
-            <div className={`nav-card-ic ${a.cor}`}>
-              <Icone nome={a.icone} />
-            </div>
-            <div className="nav-card-txt">
-              <div className="nav-card-titulo">{a.titulo}</div>
-              <div className="nav-card-sub">{a.sub}</div>
-            </div>
-            <div className="nav-card-chev">›</div>
-          </div>
+            icone={a.icone}
+            cor={a.cor}
+            titulo={a.titulo}
+            sub={a.sub}
+            aoClicar={() => navigate(a.destino)}
+          />
         ))}
       </div>
+
+      <div className="grade-inferior">
+        {/* A faixa de ação: só existe quando existe pendência. Numa tela onde
+            tudo está em dia ela some inteira, em vez de virar um aviso
+            permanente que o motorista aprende a ignorar. */}
+        <div>
+          {aguardando ? (
+            <button
+              type="button"
+              className="painel-chamada"
+              onClick={() => navigate('/faturamento')}
+            >
+              <span className="painel-chamada-ic">
+                <Icone nome="hourglass" tamanho={18} />
+              </span>
+              <span className="painel-chamada-txt">
+                <strong>Um fechamento está aguardando a sua conferência.</strong> Abra e confira as
+                rotas.
+              </span>
+              <span className="painel-chamada-chev">›</span>
+            </button>
+          ) : null}
+
+          <PainelRota
+            rota={rota}
+            carregando={carregando}
+            falhou={falhou.rota}
+            titulo="Minhas Rotas"
+            legenda="A próxima da sua agenda"
+          />
+        </div>
+
+        <div>
+          <PainelEventos />
+        </div>
+      </div>
+
+      <FaixaMarca />
     </section>
   );
 }

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Icone } from './Icone';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNotificacoes } from '@/contexts/NotificacoesContext';
 import { useToast } from '@/contexts/ToastContext';
 import { caminhoDaSecaoLegada, itemPorCaminho } from '@/navegacao';
-import * as notifApi from '@/services/notificacoes';
 import type { Notificacao } from '@/services/notificacoes';
 import { fQuando } from '@/utils/formato';
 
@@ -36,35 +36,19 @@ const ICONE_NOTIF: Record<string, string> = {
   cadastro_inativo: '⚠️',
 };
 
-const INTERVALO_RECARGA = 60_000;
-
 export function SinoNotificacoes() {
-  const { usuario, pode } = useAuth();
+  const { pode } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
+  const { lista, naoLidas, recarregar, marcarLidas } = useNotificacoes();
   const [aberto, setAberto] = useState(false);
-  const [naoLidas, setNaoLidas] = useState(0);
-  const [lista, setLista] = useState<Notificacao[] | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
 
-  const carregar = useCallback(async () => {
-    if (!usuario) return;
-    try {
-      const { nao_lidas, notificacoes } = await notifApi.listar();
-      setNaoLidas(nao_lidas);
-      setLista(notificacoes);
-    } catch {
-      // Falhar em buscar notificação nunca pode atrapalhar o resto da tela.
-    }
-  }, [usuario]);
-
-  // Carrega ao entrar e reconfere de tempos em tempos.
-  useEffect(() => {
-    void carregar();
-    const t = setInterval(() => void carregar(), INTERVALO_RECARGA);
-    return () => clearInterval(t);
-  }, [carregar]);
+  // A busca e o timer de 60s vivem no ProvedorNotificacoes: o sino, o
+  // contador do menu e o painel de eventos leem a MESMA lista, em vez de
+  // cada um pedir a sua a cada minuto.
+  const carregar = recarregar;
 
   // Fecha ao clicar fora — senão o painel fica preso na tela.
   useEffect(() => {
@@ -84,7 +68,7 @@ export function SinoNotificacoes() {
 
   async function abrirNotificacao(n: Notificacao) {
     try {
-      await notifApi.marcarLidas([n.id]);
+      await marcarLidas([n.id]);
     } catch {
       /* marcar como lida não pode impedir a navegação */
     }
@@ -102,8 +86,7 @@ export function SinoNotificacoes() {
 
   async function marcarTodas() {
     try {
-      await notifApi.marcarLidas();
-      void carregar();
+      await marcarLidas();
     } catch (e) {
       toast('erro', e instanceof Error ? e.message : 'Não consegui marcar como lidas.');
     }

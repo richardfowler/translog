@@ -63,3 +63,19 @@ export function alertaCnh(validade: string | null | undefined): { cor: 'verm' | 
   if (dias <= 30) return { cor: 'lar', texto: `⚠️ CNH ${dias}d` };
   return null;
 }
+
+/**
+ * O nome do perfil por extenso, para a topbar.
+ *
+ * São os mesmos rótulos de `NOMES_PERFIL` em backend/lib/permissoes.js —
+ * copiados de lá, palavra por palavra, para a tela não inventar um vocabulário
+ * paralelo ao do servidor.
+ */
+const PERFIS: Record<string, string> = {
+  admin: 'Administrador',
+  colaborador: 'Colaborador',
+  operador: 'Operador',
+  motorista: 'Motorista',
+};
+
+export const lPerfil = (p: string | undefined): string => (p ? PERFIS[p] ?? p : '');

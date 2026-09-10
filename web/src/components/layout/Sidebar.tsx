@@ -1,19 +1,20 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 
 import { Icone } from './Icone';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNotificacoes } from '@/contexts/NotificacoesContext';
 import { menuDoUsuario } from '@/navegacao';
 
 /**
- * Menu lateral. Mesmo markup e mesmas classes do `<nav class="sidebar">` do
- * HTML antigo, então o CSS de legado.css continua valendo sem ajuste.
+ * Menu lateral.
  *
- * Duas mudanças de arquitetura, nenhuma de comportamento:
- * - os itens vêm da lista em navegacao.ts, já filtrados por perfil e
- *   permissão, em vez de estarem escritos no HTML com `.admin-only` /
- *   `.motorista-only` e escondidos por JavaScript depois;
- * - o item ativo é decidido pelo NavLink olhando a URL, e não comparando o
- *   texto do atributo onclick como fazia o `ir()`.
+ * Os itens vêm de `menuDoUsuario()`, já filtrados por perfil e permissão —
+ * esta tela NÃO recria essa regra. Esconder um item nunca protegeu nada de
+ * qualquer forma: quem bloqueia é o middleware `exigir()` em cada rota.
+ *
+ * O contador ao lado do item conta notificações não lidas daquela seção. É
+ * dado real, vindo do mesmo `/notificacoes` que alimenta o sino, e por isso
+ * um item sem pendência simplesmente não ganha contador.
  */
 
 const LOGO = '/img/logo-nexway-claro.png';
@@ -26,35 +27,63 @@ interface SidebarProps {
 
 export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
   const { ehMotorista, pode } = useAuth();
+  const { porCaminho } = useNotificacoes();
+  const navigate = useNavigate();
   const itens = menuDoUsuario(ehMotorista, pode);
 
   return (
     <>
       <nav className={`sidebar${aberto ? ' aberto' : ''}`}>
-        {/* O arquivo do logo já É o lockup completo, com a palavra "imediato
-            nexway" desenhada dentro dele. O <div class="sidebar-nome"> que
-            ficava ao lado repetia a marca em texto e disputava os 182px que
-            sobravam da coluna: as duas linhas viravam quatro, espremidas.
-            Ficou só o descritor, embaixo e na largura inteira. */}
         <div className="sidebar-logo">
+          {/* O arquivo do logo já É o lockup completo, com a palavra
+              "imediato nexway" desenhada dentro. Por isso o bloco abaixo diz
+              "Nexway" e não repete a marca inteira em texto. */}
           <img src={LOGO} alt="imediato nexway" className="sidebar-logo-img" />
-          <div className="sidebar-sub">Sistema de Logística</div>
+
+          <button
+            type="button"
+            className="marca-bloco"
+            onClick={() => {
+              aoFechar();
+              navigate('/');
+            }}
+            aria-label="Ir para o Dashboard"
+          >
+            <span className="marca-txt">
+              <span className="marca-nome">Nexway</span>
+              <span className="marca-sub">Sistema de Logística</span>
+            </span>
+            <span className="marca-seta" aria-hidden="true">
+              <Icone nome="chevron-right" tamanho={15} />
+            </span>
+          </button>
         </div>
 
         <ul className="menu">
-          {itens.map((item) => (
-            <li key={item.caminho}>
-              <NavLink
-                to={item.caminho}
-                end={item.caminho === '/'}
-                className={({ isActive }) => `mi${isActive ? ' ativo' : ''}`}
-                onClick={aoFechar}
-              >
-                <Icone nome={item.icone} />
-                {item.rotulo}
-              </NavLink>
-            </li>
-          ))}
+          {itens.map((item) => {
+            const pendentes = porCaminho[item.caminho] ?? 0;
+            return (
+              <li key={item.caminho}>
+                <NavLink
+                  to={item.caminho}
+                  end={item.caminho === '/'}
+                  className={({ isActive }) => `mi${isActive ? ' ativo' : ''}`}
+                  onClick={aoFechar}
+                >
+                  <Icone nome={item.icone} />
+                  {item.rotulo}
+                  {pendentes > 0 && (
+                    <span
+                      className="mi-contador"
+                      aria-label={`${pendentes} não lida(s)`}
+                    >
+                      {pendentes > 9 ? '9+' : pendentes}
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            );
+          })}
 
           {/* Último item do menu para os dois perfis, como no original. Não é
               uma tela: abre o tutorial guiado por cima do que estiver aberto. */}
@@ -80,6 +109,32 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
             </a>
           </li>
         </ul>
+
+        {/* Suporte. O destino é a tela de Feedbacks, que é por onde o
+            atendimento realmente acontece hoje — não um chat que não existe.
+            O motorista abre "Dúvidas", que é a dele. */}
+        <div className="sidebar-suporte">
+          <div className="suporte-topo">
+            <span className="suporte-ic" aria-hidden="true">
+              <Icone nome="help-circle" tamanho={17} />
+            </span>
+            <span>
+              <span className="suporte-titulo">Precisa de ajuda?</span>
+              <span className="suporte-sub">Fale com a gente por aqui.</span>
+            </span>
+          </div>
+          <button
+            type="button"
+            className="suporte-botao"
+            onClick={() => {
+              aoFechar();
+              navigate(ehMotorista ? '/duvidas' : '/feedbacks');
+            }}
+          >
+            Suporte
+            <Icone nome="chevron-right" tamanho={15} />
+          </button>
+        </div>
 
         <div className="sidebar-footer">TransLog v3 · imediato nexway</div>
       </nav>

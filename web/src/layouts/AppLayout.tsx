@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar } from '@/components/layout/Topbar';
 import { Modal } from '@/components/ui/Modal';
 import { useAuth } from '@/contexts/AuthContext';
+import { ProvedorNotificacoes } from '@/contexts/NotificacoesContext';
 import { itemPorCaminho } from '@/navegacao';
 import { Tutorial } from '@/pages/tutorial/Tutorial';
 
@@ -40,7 +41,7 @@ export function AppLayout() {
   const titulo = itemPorCaminho(pathname)?.titulo ?? '';
 
   return (
-    <>
+    <ProvedorNotificacoes>
       <Topbar
         titulo={titulo}
         aoAlternarMenu={() => setMenuAberto((v) => !v)}
@@ -93,6 +94,6 @@ export function AppLayout() {
           </button>
         </div>
       </Modal>
-    </>
+    </ProvedorNotificacoes>
   );
 }

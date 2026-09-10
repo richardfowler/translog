@@ -1,0 +1,545 @@
+/* ══════════════════════════════════════════════════════════════════════
+   A casca do produto — sidebar e topbar, no desenho da referência.
+
+   Sobrepõe as regras de `.sidebar`, `.mi` e `.topbar` do legado.css. O
+   legado segue intocado como referência do sistema Vanilla; quem manda na
+   tela é esta folha.
+
+   Nenhuma cor nova: tudo sai dos tokens. Onde a referência pede um tom que
+   não existe na paleta, o valor é derivado por opacidade do token — nunca
+   um hexadecimal inventado.
+   ══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --sidebar: 256px;
+  --topbar: 72px;
+  --raio-pilula: 12px;
+  /* O fundo da topbar e da sidebar. Existe como token porque o anel do
+     contador do sino precisa da MESMA cor para parecer recortado, e no tema
+     escuro ela deixa de ser o azul da marca. */
+  --casca-fundo: var(--brand-blue);
+}
+
+/* ══ SIDEBAR ══════════════════════════════════════════════════════════ */
+
+.sidebar {
+  width: var(--sidebar);
+  padding: 0 12px 16px;
+  gap: 0;
+}
+
+/* ── Marca ─────────────────────────────────────────────────────────────
+   Dois blocos: o lockup em cima, e abaixo o nome curto da operação com o
+   descritor. O botão de seta à direita existe na referência como affordance
+   de trocar de contexto; aqui ele leva ao Dashboard, que é o contexto raiz —
+   um botão que não faz nada seria pior que botão nenhum. */
+
+.sidebar-logo {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding: 22px 8px 14px;
+  border-bottom: none;
+}
+
+.sidebar-logo-img { height: 30px; }
+
+.marca-bloco {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 8px;
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--tr-rapida);
+}
+
+.marca-bloco:hover { background: rgba(255, 255, 255, .06); }
+.marca-bloco:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
+
+.marca-txt { flex: 1; min-width: 0; }
+
+.marca-nome {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+}
+
+.marca-sub {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, .55);
+  margin-top: 1px;
+}
+
+.marca-seta {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .08);
+  color: rgba(255, 255, 255, .8);
+}
+
+/* ── Itens ─────────────────────────────────────────────────────────────
+   A faixa de 3px à esquerda do legado sai; entra a pílula. O ativo é
+   preenchimento verde com branco por cima — e por isso usa o verde de
+   PREENCHER (--verde-fundo), não o de escrever. */
+
+.menu {
+  padding: 14px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu li { list-style: none; }
+
+.mi {
+  gap: 12px;
+  padding: 11px 12px;
+  border-left: none;
+  border-radius: var(--raio-pilula);
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .74);
+  position: relative;
+  transition:
+    background var(--tr-rapida),
+    color var(--tr-rapida),
+    transform var(--tr-rapida);
+}
+
+.mi:hover {
+  padding-left: 12px;
+  background: rgba(255, 255, 255, .07);
+  color: #fff;
+}
+
+.mi:active { transform: scale(.985); }
+
+.mi .ic,
+.mi svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.9;
+  flex-shrink: 0;
+}
+
+.mi.ativo {
+  background: linear-gradient(96deg, var(--verde-fundo), #0A8F63);
+  color: #fff;
+  font-weight: 600;
+  border-left-color: transparent;
+  box-shadow: 0 6px 18px -8px rgba(4, 120, 87, .9);
+}
+
+/* O indicador lateral que a referência mostra dentro da pílula. */
+.mi.ativo::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .9);
+}
+
+/* ── Contador no item ──────────────────────────────────────────────────
+   Conta notificações NÃO LIDAS daquela seção — é dado real de
+   /notificacoes, agrupado por `secao`. Um item sem notificação não ganha
+   contador, em vez de ganhar um zero. */
+
+.mi-contador {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--verm-fundo);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.mi.ativo .mi-contador {
+  background: rgba(255, 255, 255, .25);
+}
+
+/* ── Suporte ───────────────────────────────────────────────────────────
+   O cartão do rodapé da referência. */
+
+.sidebar-suporte {
+  margin: 14px 4px 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .1);
+  background: rgba(255, 255, 255, .04);
+}
+
+.suporte-topo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.suporte-ic {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--verde-dim);
+  color: var(--brand-green-light);
+}
+
+.suporte-titulo {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.suporte-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, .55);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.suporte-botao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(96deg, var(--verde-fundo), #0A8F63);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--tr-rapida), box-shadow var(--tr-media);
+  text-decoration: none;
+}
+
+.suporte-botao:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -8px rgba(4, 120, 87, .95);
+}
+
+.suporte-botao:active { transform: translateY(0) scale(.985); }
+.suporte-botao:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
+
+.sidebar-footer {
+  border-top: none;
+  padding: 14px 8px 0;
+  font-size: 10.5px;
+  /* .38 dava 3,56:1 sobre o azul da casca — reprova o AA. .56 dá 5,7:1.
+     A linha é discreta por hierarquia, não por ser difícil de ler. */
+  color: rgba(255, 255, 255, .56);
+}
+
+/* ══ TOPBAR ═══════════════════════════════════════════════════════════ */
+
+.topbar {
+  height: var(--topbar);
+  gap: 18px;
+  padding: 0 22px;
+}
+
+@media (min-width: 1024px) {
+  .topbar { padding-left: calc(var(--sidebar) + 22px); }
+  .main   { margin-left: var(--sidebar); }
+}
+
+/* No desktop o título da tela sai da topbar: a referência dá esse espaço
+   para a busca, e o título já é dito pelo item ativo do menu e pelo
+   cabeçalho da própria página. No celular ele volta, porque lá o menu está
+   fechado e não há outra pista de onde a pessoa está. */
+@media (min-width: 1024px) {
+  .topbar-titulo { display: none; }
+  .topbar-logo   { display: none; }
+}
+
+/* ── Busca ─────────────────────────────────────────────────────────────
+   Busca real: consulta motoristas por nome, CPF e telefone em
+   `GET /motoristas?busca=`, que já existe e já respeita a matriz de
+   permissão e o mascaramento de documento. Não aparece para quem não tem
+   o recurso `motoristas` — botão de busca que não busca é pior que nada. */
+
+.busca-global {
+  position: relative;
+  flex: 1;
+  max-width: 470px;
+}
+
+.busca-global-campo {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px 0 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  font-family: var(--font);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color var(--tr-rapida), background var(--tr-rapida);
+}
+
+.busca-global-campo::placeholder { color: rgba(255, 255, 255, .45); }
+
+.busca-global-campo:hover { border-color: rgba(255, 255, 255, .22); }
+
+.busca-global-campo:focus {
+  border-color: var(--brand-green-light);
+  background: rgba(255, 255, 255, .09);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, .18);
+}
+
+.busca-global-ic {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: rgba(255, 255, 255, .5);
+  pointer-events: none;
+  display: flex;
+}
+
+/* Resultados */
+
+.busca-resultados {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  z-index: 300;
+  max-height: 380px;
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--elev-3);
+  padding: 6px;
+}
+
+.busca-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: var(--txt);
+  transition: background var(--tr-rapida);
+}
+
+.busca-item:hover,
+.busca-item:focus-visible { background: var(--hover); outline: none; }
+
+.busca-item-nome { font-size: 13.5px; font-weight: 600; }
+
+.busca-item-sub {
+  font-size: 11.5px;
+  color: var(--txt-sec);
+  font-variant-numeric: tabular-nums;
+}
+
+.busca-vazio,
+.busca-carregando {
+  padding: 14px 12px;
+  font-size: 13px;
+  color: var(--txt-muted);
+  text-align: center;
+}
+
+/* ── Perfil ────────────────────────────────────────────────────────────
+   Avatar + nome + papel, como na referência. O papel vem do perfil real do
+   usuário, traduzido pelos mesmos rótulos que o backend usa. */
+
+.perfil-trigger {
+  gap: 10px;
+  padding: 5px 10px 5px 6px;
+  border-radius: var(--raio-pilula);
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+
+.perfil-trigger:hover { background: rgba(255, 255, 255, .12); }
+
+.perfil-txt { display: none; }
+
+@media (min-width: 640px) {
+  .perfil-txt { display: block; line-height: 1.2; }
+}
+
+.perfil-nome {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.perfil-papel {
+  font-size: 11px;
+  color: rgba(255, 255, 255, .55);
+}
+
+.perfil-seta { color: rgba(255, 255, 255, .5); flex-shrink: 0; display: flex; }
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(140deg, var(--brand-green-light), var(--verde-fundo));
+  border: none;
+  font-size: 14px;
+}
+
+/* Sino e sair, no mesmo tamanho e raio do botão de tema, para os três
+   ficarem uma família em vez de três controles avulsos. */
+.sino,
+.btn-sair {
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-shrink: 0;
+  transition: background var(--tr-rapida), border-color var(--tr-rapida);
+}
+
+.sino { width: 34px; }
+.btn-sair { padding: 0 12px; font-size: 12.5px; font-weight: 500; }
+
+.sino:hover,
+.btn-sair:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); }
+
+.btn-sair-txt { display: none; }
+@media (min-width: 900px) { .btn-sair-txt { display: inline; } }
+
+/* O contador do sino ganha o anel do fundo da topbar, para não encostar no
+   ícone. `--brand-blue` é o mesmo azul nos dois temas. */
+.sino-contador { border: 2px solid var(--casca-fundo); }
+
+@media (prefers-reduced-motion: reduce) {
+  .mi:hover,
+  .mi:active,
+  .suporte-botao:hover,
+  .suporte-botao:active { transform: none; }
+}
+
+/* ── Correção de fluxo ─────────────────────────────────────────────────
+   Estes rótulos são <span> dentro de <span>, e span é inline: sem isto o
+   título e o subtítulo saem colados na mesma linha ("NexwaySistema de
+   Logística"). São <span> e não <div> de propósito — vários deles vivem
+   dentro de <button>, e <div> dentro de botão é markup inválido. */
+.marca-nome,
+.marca-sub,
+.perfil-nome,
+.perfil-papel,
+.suporte-titulo,
+.suporte-sub,
+.busca-item-nome,
+.busca-item-sub { display: block; }
+
+.busca-item-txt { flex: 1; min-width: 0; }
+.suporte-topo > span:last-child { flex: 1; min-width: 0; }
+
+/* ── A topbar no celular ───────────────────────────────────────────────
+   Medido: em 375px de largura a barra pedia 486px e a página inteira passava
+   a rolar de lado. Somando os filhos — logo, título, tema, sino, perfil,
+   sair e os vãos — não cabia, e nada encolhia porque todos eram
+   `flex-shrink: 0` ou tinham conteúdo rígido.
+
+   O conserto não é esconder controle: é deixar o título ceder espaço (ele é
+   o único elemento elástico ali) e apertar o que é folga. */
+
+.btn-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--tr-rapida);
+}
+
+.btn-menu:hover { background: rgba(255, 255, 255, .14); }
+.btn-menu:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
+
+@media (min-width: 1024px) { .btn-menu { display: none; } }
+
+@media (max-width: 1023px) {
+  /* O lockup sai; quem abre o menu é o botão. */
+  .topbar-logo { display: none; }
+}
+
+@media (max-width: 639px) {
+  .topbar { gap: 10px; padding: 0 14px; }
+
+  /* O único que pode ceder. `min-width: 0` é o que permite a um filho de
+     flex encolher abaixo do próprio conteúdo — sem ele, o overflow
+     continua mesmo com o ellipsis. */
+  .topbar-titulo {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+
+  .topbar-right { gap: 7px; }
+  .perfil-trigger { padding: 4px; }
+  .perfil-seta { display: none; }
+  .btn-sair { padding: 0 9px; }
+}
+
+/* A busca é uma affordance de desktop: no celular ela tomaria a barra
+   inteira e ainda assim ficaria estreita demais para ler resultado. Volta
+   quando a sidebar for fixa, junto com o espaço que ela precisa. */
+@media (max-width: 1023px) {
+  .busca-global { display: none; }
+}
