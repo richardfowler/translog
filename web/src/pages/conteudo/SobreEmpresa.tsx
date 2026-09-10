@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Icone, type NomeIcone } from '@/components/layout/Icone';
 import { ConteudoTimeline } from '@/components/ConteudoTimeline';
-import { Lightbox } from '@/components/ui/Lightbox';
+import { Contador } from '@/components/ui/Contador';
+import { Lightbox, type FotoGaleria } from '@/components/ui/Lightbox';
 import { SlideStory, type CenaSlide } from '@/components/ui/SlideStory';
 import { useAnimacoesSobreEmpresa, useParalaxeDecorativa } from '@/hooks/useAnimacaoScroll';
 import * as operacoesApi from '@/services/operacoes';
@@ -46,6 +47,16 @@ const FOTOS_PREMIO = [
 const ICONES_VALORES: NomeIcone[] = [
   'heart-pulse', 'users', 'sparkles', 'trending-up', 'scale',
   'feather', 'lightbulb', 'shield-check', 'leaf',
+];
+
+/**
+ * As oito fotos da página numa lista só — as três do prêmio e as cinco da
+ * galeria. É ela que o Lightbox recebe: clicando em qualquer uma, dá para
+ * percorrer todas com as setas em vez de fechar e abrir oito vezes.
+ */
+const TODAS_AS_FOTOS: FotoGaleria[] = [
+  ...FOTOS_PREMIO,
+  ...GALERIA.map((f) => ({ src: `/img/empresa/${f.src}.jpg`, alt: f.alt })),
 ];
 
 export function SobreEmpresa() {
@@ -117,17 +128,26 @@ export function SobreEmpresa() {
         <Identidade dados={dados} />
       )}
 
-      <Lightbox src={ampliada} aoFechar={() => setAmpliada(null)} />
+      <Lightbox src={ampliada} galeria={TODAS_AS_FOTOS} aoFechar={() => setAmpliada(null)} />
     </section>
   );
 }
 
+/**
+ * Os quatro números que resumem a empresa. Conteúdo fixo, como o prêmio e a
+ * galeria — está escrito aqui, não vem da API.
+ *
+ * Passaram a contar de zero ao entrarem na tela: são o primeiro bloco depois
+ * do carrossel e antes valiam tanto quanto uma legenda.
+ */
 function Selos() {
   return (
     <div className="empresa-selos">
       <div className="empresa-selo">
         <img src="/img/empresa/selo-46-anos.jpg" alt="46 anos" />
-        <div className="empresa-selo-num">46</div>
+        <div className="empresa-selo-num">
+          <Contador alvo={46} />
+        </div>
         <div className="empresa-selo-txt">Anos de história</div>
       </div>
       <div className="empresa-selo">
@@ -135,21 +155,27 @@ function Selos() {
           src="/img/empresa/selo-lugar-incrivel-2025.jpg"
           alt="Selo Lugar Incrível para Trabalhar 2025"
         />
-        <div className="empresa-selo-num">TOP 3</div>
+        <div className="empresa-selo-num">
+          <Contador alvo={3} prefixo="TOP " />
+        </div>
         <div className="empresa-selo-txt">Lugar incrível pra trabalhar · 2025</div>
       </div>
       <div className="empresa-selo">
         <div className="valor-card-ic selo-ic">
           <Icone nome="map-pin" tamanho={26} />
         </div>
-        <div className="empresa-selo-num">14</div>
+        <div className="empresa-selo-num">
+          <Contador alvo={14} />
+        </div>
         <div className="empresa-selo-txt">Regiões atendidas · Last</div>
       </div>
       <div className="empresa-selo">
         <div className="valor-card-ic selo-ic">
           <Icone nome="truck" tamanho={26} />
         </div>
-        <div className="empresa-selo-num">2</div>
+        <div className="empresa-selo-num">
+          <Contador alvo={2} />
+        </div>
         <div className="empresa-selo-txt">Operações · Last e First</div>
       </div>
     </div>
@@ -159,7 +185,9 @@ function Selos() {
 function PremioMeli({ aoAmpliar }: { aoAmpliar: (src: string) => void }) {
   return (
     <div className="premio-bloco">
-      <div className="premio-selo">🏆 Melhores do Ano do Mercado Livre</div>
+      <div className="premio-selo">
+        <Icone nome="trophy" tamanho={14} /> Melhores do Ano do Mercado Livre
+      </div>
       <h3 className="premio-titulo">
         A melhor transportadora <span>First Mile</span> do Brasil
       </h3>
