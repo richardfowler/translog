@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { Tag } from '@/components/ui/Estado';
 import type { HubFirst } from '@/services/operacoes';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * A malha do First: as regiões atendidas, agrupadas por estado.
@@ -54,10 +55,10 @@ export function ListaHubs({
       {grupos.map(([uf, lista]) => (
         <div className="hub-uf" key={uf}>
           <div className="hub-uf-h">
-            <span className="hub-uf-sigla">{uf === 'GERAL' ? '🌐' : uf}</span>
+            <span className="hub-uf-sigla">{uf === 'GERAL' ? <Icone nome="globe" tamanho={14} /> : uf}</span>
             <span className="hub-uf-cont">{lista.length} região(ões)</span>
             <Tag cor={uf === 'MG' ? 'op-first' : undefined}>
-              {uf === 'MG' ? '📊 tabela de Minas' : '📊 tabela geral'}
+              <><Icone nome="table-2" tamanho={12} /> {uf === 'MG' ? 'tabela de Minas' : 'tabela geral'}</>
             </Tag>
           </div>
 
@@ -80,7 +81,7 @@ export function ListaHubs({
                 <div className="hub-cidade">{h.cidade_hub}</div>
                 {h.motoristas != null && (
                   <div className="hub-mot">
-                    {h.motoristas ? `👤 ${h.motoristas} motorista(s)` : 'sem motorista ainda'}
+                    {h.motoristas ? <><Icone nome="user" tamanho={12} /> {h.motoristas} motorista(s)</> : 'sem motorista ainda'}
                   </div>
                 )}
               </div>

@@ -10,6 +10,7 @@ import { moeda } from '@/utils/mascaras';
 import { AnexosFechamento } from './AnexosFechamento';
 import { ControleAjustes } from './ControleAjustes';
 import { lFechStatus, rotuloCampoAjuste } from './rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * O detalhe que o motorista confere.
@@ -111,11 +112,11 @@ export function ModalMeuFechamento({
               </div>
             </div>
 
-            {f.obs_admin && <div className="alerta texto-menor">💬 {f.obs_admin}</div>}
+            {f.obs_admin && <div className="alerta texto-menor"><Icone nome="message-square" tamanho={13} /> {f.obs_admin}</div>}
 
             {f.ajustes.length > 0 && (
               <div className="bloco margem-baixo-media">
-                <div className="bloco-titulo">⚖️ Seus ajustes</div>
+                <div className="bloco-titulo"><Icone nome="scale" /> Seus ajustes</div>
                 <div className="lista-ajustes">
                   {f.ajustes.map((a) => (
                     <div key={a.id} className={`ajuste-linha ${a.status}`}>
@@ -168,10 +169,10 @@ export function ModalMeuFechamento({
                 Fechar
               </button>
               <button type="button" className="btn outline" onClick={() => setAjustando(true)}>
-                ⚖️ Tenho uma divergência
+                <Icone nome="scale" tamanho={15} /> Tenho uma divergência
               </button>
               <button type="button" className="btn primario" onClick={() => setConfirmando(true)}>
-                ✅ Está tudo certo
+                <Icone nome="check" tamanho={15} /> Está tudo certo
               </button>
             </>
           ) : (
@@ -188,7 +189,7 @@ export function ModalMeuFechamento({
         aoConfirmar={() => void conferir()}
         titulo="Confirmar que está tudo certo?"
         texto="Você concorda com os valores deste fechamento. Depois disso ele segue para pagamento."
-        icone="✅"
+        icone="check-circle-2"
         textoOk="Confirmar"
       />
 

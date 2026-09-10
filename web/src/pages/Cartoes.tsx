@@ -128,7 +128,7 @@ function CartaoDoMotorista() {
           {ETAPAS.map((et, i) => (
             <div className="trilha-item" key={et}>
               <div className={`trilha-bola${i <= idxAtual ? ' feita' : ''}`}>
-                {i < idxAtual ? '✓' : i + 1}
+                {i < idxAtual ? <Icone nome="check" tamanho={14} /> : i + 1}
               </div>
               <div className={`trilha-rotulo${i <= idxAtual ? ' feita' : ''}${i === idxAtual ? ' atual' : ''}`}>
                 {lCartao(et)}
@@ -170,11 +170,11 @@ function CartaoDoMotorista() {
 
         {precisaConfirmar && (
           <div className="bloco bloco-convite margem-topo">
-            <div className="bloco-titulo">📬 Você recebeu o cartão?</div>
+            <div className="bloco-titulo"><Icone nome="mailbox" /> Você recebeu o cartão?</div>
 
             {fotoReprovada && cartao.cartao_foto_obs && (
               <div className="alerta erro margem-baixo">
-                ❌ <strong>Foto reprovada.</strong>
+                <Icone nome="circle-x" tamanho={15} /> <strong>Foto reprovada.</strong>
                 <br />
                 {cartao.cartao_foto_obs}
                 <br />
@@ -200,7 +200,7 @@ function CartaoDoMotorista() {
               onClick={() => void confirmarRecebimento()}
               disabled={!foto || enviando}
             >
-              {enviando ? 'Enviando…' : '✅ Confirmar recebimento'}
+              {enviando ? 'Enviando…' : <><Icone nome="check" tamanho={15} /> Confirmar recebimento</>}
             </button>
 
             {erroEnvio && <div className="alerta erro margem-topo">{erroEnvio}</div>}
@@ -292,7 +292,7 @@ function CartoesDoEscritorio() {
             <div className="card" key={m.id}>
               <div className="card-h">
                 <div>
-                  <div className="card-nome">👤 {m.nome}</div>
+                  <div className="card-nome"><Icone nome="user" tamanho={13} /> {m.nome}</div>
                   <div className="card-sub">
                     {fCpf(m.cpf)}
                     {m.telefone ? ` · ${fTel(m.telefone)}` : ''}
@@ -334,7 +334,7 @@ function CartoesDoEscritorio() {
                 </select>
 
                 <button type="button" className="tag tag-acao" onClick={() => setObservando(m)}>
-                  ✏️ Observação
+                  <Icone nome="pencil" tamanho={13} /> Observação
                 </button>
               </div>
             </div>

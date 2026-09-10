@@ -193,7 +193,7 @@ export function Login() {
   }, [tela]);
 
   function falhar(mensagem: string) {
-    setErro(`❌ ${mensagem}`);
+    setErro(mensagem);
     setTremor((t) => t + 1);
   }
 
@@ -375,7 +375,7 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
       toast('ok', `Bem-vindo, ${resp.usuario.nome}!`);
       entrar(resp);
     } catch (e) {
-      setErro(`❌ ${e instanceof Error ? e.message : 'Código inválido.'}`);
+      setErro(e instanceof Error ? e.message : 'Código inválido.');
       setCodigo('');
       refCodigo.current?.focus();
     } finally {
@@ -484,7 +484,7 @@ function FormEsqueciSenha({ voltar }: { voltar: (cpfUsado?: string) => void }) {
     setEnviando(true);
     try {
       await authApi.esqueciSenha({ cpf: cpf.trim(), telefone: tel.trim(), senha_nova: senha });
-      setOk('✅ Senha redefinida! Você já pode entrar.');
+      setOk('Senha redefinida! Você já pode entrar.');
       // Volta para o login já com o CPF preenchido, como fazia o original.
       setTimeout(() => voltar(cpf.trim()), 1200);
     } catch (e) {

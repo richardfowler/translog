@@ -656,3 +656,177 @@ button.resumo-card:active,
 }
 
 .alerta > svg { flex-shrink: 0; margin-top: 2px; }
+
+/* ── A segunda leva de ícones ──────────────────────────────────────────
+   A varredura do perfil de escritório achou 288 linhas com emoji fazendo
+   papel de ícone — as telas do motorista já estavam limpas, mas
+   Configurações, Financeiro, Feedbacks, Política e Indicações não.
+
+   Trocar o emoji por <Icone> reabre exatamente o problema do Preflight
+   descrito acima: `svg { display: block }` derruba o ícone para uma linha
+   só dele. Cada contêiner que passou a receber um ícone inline precisa,
+   portanto, virar linha flex. A lista abaixo é o resultado de percorrer as
+   trocas uma a uma, não um chute preventivo. */
+
+.card-sub,
+.comprov-obs,
+.pol-conta-t,
+.pol-conta-linha,
+.tut-dica,
+.hub-uf-sigla,
+.hub-mot,
+.premio-selo,
+.pol-capa-selo,
+.lista-como-funciona > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Os dois selos são pastilhas: `inline-flex` para continuarem do tamanho do
+   conteúdo, e não da largura toda. */
+.premio-selo,
+.pol-capa-selo { display: inline-flex; }
+
+/* A dica do tutorial é parágrafo de duas ou três linhas: o ícone alinha
+   pelo topo, como no `.alerta`. */
+.tut-dica { align-items: flex-start; }
+.tut-dica > svg { flex-shrink: 0; margin-top: 2px; color: var(--verde-txt); }
+
+.card-sub > svg,
+.comprov-obs > svg,
+.pol-conta-linha > svg,
+.premio-selo > svg,
+.pol-capa-selo > svg { flex-shrink: 0; }
+
+/* Célula de tabela não vira flex sem quebrar a coluna: o alinhamento sai
+   por `vertical-align`, com o svg de volta ao fluxo da linha. */
+.tabela-valores-op td > svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 5px;
+  color: var(--verde-txt);
+}
+
+/* ── Cor dos ícones que ganharam disco ─────────────────────────────── */
+
+/* O disco já existia com `--verde-dim` de fundo; faltava dizer a cor do
+   traço, que sem isto herdava `--txt` e ficava cinza dentro do verde. */
+.pol-regra-ic { color: var(--verde-txt); }
+
+/* Aqui o ícone fica sozinho numa linha, acima do título da etapa — o
+   `display: block` do Preflight é o comportamento certo. */
+.pol-etapa-ic { color: var(--verde-txt); line-height: 0; }
+
+/* ── O sino ────────────────────────────────────────────────────────────
+   Eram ✅ ❌ 🔍 💬 🎉 ⚠, cada um com a sua cor embutida no desenho. O
+   traço não tem cor própria, então quem diz se a notícia é boa ou ruim
+   passa a ser o par fundo/traço — os mesmos pares já medidos das tags. */
+.sino-ic.ok     { background: var(--verde-dim); color: var(--verde-txt); }
+.sino-ic.ruim   { background: var(--verm-dim);  color: var(--verm-txt); }
+.sino-ic.aviso  { background: var(--lar-dim);   color: var(--laranja-txt); }
+.sino-ic.neutro { color: var(--txt-sec); }
+
+/* ── O aviso flutuante ────────────────────────────────────────────────
+   `.toast` já é flex e alinha pelo topo; o ícone não pode encolher nem
+   centralizar num texto de duas linhas. */
+.toast-ic {
+  flex-shrink: 0;
+  line-height: 0;
+  margin-top: 1px;
+  color: var(--txt-sec);
+}
+
+.toast.ok .toast-ic   { color: var(--verde-txt); }
+.toast.erro .toast-ic { color: var(--verm-txt); }
+
+/* O olho do campo de senha: era um emoji de 16px, agora é traço. */
+.btn-eye {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+/* ── A barra de rolagem horizontal fantasma ────────────────────────────
+   Medido em Política de Valores, Treinamentos e Sobre a Empresa: o
+   documento rolava 1433px numa janela de 1394. Dois motivos, os dois
+   dentro de `section.sec`:
+
+   1. `.decor-blob-a` é decorativo e fica em `right: -60px`, ou seja
+      passando 60px da seção de propósito — e `.secao-decorada` é
+      `overflow: visible`. O borrão saía da tela e levava a barra junto.
+   2. `.troca-tela` entra com `translateX(32px)`. Durante os 400ms da
+      animação a seção fica 32px mais larga que a janela, e a barra
+      aparece e some — pior que ficar, porque o conteúdo pula.
+
+   `overflow-x: clip` recorta sem criar contêiner de rolagem: `sticky` e
+   `fixed` de dentro continuam funcionando, ao contrário do que
+   aconteceria com `hidden`. E o vertical segue `visible`, que é a única
+   combinação em que o navegador não força os dois para `auto`. */
+.sec {
+  overflow-x: clip;
+}
+
+/* ── A trilha do cartão ────────────────────────────────────────────────
+   Os números das etapas ainda por fazer usavam `--txt-muted`, que no tema
+   escuro é #74869B. Sobre `--surface` (rgb 18,32,50) isso dá 4,40:1 — a
+   quatro centésimos do mínimo, o tipo de coisa que só a medição pega.
+   `--txt-sec` é o tom de escrever secundário já medido, nos dois temas. A
+   etapa cumprida continua se distinguindo por ser verde com branco, e não
+   por ser mais legível que as outras. */
+.trilha-bola { color: var(--txt-sec); }
+
+/* ── O alerta de erro no tema claro ────────────────────────────────────
+   `.alerta.erro` escreve #C23A5C sobre o PRÓPRIO fundo tingido
+   (`--verm-dim`), não sobre o card liso: composto dá rgb(245,231,236) e o
+   par fica em 4,32:1. O tema escuro já tinha sido remedido; o claro herdou
+   a cor fixa do legado e passou batido, porque medir o vermelho sobre
+   branco dá 4,9 e parece aprovado.
+
+   Este tom dá 5,66:1 no fundo de verdade. É a mensagem de erro: é
+   exatamente o texto que não pode estar no limite. */
+:root:not([data-theme='dark']) .alerta.erro {
+  color: #AC2447;
+}
+
+/* ── O contador dentro da aba ativa ────────────────────────────────────
+   `.tab.ativo .tab-cont` é `background: rgba(255,255,255,.22)` com texto
+   branco, sobre o verde da aba ativa. O branco a 22% CLAREIA o verde para
+   rgb(59,150,124) — e aí o branco de cima fica em 3,60:1. O número de
+   pendências, que é o motivo de a aba existir, é o texto menos legível
+   dela.
+
+   O véu vira escuro em vez de claro: a pastilha recua para dentro do
+   verde e o branco sobe para 8,26:1. Vale nos dois temas, porque
+   --verde-fundo é o mesmo nos dois (branco em cima é quem manda ali, não
+   o fundo da página).  */
+.tab.ativo .tab-cont {
+  background: rgba(0, 0, 0, .25);
+}
+
+/* ── A área de toque dos links de texto ────────────────────────────────
+   `.link-verde` e `.link-cinza` são <button> sem moldura, com a aparência
+   de link. Medidos em 21px de altura: abaixo dos 24px que o WCAG 2.2 pede
+   para alvo de ponteiro.
+
+   Crescer com padding resolveria o número e estragaria o resto — eles são
+   `inline-block`, então o padding empurra a linha do parágrafo em volta.
+   A área cresce por um pseudo-elemento, que não ocupa espaço no fluxo:
+   o alvo passa de 21 para 27px de altura e nada se move.
+
+   (Um link no meio de uma frase é isento dessa regra pelo próprio WCAG,
+   justamente por causa da entrelinha. Como parte deles está em linha de
+   ações — "Esqueci minha senha", no login — e parte está no meio de um
+   texto corrido, a folga vale para os dois e não atrapalha nenhum.) */
+.link-verde,
+.link-cinza {
+  position: relative;
+}
+
+.link-verde::after,
+.link-cinza::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}

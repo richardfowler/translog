@@ -112,7 +112,7 @@ export function DescontosAdmin({
               <div className="card-h">
                 <div>
                   <div className="card-nome">
-                    {ICONE_DESCONTO[d.tipo] || '💸'} {d.motorista_nome}
+                    <Icone nome={ICONE_DESCONTO[d.tipo] ?? 'wallet'} tamanho={13} /> {d.motorista_nome}
                   </div>
                   <div className="card-sub">{d.descricao}</div>
                 </div>
@@ -122,10 +122,10 @@ export function DescontosAdmin({
                 </div>
               </div>
               <div className="card-meta">
-                <Tag>📅 {fData(d.data_ref)}</Tag>
-                {d.quinzena && <Tag>🗓️ {d.quinzena}</Tag>}
+                <Tag><Icone nome="calendar-days" tamanho={12} /> {fData(d.data_ref)}</Tag>
+                {d.quinzena && <Tag><Icone nome="calendar-days" tamanho={12} /> {d.quinzena}</Tag>}
                 <Tag>{rotuloDesconto(d.tipo)}</Tag>
-                {d.criado_por_nome && <Tag>👤 {d.criado_por_nome}</Tag>}
+                {d.criado_por_nome && <Tag><Icone nome="user" tamanho={12} /> {d.criado_por_nome}</Tag>}
               </div>
               {d.contestacao && (
                 <div className="ajuste-obs margem-topo-menor">
@@ -144,7 +144,7 @@ export function DescontosAdmin({
                     className="btn primario sm"
                     onClick={() => setRespondendo(d)}
                   >
-                    💬 Responder
+                    <Icone nome="message-square" tamanho={15} /> Responder
                   </button>
                 )}
                 {d.status !== 'cancelado' && (
@@ -153,7 +153,7 @@ export function DescontosAdmin({
                     className="btn ghost sm"
                     onClick={() => setCancelando(d.id)}
                   >
-                    🗑️ Cancelar
+                    <Icone nome="ban" tamanho={15} /> Cancelar
                   </button>
                 )}
               </div>
@@ -179,7 +179,7 @@ export function DescontosAdmin({
         }}
         titulo="Cancelar este desconto?"
         texto="Ele deixa de valer e o motorista é avisado."
-        icone="🗑️"
+        icone="ban"
         textoOk="Cancelar desconto"
         perigo
       />

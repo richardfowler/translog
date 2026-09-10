@@ -1,5 +1,7 @@
 import { useState, type InputHTMLAttributes, type Ref } from 'react';
 
+import { Icone } from '@/components/layout/Icone';
+
 /**
  * Campo de senha com o olhinho de mostrar/esconder.
  *
@@ -26,7 +28,9 @@ export function CampoSenha({ className = '', ref, ...rest }: CampoSenhaProps) {
         // O botão não deve roubar o foco do campo ao ser clicado.
         tabIndex={-1}
       >
-        👁
+        {/* Era o emoji 👁, que ficava do mesmo tamanho em qualquer estado. O
+            olho cortado diz sozinho que a senha está à mostra. */}
+        <Icone nome={visivel ? 'eye-off' : 'eye'} tamanho={17} />
       </button>
     </div>
   );

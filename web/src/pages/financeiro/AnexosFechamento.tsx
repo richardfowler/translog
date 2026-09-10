@@ -10,6 +10,7 @@ import type { AnexoFechamento, FechamentoDetalhe, TipoAnexo } from '@/services/f
 import type { ArquivoPreparado } from '@/utils/arquivos';
 import { fDataHora } from '@/utils/formato';
 import { ICONE_ANEXO, ROTULO_ANEXO, TIPOS_ANEXO } from './rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Comprovantes: a prova fica junto do valor discutido.
@@ -84,7 +85,7 @@ export function AnexosFechamento({
   return (
     <div className="bloco margem-topo-media">
       <div className="bloco-titulo">
-        📎 Comprovantes{anexos.length ? <span> ({anexos.length})</span> : null}
+        <Icone nome="paperclip" tamanho={15} /> Comprovantes{anexos.length ? <span> ({anexos.length})</span> : null}
       </div>
       <p className="texto-secundario texto-menor margem-baixo-curta">
         {souMotorista
@@ -111,7 +112,7 @@ export function AnexosFechamento({
       {podeAnexar && (
         <div className="card-acoes margem-topo-media">
           <button type="button" className="btn outline sm" onClick={() => setAnexando(true)}>
-            📎 Anexar comprovante
+            <Icone nome="paperclip" tamanho={15} /> Anexar comprovante
           </button>
         </div>
       )}
@@ -131,7 +132,7 @@ export function AnexosFechamento({
         }}
         titulo="Remover este comprovante?"
         texto="Ele sai do fechamento e quem for analisar não vai mais vê-lo."
-        icone="🗑️"
+        icone="trash-2"
         textoOk="Remover"
         perigo
       />
@@ -152,7 +153,7 @@ function LinhaAnexo({
 }) {
   return (
     <div className="anexo-item">
-      <div className="anexo-ic">{ICONE_ANEXO[anexo.tipo] || '📎'}</div>
+      <div className="anexo-ic"><Icone nome={ICONE_ANEXO[anexo.tipo] ?? 'paperclip'} tamanho={16} /></div>
       <div className="anexo-txt">
         <div className="anexo-nome">
           {anexo.descricao || anexo.nome_arquivo || ROTULO_ANEXO[anexo.tipo] || 'Comprovante'}
@@ -165,11 +166,16 @@ function LinhaAnexo({
       </div>
       <div className="anexo-acoes">
         <button type="button" className="btn ghost sm" onClick={aoVer}>
-          👁️ Ver
+          <Icone nome="eye" tamanho={14} /> Ver
         </button>
         {podeRemover && (
-          <button type="button" className="btn ghost sm" onClick={aoRemover}>
-            🗑️
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={aoRemover}
+            aria-label="Remover comprovante"
+          >
+            <Icone nome="trash-2" tamanho={14} />
           </button>
         )}
       </div>

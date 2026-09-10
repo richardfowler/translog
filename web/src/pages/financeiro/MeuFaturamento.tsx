@@ -55,13 +55,13 @@ export function MeuFaturamento() {
 
       {aguardando > 0 && (
         <div className="alerta margem-baixo-media">
-          📥 Você tem <strong>{aguardando} fechamento(s)</strong> aguardando a sua conferência. Abra,
+          <Icone nome="mailbox" tamanho={15} /> Você tem <strong>{aguardando} fechamento(s)</strong> aguardando a sua conferência. Abra,
           confira as rotas e confirme — ou aponte o que está diferente.
         </div>
       )}
 
       <div className="bloco">
-        <div className="bloco-titulo">🧾 Fechamentos recebidos</div>
+        <div className="bloco-titulo"><Icone nome="receipt" /> Fechamentos recebidos</div>
         <div className="cards">
           {erro ? (
             <div className="alerta erro">{erro}</div>
@@ -84,7 +84,7 @@ export function MeuFaturamento() {
       <MeusDescontos />
 
       <div className="bloco">
-        <div className="bloco-titulo">📄 Espelhos de Pagamento</div>
+        <div className="bloco-titulo"><Icone nome="file-text" /> Espelhos de Pagamento</div>
         <Espelhos />
       </div>
 
@@ -109,7 +109,7 @@ function CardFechamento({ f, aoAbrir }: { f: FechamentoDoMotorista; aoAbrir: () 
     >
       <div className="card-h">
         <div>
-          <div className="card-nome">🧾 {f.quinzena || f.mes_ref}</div>
+          <div className="card-nome"><Icone nome="receipt" tamanho={13} /> {f.quinzena || f.mes_ref}</div>
           <div className="card-sub">
             {f.periodo_inicio
               ? `${fData(f.periodo_inicio)} a ${fData(f.periodo_fim)}`
@@ -124,9 +124,9 @@ function CardFechamento({ f, aoAbrir }: { f: FechamentoDoMotorista; aoAbrir: () 
       </div>
       <div className="card-meta">
         {f.status === 'enviado' && <Tag cor="lar">⏳ Aguardando você conferir</Tag>}
-        {f.ajustes_abertos > 0 && <Tag cor="verm">⚖️ {f.ajustes_abertos} ajuste(s) em aberto</Tag>}
-        {f.pago_em && <Tag cor="lima">💰 Pago em {fData(f.pago_em)}</Tag>}
-        {f.enviado_em && <Tag>📤 Recebido em {fData(f.enviado_em)}</Tag>}
+        {f.ajustes_abertos > 0 && <Tag cor="verm"><Icone nome="scale" tamanho={12} /> {f.ajustes_abertos} ajuste(s) em aberto</Tag>}
+        {f.pago_em && <Tag cor="lima"><Icone nome="banknote" tamanho={12} /> Pago em {fData(f.pago_em)}</Tag>}
+        {f.enviado_em && <Tag><Icone nome="send" tamanho={12} /> Recebido em {fData(f.enviado_em)}</Tag>}
       </div>
     </div>
   );
@@ -187,7 +187,7 @@ function MeusDescontos() {
   return (
     <div className="bloco">
       <div className="bloco-cabecalho">
-        <div className="bloco-titulo sem-margem">💸 Descontos</div>
+        <div className="bloco-titulo sem-margem"><Icone nome="wallet" /> Descontos</div>
         <div className="fech-total">
           <div className="fech-total-r">Total descontado</div>
           <div className="fech-total-v vermelho">{moeda(total)}</div>
@@ -203,14 +203,14 @@ function MeusDescontos() {
         ) : lista === null ? (
           <p className="texto-secundario">Carregando…</p>
         ) : lista.length === 0 ? (
-          <p className="texto-secundario">Nenhum desconto lançado. 👍</p>
+          <p className="texto-secundario">Nenhum desconto lançado.</p>
         ) : (
           lista.map((d) => (
             <div key={d.id} className="card">
               <div className="card-h">
                 <div>
                   <div className="card-nome">
-                    {ICONE_DESCONTO[d.tipo] || '💸'} {rotuloDesconto(d.tipo)}
+                    <Icone nome={ICONE_DESCONTO[d.tipo] ?? 'wallet'} tamanho={13} /> {rotuloDesconto(d.tipo)}
                   </div>
                   <div className="card-sub">{d.descricao}</div>
                 </div>
@@ -220,15 +220,15 @@ function MeusDescontos() {
                 </div>
               </div>
               <div className="card-meta">
-                <Tag>📅 {fData(d.data_ref)}</Tag>
-                {d.quinzena && <Tag>🗓️ {d.quinzena}</Tag>}
+                <Tag><Icone nome="calendar-days" tamanho={12} /> {fData(d.data_ref)}</Tag>
+                {d.quinzena && <Tag><Icone nome="calendar-days" tamanho={12} /> {d.quinzena}</Tag>}
                 {d.tem_comprovante && (
                   <button
                     type="button"
                     className="tag tag-acao"
                     onClick={() => void verComprovante(d.id)}
                   >
-                    📎 Comprovante
+                    <Icone nome="paperclip" tamanho={14} /> Comprovante
                   </button>
                 )}
               </div>
@@ -250,7 +250,7 @@ function MeusDescontos() {
                     className="btn ghost sm"
                     onClick={() => setContestando(d)}
                   >
-                    ⚖️ Não concordo
+                    <Icone nome="scale" tamanho={15} /> Não concordo
                   </button>
                 </div>
               )}

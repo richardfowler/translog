@@ -104,7 +104,7 @@ export function Tutorial({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
           <TextoRico texto={passo.texto.replace('{TOTAL}', String(total))} />
         </div>
 
-        {passo.dica && <div className="tut-dica">💡 {passo.dica}</div>}
+        {passo.dica && <div className="tut-dica"><Icone nome="lightbulb" tamanho={15} /> {passo.dica}</div>}
 
         <div className="tut-pontos">
           {passos.map((p, i) => (

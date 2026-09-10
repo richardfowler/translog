@@ -169,7 +169,7 @@ export function ConfigMotorista() {
         });
       }
 
-      setOk('✅ Dados atualizados!');
+      setOk('Dados atualizados!');
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não consegui salvar.');
     } finally {
@@ -193,7 +193,7 @@ export function ConfigMotorista() {
         ano: ano || undefined,
         tipo_veiculo: tipoVeiculo,
       });
-      setOk('✅ Veículo cadastrado! Pode adicionar outro se tiver mais um.');
+      setOk('Veículo cadastrado! Pode adicionar outro se tiver mais um.');
       setPlaca('');
       setModelo('');
       setAno('');
@@ -208,17 +208,17 @@ export function ConfigMotorista() {
       <h2 className="titulo"><Icone nome="settings" /> Configurações</h2>
 
       <div className="bloco">
-        <div className="bloco-titulo">🔐 Segurança da minha conta</div>
+        <div className="bloco-titulo"><Icone nome="lock" /> Segurança da minha conta</div>
         <Bloco2fa />
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">💻 Aparelhos lembrados</div>
+        <div className="bloco-titulo"><Icone nome="laptop" /> Aparelhos lembrados</div>
         <BlocoDispositivos />
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">📍 Endereço e Contato</div>
+        <div className="bloco-titulo"><Icone nome="map-pin" /> Endereço e Contato</div>
 
         <CampoTexto
           id="cf-cep"
@@ -268,7 +268,7 @@ export function ConfigMotorista() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">🪪 CNH</div>
+        <div className="bloco-titulo"><Icone nome="id-card" /> CNH</div>
         <div className="grid-2">
           <CampoTexto
             id="cf-cnh"
@@ -311,7 +311,7 @@ export function ConfigMotorista() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">🚛 Veículos</div>
+        <div className="bloco-titulo"><Icone nome="truck" /> Veículos</div>
 
         {veiculos.length === 0 ? (
           <p className="texto-secundario margem-baixo-menor">Nenhum veículo cadastrado ainda.</p>
@@ -320,7 +320,7 @@ export function ConfigMotorista() {
             <div className="card card-espacado" key={v.id}>
               <div className="card-h">
                 <div className="card-nome">
-                  🚛 {v.placa} – {v.modelo}
+                  <Icone nome="truck" tamanho={13} /> {v.placa} – {v.modelo}
                 </div>
               </div>
               <div className="card-meta">
@@ -378,7 +378,7 @@ export function ConfigMotorista() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">💳 Preferência de Pagamento</div>
+        <div className="bloco-titulo"><Icone nome="credit-card" /> Preferência de Pagamento</div>
         <CampoSelect
           id="cf-pref-pgto"
           label="Como você prefere receber?"
@@ -408,7 +408,7 @@ export function ConfigMotorista() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">📅 Motorista Esporádico</div>
+        <div className="bloco-titulo"><Icone nome="calendar-days" /> Motorista Esporádico</div>
         <p className="texto-modal-nota">
           Se você não roda todos os dias da escala fixa, ative essa opção e informe os dias que
           pretende rodar.
@@ -460,7 +460,7 @@ export function ConfigMotorista() {
         onClick={() => void salvar()}
         disabled={salvando}
       >
-        {salvando ? 'Salvando…' : '💾 Salvar alterações'}
+        {salvando ? 'Salvando…' : <><Icone nome="save" tamanho={15} /> Salvar alterações</>}
       </button>
     </section>
   );

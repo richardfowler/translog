@@ -230,10 +230,11 @@ function TreinamentosDoMotorista() {
       <div className="grid-modulos" ref={grid}>
         {MODULOS.map((m, i) => (
           <div
-            className="modulo-card"
+            className={`modulo-card${vistos.includes(m.id) ? ' visto' : ''}`}
             key={m.id}
             role="button"
             tabIndex={0}
+            aria-label={`${m.titulo}. ${vistos.includes(m.id) ? 'Já visto.' : 'Ainda não visto.'} ${m.slides} slides.`}
             onClick={() => abrirModulo(m)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -368,7 +369,7 @@ function TreinamentosDoEscritorio() {
                       ? 'Completo'
                       : m.modulos_vistos > 0
                         ? 'Em andamento'
-                        : '⏳ Não iniciado'}
+                        : 'Não iniciado'}
                   </Badge>
                 </div>
 

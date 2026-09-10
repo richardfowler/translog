@@ -72,7 +72,7 @@ export function IndiqueEGanhe() {
       </div>
 
       <div className="bloco bloco-convite">
-        <div className="bloco-titulo">🎁 Seu código de indicação</div>
+        <div className="bloco-titulo"><Icone nome="gift" /> Seu código de indicação</div>
         <p className="texto-secundario margem-baixo">
           Passe o seu código para quem você quer trazer. Quando o cadastro dele for aprovado e o
           primeiro fechamento dele for pago, a sua bonificação de{' '}
@@ -86,7 +86,7 @@ export function IndiqueEGanhe() {
             className="btn ghost sm"
             onClick={() => copiar(codigo, 'Código copiado!')}
           >
-            📋 Copiar código
+            <Icone nome="clipboard-copy" tamanho={15} /> Copiar código
           </button>
         </div>
 
@@ -104,7 +104,7 @@ export function IndiqueEGanhe() {
             rel="noopener"
             href={`https://wa.me/?text=${encodeURIComponent(textoWhatsapp)}`}
           >
-            💬 Enviar no WhatsApp
+            <Icone nome="message-square" tamanho={15} /> Enviar no WhatsApp
           </a>
         </div>
       </div>
@@ -129,7 +129,7 @@ export function IndiqueEGanhe() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">👥 Quem você indicou</div>
+        <div className="bloco-titulo"><Icone nome="users" /> Quem você indicou</div>
         {dados.indicacoes.length === 0 ? (
           <Vazio icone="users">
             Você ainda não indicou ninguém. Mande o seu código para quem dirige bem!
@@ -143,15 +143,15 @@ export function IndiqueEGanhe() {
                   <div className="card-h">
                     <div>
                       <div className="card-nome">
-                        {st.ic} {i.indicado_nome || i.nome_indicado || 'Cadastro em andamento'}
+                        <Icone nome={st.ic} tamanho={13} /> {i.indicado_nome || i.nome_indicado || 'Cadastro em andamento'}
                       </div>
                       <div className="card-sub">Indicado em {fData(i.criado_em)}</div>
                     </div>
                     <Badge status={st.badge}>{st.rotulo}</Badge>
                   </div>
                   <div className="card-meta">
-                    <Tag>💰 {moeda(i.valor)}</Tag>
-                    {i.pago_em && <Tag>🎉 Pago em {fData(i.pago_em)}</Tag>}
+                    <Tag><Icone nome="banknote" tamanho={12} /> {moeda(i.valor)}</Tag>
+                    {i.pago_em && <Tag><Icone nome="party-popper" tamanho={12} /> Pago em {fData(i.pago_em)}</Tag>}
                   </div>
                   {st.ajuda && <div className="indic-passo">{st.ajuda}</div>}
                   {i.motivo && <div className="indic-passo indic-passo-recusa">{i.motivo}</div>}
@@ -163,7 +163,7 @@ export function IndiqueEGanhe() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">❓ Como funciona</div>
+        <div className="bloco-titulo"><Icone nome="circle-help" /> Como funciona</div>
         <div className="first-passos">
           <div className="first-passo">
             <span className="first-passo-n">1</span>

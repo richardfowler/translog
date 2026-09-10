@@ -317,3 +317,55 @@
 [data-theme='dark'] .comprovante-img {
   filter: brightness(.88);
 }
+
+/* ── Sobre a Empresa ───────────────────────────────────────────────────
+   Duas cores fixas que a varredura anterior não alcançou, porque só agora
+   a tela entrou no percurso do auditor. */
+
+/* `.empresa-selo-num` é `color: var(--brand-blue)` — #0F172A, o azul quase
+   preto da marca. Sobre o card branco do tema claro ele é o número em
+   destaque; sobre o card #0C1626 do escuro dá 1,02:1, ou seja o número
+   simplesmente não existe. Os quatro selos (46, TOP 3, 14, 2) estavam
+   invisíveis. */
+[data-theme='dark'] .empresa-selo-num {
+  color: var(--txt);
+}
+
+/* `.premio-selo` era `color: #93690A` fixo sobre `--lar-dim`. No claro é o
+   âmbar escuro sobre o âmbar tênue; no escuro o fundo composto vira
+   rgb(65,53,31) e o mesmo âmbar cai para 2,43:1. O tom de escrever do
+   tema escuro já está medido em --laranja-txt. */
+[data-theme='dark'] .premio-selo {
+  color: var(--laranja-txt);
+}
+
+/* A citação do prêmio ganhou um verde mais escuro no conteudo.css, porque
+   sobre o gradiente claro do bloco o --verde-txt dava 4,33:1. No tema
+   escuro esse mesmo verde escuro cai para 1,86:1 — o fundo ali é
+   rgb(25,51,41), não rgb(208,234,228). Cada tema pede o seu, e o do escuro
+   já é o token. */
+[data-theme='dark'] .premio-citacao cite {
+  color: var(--verde-txt);
+}
+
+/* ── O botão de contorno ───────────────────────────────────────────────
+   `.btn.outline` é `color: var(--brand-blue); border: 1.5px solid
+   var(--brand-blue)` — #0F172A, o azul quase preto da marca. Sobre o card
+   #0C1626 isso dá 1,02:1: o botão inteiro, texto e contorno, desaparece.
+
+   Medido em "Testar WhatsApp" e "Copiar dados de acesso", em
+   Configurações. É o tipo de coisa que só aparece quando a varredura entra
+   no perfil de escritório — nenhuma tela de motorista usa `.btn.outline`.
+
+   O papel dele é o de botão secundário: texto legível, contorno discreto.
+   O hover do legado (rgba(0,31,64,.05), um azul quase preto a 5%) também
+   não faz nada no escuro; vira um véu claro. */
+[data-theme='dark'] .btn.outline {
+  color: var(--txt);
+  border-color: var(--txt-muted);
+}
+
+[data-theme='dark'] .btn.outline:hover {
+  background: rgba(255, 255, 255, .07);
+  border-color: var(--txt-sec);
+}

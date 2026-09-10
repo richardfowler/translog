@@ -12,6 +12,7 @@ import type { Motorista } from '@/types/motorista';
 import { mascaraCep, mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
 import { fCpf } from '@/utils/rotulos';
 import { VALIDADORES, validarCampo } from '@/utils/validadores';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Cadastro e edição de motorista — o modal `m-mot` do HTML antigo.
@@ -421,7 +422,7 @@ export function ModalMotorista({ aberto, id, aoFechar, aoSalvar }: ModalMotorist
           </CampoSelect>
 
           <hr className="sep" />
-          <div className="sub-titulo">📄 Documentação</div>
+          <div className="sub-titulo"><Icone nome="file-text" /> Documentação</div>
 
           <div className="grid-cnh">
             <CampoTexto
@@ -467,7 +468,7 @@ export function ModalMotorista({ aberto, id, aoFechar, aoSalvar }: ModalMotorist
           {esporadico && (
             <>
               <hr className="sep" />
-              <div className="sub-titulo">📅 Motorista Esporádico</div>
+              <div className="sub-titulo"><Icone nome="calendar-days" /> Motorista Esporádico</div>
               <div className="bloco-esporadico">
                 <div className="esporadico-dias">
                   <strong>Dias informados:</strong> {esporadico.dias}
@@ -489,7 +490,7 @@ export function ModalMotorista({ aberto, id, aoFechar, aoSalvar }: ModalMotorist
             </>
           )}
 
-          <div className="sub-titulo">🔑 Senha de acesso (opcional)</div>
+          <div className="sub-titulo"><Icone nome="key-round" /> Senha de acesso (opcional)</div>
           <CampoTexto
             id="mm-senha"
             label="Senha"

@@ -35,6 +35,7 @@
 @import "./casca.css";
 @import "./dashboard.css";
 @import "./login.css";
+@import "./conteudo.css";
 
 /* 6. tema-escuro.css — a segunda paleta, com os pares de contraste medidos
       de novo (contraste não se herda ao inverter o fundo). Vale só quando o

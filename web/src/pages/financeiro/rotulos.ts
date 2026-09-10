@@ -58,9 +58,10 @@ export const rotuloCampoAjuste = (c: string): string =>
 
 // ── Comprovantes ───────────────────────────────────────────────────────────
 
+/** Nomes do registro do `<Icone>`. Eram emoji (🛣 ⛽ 🔧 🧾 📄 📷 📎). */
 export const ICONE_ANEXO: Record<string, string> = {
-  pedagio: '🛣️', abastecimento: '⛽', manutencao: '🔧',
-  nota: '🧾', recibo: '📄', foto: '📷', outro: '📎',
+  pedagio: 'route', abastecimento: 'fuel', manutencao: 'wrench',
+  nota: 'receipt', recibo: 'file-text', foto: 'camera', outro: 'paperclip',
 };
 
 export const ROTULO_ANEXO: Record<string, string> = {
@@ -74,9 +75,10 @@ export const TIPOS_ANEXO: TipoAnexo[] = [
 
 // ── Descontos ──────────────────────────────────────────────────────────────
 
+/** Idem: eram 📦 📅 ⛽ 💵 🚨 🦺 🔧 🎯 💸. */
 export const ICONE_DESCONTO: Record<string, string> = {
-  avaria: '📦', falta: '📅', combustivel: '⛽', adiantamento: '💵',
-  multa: '🚨', epi: '🦺', manutencao: '🔧', sla: '🎯', outro: '💸',
+  avaria: 'package', falta: 'calendar-days', combustivel: 'fuel', adiantamento: 'banknote',
+  multa: 'siren', epi: 'hard-hat', manutencao: 'wrench', sla: 'target', outro: 'wallet',
 };
 
 const ROTULO_DESCONTO: Record<string, string> = {

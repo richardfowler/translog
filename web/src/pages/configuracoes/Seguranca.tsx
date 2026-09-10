@@ -10,6 +10,7 @@ import * as authApi from '@/services/auth';
 import type { DispositivoConfiavel, Status2fa } from '@/types/dominio';
 import { copiarTexto } from '@/utils/area-transferencia';
 import { fData, fDataHora } from '@/utils/formato';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Blocos de segurança da própria conta: verificação em duas etapas e
@@ -52,12 +53,12 @@ export function Bloco2fa() {
       {status.ativo ? (
         <>
           <div className="alerta ok alerta-sem-margem">
-            🔐 Verificação em duas etapas <strong>ativa</strong>
+            <Icone nome="shield-check" tamanho={15} /> Verificação em duas etapas <strong>ativa</strong>
             {status.ativado_em ? ` desde ${fData(status.ativado_em)}` : ''}.
           </div>
           <div className="card-meta margem-baixo">
             <Tag cor={status.codigos_restantes <= 2 ? 'lar' : undefined}>
-              🎟️ {status.codigos_restantes} código(s) de recuperação restantes
+              <Icone nome="key-round" tamanho={13} /> {status.codigos_restantes} código(s) de recuperação restantes
             </Tag>
           </div>
           <button type="button" className="btn ghost sm" onClick={() => setDesativando(true)}>
@@ -71,7 +72,7 @@ export function Bloco2fa() {
             aparece no seu celular. Se alguém descobrir sua senha, ainda assim não entra.
           </p>
           <button type="button" className="btn primario sm" onClick={() => setAtivando(true)}>
-            🔐 Ativar verificação em duas etapas
+            <Icone nome="shield-check" tamanho={15} /> Ativar verificação em duas etapas
           </button>
         </>
       )}
@@ -209,7 +210,7 @@ function ModalAtivar2fa({
       ) : (
         <>
           <div className="alerta ok">
-            🔐 Pronto! A verificação em duas etapas está ativa.
+            <Icone nome="shield-check" tamanho={15} /> Pronto! A verificação em duas etapas está ativa.
           </div>
           <p className="texto-modal-nota">
             Guarde estes <strong>códigos de recuperação</strong> fora do celular. Cada um serve uma
@@ -225,7 +226,7 @@ function ModalAtivar2fa({
 
           <div className="modal-acoes">
             <button type="button" className="btn ghost" onClick={copiarCodigos}>
-              📋 Copiar códigos
+              <Icone nome="clipboard-copy" tamanho={15} /> Copiar códigos
             </button>
             <button type="button" className="btn primario" onClick={aoFechar}>
               Guardei
@@ -363,7 +364,7 @@ export function BlocoDispositivos() {
               <div className="card" key={d.id}>
                 <div className="card-h">
                   <div>
-                    <div className="card-nome">💻 {d.apelido || 'Aparelho'}</div>
+                    <div className="card-nome"><Icone nome="laptop" tamanho={13} /> {d.apelido || 'Aparelho'}</div>
                     <div className="card-sub">
                       IP {d.ip} · último acesso {fDataHora(d.ultimo_uso)}
                     </div>
@@ -384,7 +385,7 @@ export function BlocoDispositivos() {
             className="btn ghost sm margem-topo"
             onClick={() => setEsquecendo('todos')}
           >
-            🚫 Esquecer todos os aparelhos
+            <Icone nome="ban" tamanho={15} /> Esquecer todos os aparelhos
           </button>
         </>
       )}
@@ -399,7 +400,7 @@ export function BlocoDispositivos() {
             ? 'Todos os computadores vão pedir o código de verificação no próximo acesso. Use isto se perdeu um aparelho ou desconfia de algum acesso.'
             : 'Este computador vai pedir o código de verificação no próximo acesso.'
         }
-        icone="💻"
+        icone="laptop"
         textoOk="Esquecer"
         perigo
       />

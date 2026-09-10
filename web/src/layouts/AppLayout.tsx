@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ProvedorNotificacoes } from '@/contexts/NotificacoesContext';
 import { itemPorCaminho } from '@/navegacao';
 import { Tutorial } from '@/pages/tutorial/Tutorial';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * A moldura de tudo que está logado: topbar, menu lateral, área de conteúdo e
@@ -82,7 +83,7 @@ export function AppLayout() {
         larguraMaxima={340}
         centralizado
       >
-        <div className="modal-emoji">👋</div>
+        <div className="modal-emoji"><Icone nome="log-out" tamanho={30} /></div>
         <h3 className="modal-confirma-titulo">Sair do sistema?</h3>
         <p className="modal-confirma-texto">Você voltará para a tela de login.</p>
         <div className="modal-acoes">

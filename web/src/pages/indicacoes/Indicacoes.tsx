@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { CampoArea, CampoSelect, CampoTexto } from '@/components/ui/Campo';
+import { Icone } from '@/components/layout/Icone';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Confirmacao, Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
@@ -103,7 +104,7 @@ export function Indicacoes() {
       await indicacoesApi.salvarValorPadrao(valor);
       setMsgValorPadrao({
         ok: true,
-        texto: `✅ Novo valor padrão: ${moeda(valor)}. Vale para as próximas indicações.`,
+        texto: `Novo valor padrão: ${moeda(valor)}. Vale para as próximas indicações.`,
       });
       void carregar();
     } catch (e) {
@@ -147,7 +148,7 @@ export function Indicacoes() {
       {/* O valor padrão é decisão de dinheiro: só quem pode decidir vê. */}
       {podeDecidir && (
         <div className="bloco">
-          <div className="bloco-titulo">💵 Valor padrão da indicação</div>
+          <div className="bloco-titulo"><Icone nome="banknote" /> Valor padrão da indicação</div>
           <div className="linha-valor-padrao">
             <CampoTexto
               id="indic-valor-padrao"
@@ -203,7 +204,7 @@ export function Indicacoes() {
                 <div className="card-h">
                   <div>
                     <div className="card-nome">
-                      {st.ic} {i.indicador_nome} <span className="peso-normal">indicou</span>{' '}
+                      <Icone nome={st.ic} tamanho={13} /> {i.indicador_nome} <span className="peso-normal">indicou</span>{' '}
                       {i.indicado_nome || '—'}
                     </div>
                     <div className="card-sub">
@@ -215,11 +216,11 @@ export function Indicacoes() {
                 </div>
 
                 <div className="card-meta">
-                  <Tag>💰 {moeda(i.valor)}</Tag>
+                  <Tag><Icone nome="banknote" tamanho={12} /> {moeda(i.valor)}</Tag>
                   {i.indicado_status && <Tag>Indicado: {i.indicado_status}</Tag>}
-                  {i.aprovado_em && <Tag>✅ aprovado {fData(i.aprovado_em)}</Tag>}
-                  {i.liberado_em && <Tag>💰 liberado {fData(i.liberado_em)}</Tag>}
-                  {i.pago_em && <Tag>🎉 pago {fData(i.pago_em)}</Tag>}
+                  {i.aprovado_em && <Tag><Icone nome="check-circle-2" tamanho={12} /> aprovado {fData(i.aprovado_em)}</Tag>}
+                  {i.liberado_em && <Tag><Icone nome="banknote" tamanho={12} /> liberado {fData(i.liberado_em)}</Tag>}
+                  {i.pago_em && <Tag><Icone nome="party-popper" tamanho={12} /> pago {fData(i.pago_em)}</Tag>}
                 </div>
 
                 {st.ajuda && ['cadastrado', 'aprovado'].includes(i.status) && (
@@ -231,7 +232,7 @@ export function Indicacoes() {
                   <div className="card-acoes">
                     {i.status === 'liberado' && (
                       <button type="button" className="btn sm btn-aprovar" onClick={() => setPagando(i)}>
-                        💰 Marcar como paga
+                        <Icone nome="banknote" tamanho={15} /> Marcar como paga
                       </button>
                     )}
                     {i.status === 'aprovado' && (
@@ -246,7 +247,7 @@ export function Indicacoes() {
                           className="btn ghost sm"
                           onClick={() => setMudandoValor(i)}
                         >
-                          ✏️ Valor
+                          <Icone nome="pencil" tamanho={15} /> Valor
                         </button>
                         <button type="button" className="btn ghost sm" onClick={() => setRecusando(i)}>
                           Recusar
@@ -267,7 +268,7 @@ export function Indicacoes() {
         aoConfirmar={() => pagando && void mudar(pagando.id, { status: 'pago' }, 'Indicação paga!')}
         titulo="Marcar esta indicação como paga?"
         texto="O motorista é avisado de que a bonificação foi paga."
-        icone="💰"
+        icone="banknote"
         textoOk="Confirmar pagamento"
       />
 
@@ -279,7 +280,7 @@ export function Indicacoes() {
         }
         titulo="Liberar antes do primeiro fechamento?"
         texto="A regra é liberar só depois que o indicado recebe o primeiro fechamento. Liberar agora é uma exceção — ela fica registrada na auditoria."
-        icone="⚠️"
+        icone="alert-triangle"
         textoOk="Liberar mesmo assim"
       />
 

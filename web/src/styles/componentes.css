@@ -120,11 +120,32 @@
    style="" em cada um. Como todos usavam os mesmos números, viraram classe. */
 
 /* era: <div style="font-size:40px;margin-bottom:12px"> no m-sair
-   e     <div style="font-size:36px;margin-bottom:10px"> no m-confirmar.
-   Ficou com os 36px do genérico, que é o modal reutilizável. */
+   e     <div style="font-size:36px;margin-bottom:10px"> no m-confirmar —
+   os dois com um emoji dentro (❓ 🗑 🔐 👋).
+
+   O emoji virou ícone de traço, e um traço de 30px sozinho no meio de um
+   modal fica solto: ganhou o disco de fundo que o resto do sistema usa
+   para ícone em destaque. O nome da classe não muda porque ela também
+   posiciona o bloco, e renomear tocaria em dez telas por estética. */
 .modal-emoji {
-  font-size: 36px;
-  margin-bottom: 10px;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--verde-dim);
+  color: var(--verde-txt);
+}
+
+/* Confirmação destrutiva: o disco assume o vermelho do botão que ela guarda,
+   para o modal inteiro dizer a mesma coisa. Os dois pares (--verde-dim sob
+   --verde-txt, --verm-dim sob --verm-txt) são os mesmos das tags, já
+   medidos, e o tema escuro já redefine os dois. */
+.modal-emoji.perigo {
+  background: var(--verm-dim);
+  color: var(--verm-txt);
 }
 
 /* era: <h3 style="font-size:17px;font-weight:800;margin-bottom:8px"> */

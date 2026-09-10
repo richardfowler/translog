@@ -1,0 +1,457 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Telas de conteúdo — Treinamentos e Sobre a Empresa.
+
+   Duas coisas: a proporção, que estava errada e produzia barras vazias, e
+   os controles do carrossel, que antes eram cinco pontos de 8px.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ══ A CENA ═══════════════════════════════════════════════════════════
+   Medido: o palco ficava 1090×558, ou seja 1,95:1, e o material dentro
+   dele é 16:9 (1,78). Com `object-fit: contain` sobravam ~48px de barra
+   preta de cada lado; com `cover` o slide perdia texto nas beiradas.
+
+   A altura passa a sair da PROPORÇÃO do material, não de uma fração da
+   janela. Aí não existe barra: a caixa tem o formato do conteúdo. O
+   `max-height` continua para a cena não virar um outdoor em tela grande. */
+
+.slide-story-pin {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  max-height: 68vh;
+  outline-offset: 3px;
+}
+
+.slide-story-pin:focus-visible {
+  outline: 2px solid var(--verde-txt);
+}
+
+/* Nos módulos de treinamento o material é slide de apresentação, e slide
+   não pode ser cortado — uma linha de texto some junto. Então `contain`
+   continua. O que muda é o que fica ATRÁS quando o slide não preenche a
+   caixa: era o azul da marca, que com o tema claro dava um susto atrás de
+   um slide branco, e continuaria sendo barra vazia de qualquer cor. */
+.slide-story-pin.modo-slide .slide-story-cena img {
+  object-fit: contain;
+  background: transparent;
+}
+
+/* A imagem precisa ser POSICIONADA, nos dois modos.
+   Elemento estático é pintado ANTES de qualquer elemento posicionado, não
+   importa a ordem no HTML. Como o leito borrado é `position: absolute`, uma
+   imagem estática ficava embaixo dele: em Sobre a Empresa a foto sumia e só
+   aparecia o borrão. No Treinamentos não dava para ver, porque ali a regra
+   de `modo-slide` já posicionava a imagem — foi só sorte de escopo. */
+.slide-story-cena img {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── O leito borrado ──────────────────────────────────────────────────
+   Medido: das 45 imagens de slide, 30 são 1200×745 (16:9) e 15 são 1,41:1
+   — o carrossel da tela mistura as duas, porque mostra um slide de cada
+   módulo. Qualquer proporção fixa deixa barra em parte delas.
+
+   O leito precisa passar da borda, porque `blur` puxa pixel de fora dela e
+   sem folga sobra uma moldura clara de ~13px em volta.
+
+   A folga sai de `inset` negativo, não de `transform: scale`. Medido: com
+   `scale(1.12)` o elemento de 1090px passava a ocupar 1221 e essa sobra
+   entrava na largura rolável da página inteira — 1432 contra 1394, ou seja
+   uma barra de rolagem horizontal no documento, mesmo com o `overflow:
+   hidden` do palco. Com `inset` a caixa é recortada aqui e não vaza. */
+.slide-story-cena { overflow: hidden; }
+
+.slide-story-fundo {
+  position: absolute;
+  inset: -30px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(26px) saturate(.55) brightness(.5);
+  z-index: 0;
+}
+
+/* A imagem virou `z-index: 1`, o que cria contexto de empilhamento: sem
+   dizer nada, o overlay — que vem DEPOIS no DOM, mas com z-index automático
+   — passaria a ser pintado por baixo dela, e o título sumia. */
+.slide-story-overlay { z-index: 2; }
+
+/* A cena inativa sai do fluxo de foco: sem isto o Tab passeava por seis
+   imagens invisíveis antes de chegar aos controles. */
+.slide-story-cena[aria-hidden='true'] {
+  visibility: hidden;
+  transition: opacity .6s ease, visibility 0s linear .6s;
+}
+
+.slide-story-cena.ativa {
+  visibility: visible;
+  transition: opacity .6s ease, visibility 0s;
+}
+
+/* ══ CONTROLES ════════════════════════════════════════════════════════ */
+
+.slide-seta {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(6, 11, 20, .55);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--tr-media), background var(--tr-rapida), transform var(--tr-rapida);
+}
+
+.slide-seta.anterior { left: 14px; }
+.slide-seta.proxima  { right: 14px; }
+
+/* As setas aparecem quando o carrossel está sob o ponteiro ou com foco —
+   e SEMPRE no toque, onde não existe hover para revelá-las. */
+.slide-story:hover .slide-seta,
+.slide-story:focus-within .slide-seta { opacity: 1; }
+
+@media (hover: none) {
+  .slide-seta { opacity: 1; }
+}
+
+.slide-seta:hover { background: rgba(6, 11, 20, .8); }
+.slide-seta:active { transform: translateY(-50%) scale(.92); }
+.slide-seta:focus-visible { opacity: 1; outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
+
+/* ── A barra de tempo ──────────────────────────────────────────────────
+   Mostra quanto falta para a cena virar. Anima por `transform` e não por
+   `width`: largura reflui a cada quadro, transform não. */
+.slide-tempo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, .18);
+  z-index: 2;
+  overflow: hidden;
+}
+
+.slide-tempo-preenchido {
+  height: 100%;
+  background: var(--brand-green-light);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+/* ── A linha de controles, abaixo da cena ────────────────────────────── */
+
+.slide-story-controles {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.slide-pausa {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt-sec);
+  font-family: var(--font);
+  font-size: var(--t-menor);
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--tr-rapida);
+}
+
+.slide-pausa:hover { color: var(--txt); border-color: var(--txt-muted); }
+.slide-pausa:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
+
+.slide-story-dots {
+  margin-top: 0;
+  flex: 1;
+}
+
+/* O ponto cresce para 24×24 de área clicável com um miolo de 8px. Antes o
+   alvo era o próprio ponto de 8px.
+
+   24 e não 20: a auditoria mediu os cinco em 20×20 e reprovou — o mínimo do
+   WCAG 2.2 para alvo de ponteiro é 24×24, e 20 estava logo abaixo. O miolo
+   visível continua com 8px; o que cresceu foi só a área. */
+.slide-story-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  position: relative;
+  cursor: pointer;
+}
+
+.slide-story-dot::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--fio-ponto, var(--border));
+  transition: width var(--tr-media), background var(--tr-media);
+}
+
+.slide-story-dot:hover::after { background: var(--txt-muted); }
+
+/* O legado dá `width:24px` ao ponto ativo — ali o ponto ERA a pastilha. Aqui
+   o botão é só o alvo e a pastilha é o ::after, então a largura é dita de
+   novo, para o alvo não depender de qual regra ganhou a disputa. */
+.slide-story-dot.ativo { width: 30px; }
+.slide-story-dot.ativo::after { width: 22px; background: var(--verde-txt); }
+.slide-story-dot:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 1px; border-radius: 10px; }
+
+.slide-contador {
+  flex-shrink: 0;
+  font-size: var(--t-menor);
+  color: var(--txt-sec);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ══ GRADE DE MÓDULOS ═════════════════════════════════════════════════
+   Medido: 5 módulos em 2 colunas de 538px deixavam o quinto sozinho numa
+   linha, e cada card ficava com 538×336 — grande demais para um item de
+   lista.
+
+   Com 5 itens não existe número de colunas que feche certo, tirando 5 e 1.
+   O que dá para escolher é o tamanho da sobra: 260px de mínimo davam 4
+   colunas nesta largura, ou seja 4 + 1 órfão; 300px dão 3, ou seja 3 + 2,
+   que lê como grade e não como um card esquecido. E `auto-fill` continua
+   caindo para 2 e depois 1 sozinho, sem media query. */
+
+.grid-modulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+/* ── O estado "visto" ──────────────────────────────────────────────────
+   O tique já existia no markup e no legado (.modulo-card-check). O que
+   faltava era o card inteiro dizer que foi visto: um tique de 26px no
+   canto se perde numa grade de cinco. A borda verde diz de longe. */
+
+.modulo-card.visto::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--verde-txt);
+  border-radius: var(--r);
+  pointer-events: none;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-story-cena,
+  .slide-seta,
+  .slide-story-dot::after { transition: none; }
+  .slide-seta:active { transform: translateY(-50%); }
+}
+
+/* ── Só para leitor de tela ────────────────────────────────────────────
+   Fora da tela sem `display:none`, que o leitor ignoraria. */
+.apenas-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ══ O VISUALIZADOR DE FOTO ═══════════════════════════════════════════
+   Virou galeria: antes eram oito fotos na página e cada uma exigia abrir,
+   olhar, fechar. Agora as setas andam entre elas sem sair da tela cheia. */
+
+.lightbox-figura {
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  cursor: default;
+}
+
+/* O overlay tem `cursor: zoom-out` porque clicar nele fecha. A legenda e a
+   foto não fecham, então não podem prometer que fecham. */
+.lightbox-legenda {
+  color: rgba(255, 255, 255, .82);
+  font-size: var(--t-menor);
+  text-align: center;
+  max-width: 60ch;
+  line-height: 1.5;
+}
+
+.lightbox-seta {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--tr-rapida), transform var(--tr-rapida);
+}
+
+.lightbox-seta.anterior { left: 16px; }
+.lightbox-seta.proxima  { right: 16px; }
+.lightbox-seta:hover    { background: rgba(255, 255, 255, .24); }
+.lightbox-seta:active   { transform: translateY(-50%) scale(.93); }
+.lightbox-seta:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.lightbox-contador {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, .8);
+  font-size: var(--t-menor);
+  font-variant-numeric: tabular-nums;
+  background: rgba(0, 0, 0, .4);
+  border-radius: 999px;
+  padding: 5px 13px;
+}
+
+/* Em tela estreita as setas encostariam na foto: descem para a base, ao
+   lado do contador. */
+@media (max-width: 560px) {
+  .lightbox-seta { top: auto; bottom: 18px; transform: none; }
+  .lightbox-seta.anterior { left: 20%; }
+  .lightbox-seta.proxima  { right: 20%; }
+  .lightbox-seta:active   { transform: scale(.93); }
+}
+
+/* A foto agora abre uma galeria — o cursor precisa dizer isso antes do
+   clique. */
+.empresa-galeria-item,
+.premio-foto,
+.miniatura-comprovante { cursor: zoom-in; }
+
+/* ══ OS SELOS ═════════════════════════════════════════════════════════
+   O número conta de zero ao entrar na tela. Sem largura tabular ele muda
+   de largura a cada quadro e o selo inteiro treme. */
+.contador {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'zero' 1;
+}
+
+.empresa-selo:focus-visible,
+.empresa-galeria-item:focus-visible,
+.premio-foto:focus-visible {
+  outline: 2px solid var(--verde-txt);
+  outline-offset: 3px;
+}
+
+/* ══ O VÉU DO CARROSSEL ═══════════════════════════════════════════════
+   O legado usa `linear-gradient(180deg, …05 0%, …15 40%, …92 100%)` — as
+   paradas em PORCENTAGEM da caixa. Só que o texto fica ancorado embaixo, e
+   a altura da caixa muda com a tela: medido, "Quem somos" cai em 78,5% da
+   altura, onde o véu ainda está em 64% de opacidade. Sobre uma foto clara
+   isso compõe rgb(98,104,117), e o verde-claro da marca (#10B981) dá
+   2,21:1 ali. Reprova.
+
+   Duas mudanças. A direção vira `to top`, com as paradas em PIXELS a
+   partir da base: assim a faixa escura acompanha o bloco de texto (141px
+   do topo do rótulo até a base, medidos) e não a altura da caixa. E ela
+   chega mais forte: a 0,88 de opacidade o mesmo verde dá 4,8:1 sobre a
+   pior foto possível, que é uma foto branca.
+
+   Acima de 380px o véu some por completo, então a imagem continua sendo a
+   imagem — o escurecimento fica onde há texto. */
+.slide-story-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(15, 23, 42, .96) 0,
+    rgba(15, 23, 42, .88) 200px,
+    rgba(15, 23, 42, .45) 280px,
+    rgba(15, 23, 42, .10) 380px,
+    rgba(15, 23, 42, 0) 100%
+  );
+}
+
+/* ══ O BLOCO DO PRÊMIO ════════════════════════════════════════════════
+   Os dois textos abaixo estão sobre o gradiente verde-e-âmbar do
+   `.premio-bloco`, e não sobre o card liso. Esse fundo extra derruba os
+   dois pares que passariam em qualquer outro lugar da tela — é o mesmo
+   engano de medir a cor do token isolada, em vez de medir onde ela é
+   realmente usada. */
+
+/* Era #93690A fixo: 4,03:1 sobre o composto rgb(232,234,217). O
+   --laranja-txt daria 4,49 — que ainda reprova, por um centésimo. Este
+   tom dá 5,44:1. */
+.premio-selo { color: #7A5608; }
+
+/* Era --verde-txt (#047857): 4,33:1 sobre rgb(208,234,228). Este verde já
+   existe na paleta — é a primeira parada de --grad-verde — e dá 5,74:1. */
+.premio-citacao cite { color: #036349; }
+
+/* ══ O CARROSSEL EM TELA ESTREITA ═════════════════════════════════════
+   Medido em 375px: o palco 16:9 fica com 343×193, e só o bloco de texto
+   (rótulo + título + descrição, com os 28px de folga) pede uns 170px.
+   Resultado: o texto tomava a cena inteira, o véu de 200px cobria mais do
+   que a altura toda da caixa — o slide sumia atrás dele — e as duas setas
+   de 42px caíam exatamente em cima do título.
+
+   Três correções, todas só abaixo de 640px. */
+
+@media (max-width: 640px) {
+  /* Mais altura para o mesmo texto: 4:3 no lugar de 16:9. O material 16:9
+     passa a sobrar de cima e de baixo, e é justamente aí que o leito
+     borrado trabalha — não fica barra, fica a própria imagem desfocada. */
+  .slide-story-pin {
+    aspect-ratio: 4 / 3;
+    min-height: 320px;
+  }
+
+  /* O véu tem de caber na caixa: a faixa cheia passa a ser uma FRAÇÃO da
+     altura, com o teto de 200px valendo só quando há altura para isso. */
+  .slide-story-overlay {
+    padding: 20px 18px;
+    background: linear-gradient(
+      to top,
+      rgba(15, 23, 42, .96) 0,
+      rgba(15, 23, 42, .88) min(200px, 54%),
+      rgba(15, 23, 42, .45) min(280px, 72%),
+      rgba(15, 23, 42, .10) min(380px, 90%),
+      rgba(15, 23, 42, 0) 100%
+    );
+  }
+
+  .slide-story-titulo { font-size: 19px; }
+  .slide-story-texto  { font-size: 13px; }
+
+  /* As setas somem: nesta largura elas ficam sobre o texto, e no toque a
+     navegação é o arrasto — que já existe — mais os pontos e o contador
+     logo abaixo. Nada fica sem caminho. */
+  .slide-seta { display: none; }
+}

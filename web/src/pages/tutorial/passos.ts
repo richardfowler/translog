@@ -92,12 +92,12 @@ export const TUTORIAL: Record<string, PassoTutorial> = {
   motAtalhos: {
     icone: 'layout-dashboard',
     titulo: 'Sua tela inicial',
-    texto: 'A tela inicial tem atalhos para o que você mais usa: valores das rotas, suas rotas, faturamento, ocorrências, sua operação e seus dados.<br><br> O botão <strong>verde no canto</strong> abre os atalhos rápidos de qualquer tela.<br><br> O <strong>sininho 🔔</strong> no topo avisa o que aconteceu com as suas solicitações: quando entram em análise, quando são aprovadas ou reprovadas — e, se reprovadas, o motivo.',
+    texto: 'A tela inicial tem atalhos para o que você mais usa: valores das rotas, suas rotas, faturamento, ocorrências, sua operação e seus dados.<br><br> O botão <strong>verde no canto</strong> abre os atalhos rápidos de qualquer tela.<br><br> O <strong>sininho</strong> no topo avisa o que aconteceu com as suas solicitações: quando entram em análise, quando são aprovadas ou reprovadas — e, se reprovadas, o motivo.',
   },
   motPagamento: {
     icone: 'banknote',
     titulo: 'Meu Faturamento',
-    texto: 'Quem monta o fechamento é o <strong>financeiro</strong>. Quando ficar pronto, ele chega em <strong>Meu Faturamento</strong> e o sininho 🔔 avisa você.<br><br> Abra e <strong>confira rota por rota</strong>: data, KM, paradas, frete, pedágio e dom/feriado. Se estiver tudo certo, toque em <strong>"Está tudo certo"</strong>.<br><br> Se algo estiver diferente, use <strong>"Tenho uma divergência"</strong>: para cada rota você informa o valor que acha correto e o motivo. O financeiro analisa cada ponto e responde — aceitando ou explicando por que não.<br><br> Na mesma tela ficam os <strong>descontos</strong> e os <strong>espelhos de pagamento</strong>.',
+    texto: 'Quem monta o fechamento é o <strong>financeiro</strong>. Quando ficar pronto, ele chega em <strong>Meu Faturamento</strong> e o sininho avisa você.<br><br> Abra e <strong>confira rota por rota</strong>: data, KM, paradas, frete, pedágio e dom/feriado. Se estiver tudo certo, toque em <strong>"Está tudo certo"</strong>.<br><br> Se algo estiver diferente, use <strong>"Tenho uma divergência"</strong>: para cada rota você informa o valor que acha correto e o motivo. O financeiro analisa cada ponto e responde — aceitando ou explicando por que não.<br><br> Na mesma tela ficam os <strong>descontos</strong> e os <strong>espelhos de pagamento</strong>.',
     dica: 'Todo valor que você ajustar precisa de um motivo escrito — é o que o financeiro lê para decidir. Não concordou com um desconto? O botão "Não concordo" abre a contestação.',
   },
   motOperacao: {

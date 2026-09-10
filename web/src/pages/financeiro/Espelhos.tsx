@@ -4,6 +4,7 @@ import { useToast } from '@/contexts/ToastContext';
 import * as fin from '@/services/financeiro';
 import type { Espelho } from '@/services/financeiro';
 import { fData } from '@/utils/formato';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Espelhos de pagamento: o PDF que o escritório envia e o motorista baixa.
@@ -55,7 +56,7 @@ export function Espelhos() {
         <div key={e.id} className="card">
           <div className="card-h">
             <div>
-              <div className="card-nome">📄 {e.titulo}</div>
+              <div className="card-nome"><Icone nome="file-text" tamanho={13} /> {e.titulo}</div>
               <div className="card-sub">
                 {fData(e.criado_em)} · {e.tamanho_kb || 0} KB
               </div>
@@ -65,7 +66,7 @@ export function Espelhos() {
               className="btn ghost sm"
               onClick={() => void baixar(e.id, e.titulo)}
             >
-              ⬇️ Baixar
+              <Icone nome="download" tamanho={15} /> Baixar
             </button>
           </div>
         </div>
