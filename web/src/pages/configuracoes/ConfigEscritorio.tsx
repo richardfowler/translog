@@ -15,6 +15,7 @@ import { copiarTexto } from '@/utils/area-transferencia';
 import { fDataHora, normalizar } from '@/utils/formato';
 import { senhaAleatoria } from '@/utils/senha';
 import { Bloco2fa, BlocoDispositivos } from './Seguranca';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Configurações do escritório.
@@ -598,7 +599,7 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
           )}
 
           <button type="button" className="btn outline sm" onClick={() => void gerarConvite()}>
-            🔗 Gerar Link de Convite
+            <Icone nome="link" tamanho={15} /> Gerar Link de Convite
           </button>
 
           {linkConvite && (

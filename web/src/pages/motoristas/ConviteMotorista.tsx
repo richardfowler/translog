@@ -9,6 +9,7 @@ import * as operacoesApi from '@/services/operacoes';
 import type { Operacao } from '@/services/operacoes';
 import { copiarTexto } from '@/utils/area-transferencia';
 import { fDataHora } from '@/utils/formato';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Convite de motorista por link — o bloco `bloco-convite-mot` da tela de
@@ -89,7 +90,7 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
 
   return (
     <div className="bloco bloco-convite">
-      <div className="bloco-titulo">🔗 Convidar motorista por link</div>
+      <div className="bloco-titulo"><Icone nome="link" tamanho={15} /> Convidar motorista por link</div>
       <p className="texto-explicativo">
         Gere o link, mande no WhatsApp e o próprio motorista preenche os dados dele. O link vale{' '}
         <strong>7 dias</strong> e serve para <strong>um cadastro só</strong>. Quem se cadastra entra
@@ -122,7 +123,7 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
       </div>
 
       <button type="button" className="btn primario sm" onClick={() => void gerar()}>
-        🔗 Gerar link de cadastro
+        <Icone nome="link" tamanho={15} /> Gerar link de cadastro
       </button>
 
       {link && (

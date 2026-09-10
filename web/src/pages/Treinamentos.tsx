@@ -131,7 +131,7 @@ function TreinamentosDoMotorista() {
         <div className="treino-progresso-topo">
           <div>
             <div className="negrito texto-14">
-              {pct === 100 ? '🎉 Treinamento completo!' : 'Seu progresso'}
+              {pct === 100 ? 'Treinamento completo!' : 'Seu progresso'}
             </div>
             <div className="texto-menor cor-secundaria">
               {vistos.length} de {MODULOS.length} módulos vistos
@@ -181,7 +181,7 @@ function TreinamentosDoMotorista() {
           <>
             {reprovado && progresso?.comprovante?.treino_logistic_obs && (
               <div className="alerta erro margem-baixo">
-                ❌ <strong>Comprovante reprovado.</strong>
+                <Icone nome="x" tamanho={15} /> <strong>Comprovante reprovado.</strong>
                 <br />
                 {progresso.comprovante.treino_logistic_obs}
                 <br />
@@ -342,7 +342,7 @@ function TreinamentosDoEscritorio() {
         ) : visiveis === null ? (
           <Carregando />
         ) : visiveis.length === 0 ? (
-          <Vazio icone={buscaAtrasada ? '🔍' : '🎓'}>
+          <Vazio icone={buscaAtrasada ? 'search' : 'graduation-cap'}>
             {buscaAtrasada
               ? 'Nenhum motorista com esse nome ou CPF.'
               : 'Nenhum motorista cadastrado ainda.'}
@@ -355,7 +355,7 @@ function TreinamentosDoEscritorio() {
               <div className={`card ${m.completo ? 'aprovado' : ''}`} key={m.id}>
                 <div className="card-h">
                   <div>
-                    <div className="card-nome">👤 {m.nome}</div>
+                    <div className="card-nome"><Icone nome="users" tamanho={13} /> {m.nome}</div>
                     <div className="card-sub">
                       CPF {fCpf(m.cpf)}
                       {m.telefone ? ` · ${fTel(m.telefone)}` : ''}
@@ -365,15 +365,15 @@ function TreinamentosDoEscritorio() {
                     status={m.completo ? 'aprovado' : m.modulos_vistos > 0 ? 'em_analise' : 'pendente'}
                   >
                     {m.completo
-                      ? '✅ Completo'
+                      ? 'Completo'
                       : m.modulos_vistos > 0
-                        ? '🔶 Em andamento'
+                        ? 'Em andamento'
                         : '⏳ Não iniciado'}
                   </Badge>
                 </div>
 
                 <div className="card-meta margem-topo-pequena">
-                  {m.operacao ? <Tag>🏷️ {m.operacao}</Tag> : <Tag cor="lar">🏷️ Sem operação</Tag>}
+                  {m.operacao ? <Tag><Icone nome="workflow" tamanho={12} /> {m.operacao}</Tag> : <Tag cor="lar"><Icone nome="workflow" tamanho={12} /> Sem operação</Tag>}
                   {m.status !== 'aprovado' && <Tag cor="lar">{lStatus(m.status)}</Tag>}
                 </div>
 

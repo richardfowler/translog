@@ -27,22 +27,25 @@ import { fData, normalizar } from '@/utils/formato';
  * buscada só quando alguém clica em "Ver foto", como no original.
  */
 
+/** O campo `ic` guarda a CHAVE do registro do Lucide, não o desenho. */
 const TIPOS: Record<string, { ic: string; nome: string }> = {
-  atraso: { ic: '⏱️', nome: 'Atraso' },
-  avaria: { ic: '📦', nome: 'Avaria na carga' },
-  carga: { ic: '🧾', nome: 'Problema com a carga' },
-  veiculo: { ic: '🔧', nome: 'Problema no veículo' },
-  acidente: { ic: '🚨', nome: 'Acidente' },
-  via: { ic: '🛣️', nome: 'Problema na via' },
-  cliente: { ic: '🏢', nome: 'Problema no cliente / CD' },
-  roubo: { ic: '🔒', nome: 'Roubo ou tentativa' },
-  outro: { ic: '📝', nome: 'Outro' },
+  atraso:   { ic: 'clock',          nome: 'Atraso' },
+  avaria:   { ic: 'truck',          nome: 'Avaria na carga' },
+  carga:    { ic: 'receipt',        nome: 'Problema com a carga' },
+  veiculo:  { ic: 'settings',       nome: 'Problema no veículo' },
+  acidente: { ic: 'alert-triangle', nome: 'Acidente' },
+  via:      { ic: 'waypoints',      nome: 'Problema na via' },
+  cliente:  { ic: 'building-2',     nome: 'Problema no cliente / CD' },
+  roubo:    { ic: 'shield-check',   nome: 'Roubo ou tentativa' },
+  outro:    { ic: 'file-text',      nome: 'Outro' },
 };
 
-const GRAVIDADES: Record<string, { ic: string; nome: string }> = {
-  alta: { ic: '🔴', nome: 'Alta' },
-  media: { ic: '🟡', nome: 'Média' },
-  baixa: { ic: '🟢', nome: 'Baixa' },
+/** Sem ícone: o selo de gravidade já é colorido, e uma bolinha colorida ao
+ *  lado dele diria a mesma coisa duas vezes. */
+const GRAVIDADES: Record<string, { nome: string }> = {
+  alta:  { nome: 'Alta' },
+  media: { nome: 'Média' },
+  baixa: { nome: 'Baixa' },
 };
 
 const lStatusOcor = (s: string): string =>
@@ -181,7 +184,7 @@ export function Ocorrencias() {
 
       {mostrarRomaneio && (
         <div className="bloco bloco-convite">
-          <div className="bloco-titulo">📄 Romaneio de devolução</div>
+          <div className="bloco-titulo"><Icone nome="file-text" tamanho={15} /> Romaneio de devolução</div>
           <p className="texto-explicativo">
             Precisou devolver mercadoria ao cliente ou ao CD? Baixe o romaneio, preencha e colha a
             assinatura de quem recebeu. Depois anexe a foto dele aqui na ocorrência.
@@ -193,7 +196,7 @@ export function Ocorrencias() {
             target="_blank"
             rel="noopener"
           >
-            ⬇️ Baixar romaneio (PDF)
+            <Icone nome="download" tamanho={15} /> Baixar romaneio (PDF)
           </a>
         </div>
       )}
@@ -229,14 +232,14 @@ export function Ocorrencias() {
                 <div className="card-h">
                   <div>
                     <div className="card-nome">
-                      {t.ic} {t.nome}
+                      <Icone nome={t.ic} tamanho={12} /> {t.nome}
                     </div>
-                    <div className="card-sub">👤 {o.motorista_nome || '–'}</div>
+                    <div className="card-sub"><Icone nome="users" tamanho={13} /> {o.motorista_nome || '–'}</div>
                   </div>
                   <div className="coluna-badges">
                     <Badge status={o.status}>{lStatusOcor(o.status)}</Badge>
                     <Badge status={o.gravidade}>
-                      {g.ic} {g.nome}
+                      {g.nome}
                     </Badge>
                   </div>
                 </div>
@@ -249,18 +252,18 @@ export function Ocorrencias() {
                       onClick={() => void verFoto(o.id)}
                       title="Ver a foto"
                     >
-                      📷<span>Ver foto</span>
+                      <Icone nome="camera" tamanho={14} /><span>Ver foto</span>
                     </button>
                   )}
                   <div className="ocor-desc ocor-desc-inline">{o.descricao}</div>
                 </div>
 
                 <div className="card-meta">
-                  <Tag>📅 {fData(o.data_ocorrencia)}</Tag>
-                  {o.local && <Tag>📍 {o.local}</Tag>}
+                  <Tag><Icone nome="calendar-days" tamanho={12} /> {fData(o.data_ocorrencia)}</Tag>
+                  {o.local && <Tag><Icone nome="map-pin" tamanho={12} /> {o.local}</Tag>}
                   {o.rota_origem && (
                     <Tag>
-                      🚚 {o.rota_origem} → {o.rota_destino}
+                      <Icone nome="truck" tamanho={12} /> {o.rota_origem} → {o.rota_destino}
                     </Tag>
                   )}
                 </div>
@@ -282,18 +285,18 @@ export function Ocorrencias() {
                         className="btn ghost sm"
                         onClick={() => void mudarStatus(o.id, 'em_analise')}
                       >
-                        🔍 Analisar
+                        <Icone nome="search" tamanho={15} /> Analisar
                       </button>
                     )}
                     <button type="button" className="btn ghost sm" onClick={() => setRespondendo(o)}>
-                      💬 {o.resposta ? 'Editar resposta' : 'Responder'}
+                      <Icone nome="message-square" tamanho={15} /> {o.resposta ? 'Editar resposta' : 'Responder'}
                     </button>
                     <button
                       type="button"
                       className="btn sm btn-aprovar"
                       onClick={() => void mudarStatus(o.id, 'resolvida')}
                     >
-                      ✅ Resolver
+                      <Icone nome="check" tamanho={15} /> Resolver
                     </button>
                   </div>
                 )}
@@ -456,15 +459,15 @@ function ModalNovaOcorrencia({
 
       <div className="grid-2">
         <CampoSelect id="moc-tipo" label="Tipo *" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-          <option value="atraso">⏱️ Atraso</option>
-          <option value="avaria">📦 Avaria na carga</option>
-          <option value="carga">🧾 Problema com a carga (falta, sobra, divergência)</option>
-          <option value="veiculo">🔧 Problema no veículo</option>
-          <option value="acidente">🚨 Acidente</option>
-          <option value="via">🛣️ Problema na via (bloqueio, obra, alagamento)</option>
-          <option value="cliente">🏢 Problema no cliente / CD</option>
-          <option value="roubo">🔒 Roubo ou tentativa</option>
-          <option value="outro">📝 Outro</option>
+          <option value="atraso">Atraso</option>
+          <option value="avaria">Avaria na carga</option>
+          <option value="carga">Problema com a carga (falta, sobra, divergência)</option>
+          <option value="veiculo">Problema no veículo</option>
+          <option value="acidente">Acidente</option>
+          <option value="via">Problema na via (bloqueio, obra, alagamento)</option>
+          <option value="cliente">Problema no cliente / CD</option>
+          <option value="roubo">Roubo ou tentativa</option>
+          <option value="outro">Outro</option>
         </CampoSelect>
 
         <CampoSelect
@@ -473,9 +476,9 @@ function ModalNovaOcorrencia({
           value={gravidade}
           onChange={(e) => setGravidade(e.target.value)}
         >
-          <option value="baixa">🟢 Baixa — resolvi na hora</option>
-          <option value="media">🟡 Média — atrapalhou a rota</option>
-          <option value="alta">🔴 Alta — parou a operação</option>
+          <option value="baixa">Baixa — resolvi na hora</option>
+          <option value="media">Média — atrapalhou a rota</option>
+          <option value="alta">Alta — parou a operação</option>
         </CampoSelect>
       </div>
 

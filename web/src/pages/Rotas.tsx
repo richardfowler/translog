@@ -14,6 +14,7 @@ import type { Rota, StatusRota, Veiculo } from '@/types/operacional';
 import { fData } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { lStatus } from '@/utils/rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Rotas.
@@ -116,18 +117,18 @@ export function Rotas() {
               <div className="card-h">
                 <div>
                   <div className="card-nome">
-                    📍 {r.origem} → {r.destino}
+                    <Icone nome="map-pin" tamanho={14} /> {r.origem} → {r.destino}
                   </div>
-                  <div className="card-sub">👤 {r.motorista_nome || '–'}</div>
+                  <div className="card-sub"><Icone nome="users" tamanho={13} /> {r.motorista_nome || '–'}</div>
                 </div>
                 <Badge status={r.status}>{lStatus(r.status)}</Badge>
               </div>
 
               <div className="card-meta">
-                <Tag>📅 {fData(r.data_viagem)}</Tag>
-                <Tag cor="lima">💰 {moeda(r.valor_frete)}</Tag>
-                {r.veiculo_placa && <Tag>🚛 {r.veiculo_placa}</Tag>}
-                {r.distancia_km && <Tag>📏 {r.distancia_km}km</Tag>}
+                <Tag><Icone nome="calendar-days" tamanho={12} /> {fData(r.data_viagem)}</Tag>
+                <Tag cor="lima"><Icone nome="banknote" tamanho={12} /> {moeda(r.valor_frete)}</Tag>
+                {r.veiculo_placa && <Tag><Icone nome="truck" tamanho={12} /> {r.veiculo_placa}</Tag>}
+                {r.distancia_km && <Tag><Icone nome="scale" tamanho={12} /> {r.distancia_km}km</Tag>}
               </div>
 
               {podeMover && r.status === 'agendada' && (
@@ -144,7 +145,7 @@ export function Rotas() {
                     className="btn sm vermelho"
                     onClick={() => void mudar(r.id, 'cancelada')}
                   >
-                    ✕ Cancelar
+                    <Icone nome="x" tamanho={15} /> Cancelar
                   </button>
                 </div>
               )}
@@ -156,7 +157,7 @@ export function Rotas() {
                     className="btn sm btn-aprovar"
                     onClick={() => void mudar(r.id, 'entregue')}
                   >
-                    ✅ Confirmar Entrega
+                    <Icone nome="check" tamanho={15} /> Confirmar Entrega
                   </button>
                 </div>
               )}
