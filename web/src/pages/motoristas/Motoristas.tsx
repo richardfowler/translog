@@ -12,6 +12,7 @@ import type { Motorista } from '@/types/motorista';
 import { alertaCnh, fCpf, fTel, lStatus } from '@/utils/rotulos';
 import { ConviteMotorista } from './ConviteMotorista';
 import { ModalMotorista } from './ModalMotorista';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Lista de motoristas.
@@ -41,20 +42,20 @@ function TagsPendencias({ m }: { m: Motorista }) {
     <>
       {vistos !== null &&
         (vistos === 0 ? (
-          <Tag cor="verm">🎓 Treinamento não iniciado</Tag>
+          <Tag cor="verm"><Icone nome="graduation-cap" tamanho={12} /> Treinamento não iniciado</Tag>
         ) : vistos < total ? (
-          <Tag cor="lar">🎓 Treinamento {vistos}/{total}</Tag>
+          <Tag cor="lar"><Icone nome="graduation-cap" tamanho={12} /> Treinamento {vistos}/{total}</Tag>
         ) : (
-          <Tag cor="lima">🎓 Treinamento OK</Tag>
+          <Tag cor="lima"><Icone nome="graduation-cap" tamanho={12} /> Treinamento OK</Tag>
         ))}
       {!!m.pagamentos_pendentes && (
         <Tag cor="lar">
-          💰 {m.pagamentos_pendentes} pagamento{m.pagamentos_pendentes > 1 ? 's' : ''} p/ aprovar
+          <Icone nome="banknote" tamanho={12} /> {m.pagamentos_pendentes} pagamento{m.pagamentos_pendentes > 1 ? 's' : ''} p/ aprovar
         </Tag>
       )}
       {!!m.feedbacks_abertos && (
         <Tag cor="verm">
-          💬 {m.feedbacks_abertos} ocorrência{m.feedbacks_abertos > 1 ? 's' : ''} aberta
+          <Icone nome="message-square" tamanho={12} /> {m.feedbacks_abertos} ocorrência{m.feedbacks_abertos > 1 ? 's' : ''} aberta
           {m.feedbacks_abertos > 1 ? 's' : ''}
         </Tag>
       )}
@@ -230,7 +231,7 @@ export function Motoristas() {
                 </div>
 
                 <div className="card-meta">
-                  <Tag>📍 {m.cidade_base}</Tag>
+                  <Tag><Icone nome="map-pin" tamanho={12} /> {m.cidade_base}</Tag>
                   <SelosOperacao
                     operacao={m.operacao}
                     operacao_tipo={m.operacao_tipo}
@@ -240,7 +241,7 @@ export function Motoristas() {
                   />
                   {m.tipo_motorista === 'esporadico' && (
                     <Tag cor="lar">
-                      📅 Esporádico{m.dias_esporadico ? `: ${m.dias_esporadico}` : ''}
+                      <Icone nome="calendar-days" tamanho={12} /> Esporádico{m.dias_esporadico ? `: ${m.dias_esporadico}` : ''}
                     </Tag>
                   )}
                   {cnh && <Tag cor={cnh.cor}>{cnh.texto}</Tag>}
@@ -250,7 +251,7 @@ export function Motoristas() {
                 {/* O clique nos botões não pode abrir a ficha junto. */}
                 <div className="card-acoes" onClick={(e) => e.stopPropagation()}>
                   <button type="button" className="btn ghost sm" onClick={() => abrirEdicao(m.id)}>
-                    ✏️ Editar
+                    <Icone nome="pencil" tamanho={15} /> Editar
                   </button>
                   {m.status !== 'aprovado' && (
                     <button
@@ -258,7 +259,7 @@ export function Motoristas() {
                       className="btn sm btn-aprovar"
                       onClick={() => void mudarStatus(m.id, 'aprovado')}
                     >
-                      ✅ Aprovar
+                      <Icone nome="check" tamanho={15} /> Aprovar
                     </button>
                   )}
                   {m.status === 'aprovado' && (
@@ -267,7 +268,7 @@ export function Motoristas() {
                       className="btn ghost sm"
                       onClick={() => void mudarStatus(m.id, 'suspenso')}
                     >
-                      🚫 Suspender
+                      <Icone nome="ban" tamanho={15} /> Suspender
                     </button>
                   )}
                 </div>

@@ -8,6 +8,7 @@ import * as operacoesApi from '@/services/operacoes';
 import type { HubFirst, Operacao, TabelaFrete } from '@/services/operacoes';
 import { moeda } from '@/utils/mascaras';
 import { ListaHubs } from './HubsFirst';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Tabela de Valores — consulta do que se paga em cada operação.
@@ -60,7 +61,7 @@ export function TabelaValores() {
       <div className="sec-header">
         <h2 className="titulo">Tabela de Valores</h2>
         <button type="button" className="btn ghost sm" onClick={() => navigate('/operacoes')}>
-          ✏️ Editar em Operações
+          <Icone nome="pencil" tamanho={15} /> Editar em Operações
         </button>
       </div>
 
@@ -113,11 +114,11 @@ function CardLast({ op, aoEditar }: { op: OperacaoTabela; aoEditar: () => void }
     <div className="card">
       <div className="card-h">
         <div>
-          <div className="card-nome">📍 {op.nome}</div>
+          <div className="card-nome"><Icone nome="map-pin" tamanho={13} /> {op.nome}</div>
           <div className="card-sub">{op.local || 'Local não definido'}</div>
         </div>
         <button type="button" className="tag tag-acao" onClick={aoEditar}>
-          ✏️ Editar
+          <Icone nome="pencil" tamanho={15} /> Editar
         </button>
       </div>
 
@@ -140,7 +141,7 @@ function CardLast({ op, aoEditar }: { op: OperacaoTabela; aoEditar: () => void }
             ) : (
               valores.map((vl) => (
                 <tr key={vl.id}>
-                  <td>🚐 {vl.perfil_veiculo}</td>
+                  <td><Icone nome="truck" tamanho={12} /> {vl.perfil_veiculo}</td>
                   <td className="dir verde-forte">
                     {vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}
                   </td>
@@ -172,13 +173,13 @@ function CardFirst({
     <div className="card bloco-convite">
       <div className="card-h">
         <div>
-          <div className="card-nome">🥇 {op.nome}</div>
+          <div className="card-nome"><Icone nome="medal" tamanho={13} /> {op.nome}</div>
           <div className="card-sub">
             {op.total_hubs || 0} hub(s) · pagamento por faixa de KM
           </div>
         </div>
         <button type="button" className="tag tag-acao" onClick={aoEditar}>
-          ✏️ Editar
+          <Icone nome="pencil" tamanho={15} /> Editar
         </button>
       </div>
 
@@ -190,13 +191,13 @@ function CardFirst({
 
       <div className="card-acoes">
         <button type="button" className="btn primario sm" onClick={() => aoVerTabela('geral')}>
-          📊 Tabela · demais regiões
+          <Icone nome="table-2" tamanho={14} /> Tabela · demais regiões
         </button>
         <button type="button" className="btn ghost sm" onClick={() => aoVerTabela('mg')}>
-          📊 Tabela · Minas Gerais
+          <Icone nome="table-2" tamanho={14} /> Tabela · Minas Gerais
         </button>
         <button type="button" className="btn ghost sm" onClick={aoVerRegioes}>
-          📍 Ver as {op.total_hubs || 0} regiões
+          <Icone nome="map-pin" tamanho={14} /> Ver as {op.total_hubs || 0} regiões
         </button>
       </div>
     </div>

@@ -23,7 +23,9 @@ import { Icone } from '@/components/layout/Icone';
  * malha inteira: quem abria "First" não via nenhuma região.
  */
 
-const ICONES_GRUPO: Record<string, string> = { Last: '🚚', First: '🥇', XD: '🔀' };
+/** Nome do ícone por grupo de operação. Guardava o emoji; agora guarda a
+ *  chave do registro do Lucide. */
+const ICONES_GRUPO: Record<string, string> = { Last: 'truck', First: 'medal', XD: 'git-branch' };
 
 interface OperacaoComSubnome extends Operacao {
   subnome: string | null;
@@ -124,7 +126,9 @@ export function Operacoes() {
                   }
                 }}
               >
-                <div className="nav-card-ic nc-verde">{ICONES_GRUPO[grupo] || '🗂️'}</div>
+                <div className="nav-card-ic nc-verde">
+              <Icone nome={ICONES_GRUPO[grupo] || 'workflow'} tamanho={19} />
+            </div>
                 <div className="nav-card-txt">
                   <div className="nav-card-titulo">{grupo}</div>
                   <div className="nav-card-sub">{sub}</div>
@@ -159,7 +163,9 @@ export function Operacoes() {
                   }
                 }}
               >
-                <div className="nav-card-ic nc-verde">📍</div>
+                <div className="nav-card-ic nc-verde">
+              <Icone nome="map-pin" tamanho={19} />
+            </div>
                 <div className="nav-card-txt">
                   <div className="nav-card-titulo">{op.subnome || op.nome}</div>
                   <div className="nav-card-sub">
@@ -236,7 +242,9 @@ function MalhaFirst({
       </button>
 
       <div className="bloco bloco-convite">
-        <div className="bloco-titulo">🥇 First — {hubs.length} regiões atendidas</div>
+        <div className="bloco-titulo">
+        <Icone nome="medal" /> First — {hubs.length} regiões atendidas
+      </div>
         <div className="op-base">
           <div className="op-base-item">
             <div className="op-base-r">Regiões</div>
@@ -259,7 +267,7 @@ function MalhaFirst({
         </div>
         <div className="card-acoes margem-topo-media">
           <button type="button" className="btn primario sm" onClick={aoEditar}>
-            ✏️ Editar a operação
+            <Icone nome="pencil" tamanho={15} /> Editar a operação
           </button>
         </div>
       </div>
@@ -418,7 +426,9 @@ function ModalEditarOperacao({
       ) : (
         <>
           <hr className="sep" />
-          <div className="sub-titulo">💰 Valores por perfil de veículo</div>
+          <div className="sub-titulo">
+        <Icone nome="banknote" /> Valores por perfil de veículo
+      </div>
 
           {linhas.length === 0 ? (
             <p className="texto-secundario">Nenhum valor cadastrado.</p>
@@ -454,7 +464,7 @@ function ModalEditarOperacao({
                   onClick={() => setLinhas((a) => a.filter((_, j) => j !== i))}
                   aria-label="Remover esta linha"
                 >
-                  🗑️
+                  <Icone nome="trash-2" tamanho={15} />
                 </button>
               </div>
             ))
@@ -529,7 +539,7 @@ function ConteudoParaMotoristas() {
     setMsg(null);
     try {
       await operacoesApi.salvarConteudo(chave, texto);
-      setMsg({ ok: true, texto: '✅ Conteúdo salvo!' });
+      setMsg({ ok: true, texto: 'Conteúdo salvo.' });
     } catch (e) {
       setMsg({ ok: false, texto: e instanceof Error ? e.message : 'Não consegui salvar.' });
     }
@@ -553,7 +563,7 @@ function ConteudoParaMotoristas() {
       {msg && <div className={`alerta ${msg.ok ? 'ok' : 'erro'}`}>{msg.texto}</div>}
 
       <button type="button" className="btn primario sm" onClick={() => void salvar()}>
-        💾 Salvar conteúdo
+        <Icone nome="save" tamanho={15} /> Salvar conteúdo
       </button>
     </div>
   );

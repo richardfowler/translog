@@ -134,7 +134,7 @@ export function Financeiro() {
             className="btn ghost sm"
             onClick={() => setLancandoDesconto(true)}
           >
-            💸 Lançar desconto
+            <Icone nome="banknote" tamanho={15} /> Lançar desconto
           </button>
           <button type="button" className="btn primario sm" onClick={() => setCriando(true)}>
             + Novo faturamento
@@ -229,18 +229,18 @@ function TagPeriodo({ f }: { f: FechamentoLista }) {
   if (f.periodo_inicio && f.periodo_fim) {
     return (
       <Tag>
-        🗓️ {fData(f.periodo_inicio)} a {fData(f.periodo_fim)}
+        <Icone nome="calendar-days" tamanho={12} /> {fData(f.periodo_inicio)} a {fData(f.periodo_fim)}
       </Tag>
     );
   }
   if (f.primeira_viagem && f.ultima_viagem) {
     return (
       <Tag cor="lar">
-        🗓️ {fData(f.primeira_viagem)} a {fData(f.ultima_viagem)} (pelas rotas)
+        <Icone nome="calendar-days" tamanho={12} /> {fData(f.primeira_viagem)} a {fData(f.ultima_viagem)} (pelas rotas)
       </Tag>
     );
   }
-  return <Tag cor="lar">🗓️ Período não informado</Tag>;
+  return <Tag cor="lar"><Icone nome="calendar-days" tamanho={12} /> Período não informado</Tag>;
 }
 
 function CardFechamento({ f, aoAbrir }: { f: FechamentoLista; aoAbrir: () => void }) {
@@ -259,7 +259,7 @@ function CardFechamento({ f, aoAbrir }: { f: FechamentoLista; aoAbrir: () => voi
     >
       <div className="card-h">
         <div>
-          <div className="card-nome">👤 {f.motorista_nome}</div>
+          <div className="card-nome"><Icone nome="users" tamanho={13} /> {f.motorista_nome}</div>
           <div className="card-sub">
             CPF {fCpf(f.motorista_cpf)} · {f.quinzena || f.mes_ref} · {f.total_itens}{' '}
             {f.operacao_tipo === 'first' ? 'coleta(s)' : 'rota(s)'}
@@ -282,13 +282,13 @@ function CardFechamento({ f, aoAbrir }: { f: FechamentoLista; aoAbrir: () => voi
         <TagPeriodo f={f} />
         {/* Como o motorista prefere receber — vem do cadastro dele. */}
         {f.preferencia_pagamento && (
-          <Tag>💳 {f.preferencia_pagamento === 'semanal' ? 'Semanal' : 'Quinzenal'}</Tag>
+          <Tag><Icone nome="credit-card" tamanho={12} /> {f.preferencia_pagamento === 'semanal' ? 'Semanal' : 'Quinzenal'}</Tag>
         )}
         {f.ajustes_abertos > 0 && (
-          <Tag cor="verm">⚖️ {f.ajustes_abertos} ajuste(s) para responder</Tag>
+          <Tag cor="verm"><Icone nome="scale" tamanho={12} /> {f.ajustes_abertos} ajuste(s) para responder</Tag>
         )}
         {f.status === 'enviado' && <Tag cor="lar">⏳ Com o motorista</Tag>}
-        {f.criado_por_nome && <Tag>👤 {f.criado_por_nome}</Tag>}
+        {f.criado_por_nome && <Tag><Icone nome="users" tamanho={13} /> {f.criado_por_nome}</Tag>}
       </div>
     </div>
   );

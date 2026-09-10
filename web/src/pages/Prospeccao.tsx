@@ -73,7 +73,7 @@ export function Prospeccao() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">📊 Painel de BI</div>
+        <div className="bloco-titulo"><Icone nome="bar-chart-3" tamanho={15} /> Painel de BI</div>
         <div className="bi-reservado">
           <div className="bi-reservado-ic">
             <Icone nome="bar-chart-3" />
@@ -87,7 +87,7 @@ export function Prospeccao() {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">🧭 O que vem nesta aba</div>
+        <div className="bloco-titulo"><Icone nome="compass" tamanho={15} /> O que vem nesta aba</div>
         <div className="prospec-lista">
           {PREVISTO.map((p) => (
             <div key={p.titulo} className="prospec-item">

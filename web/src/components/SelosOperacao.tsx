@@ -1,4 +1,5 @@
 import { Tag } from '@/components/ui/Estado';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Em que operação a pessoa está — e, no First, de que hub ela sai.
@@ -27,7 +28,7 @@ export function SelosOperacao({
   hub_cidade,
   hub_uf,
 }: SelosOperacaoProps) {
-  if (!operacao) return <Tag cor="verm">🏷️ Sem operação definida</Tag>;
+  if (!operacao) return <Tag cor="verm"><Icone nome="workflow" tamanho={12} /> Sem operação definida</Tag>;
 
   const ehFirst = operacao_tipo === 'first';
   const nomeCurto = operacao.replace(/^(Last|First)\s*-\s*/, '');
@@ -35,15 +36,15 @@ export function SelosOperacao({
   return (
     <>
       <Tag cor={ehFirst ? 'op-first' : 'op-last'}>
-        {ehFirst ? '📦 First' : '🚚 Last'} · {nomeCurto}
+        <Icone nome={ehFirst ? 'medal' : 'truck'} tamanho={12} /> {ehFirst ? 'First' : 'Last'} · {nomeCurto}
       </Tag>
       {ehFirst &&
         (cod_hub ? (
           <Tag>
-            📍 Hub {cod_hub} · {hub_cidade}/{hub_uf}
+            <Icone nome="map-pin" tamanho={12} /> Hub {cod_hub} · {hub_cidade}/{hub_uf}
           </Tag>
         ) : (
-          <Tag cor="verm">📍 Hub não definido</Tag>
+          <Tag cor="verm"><Icone nome="map-pin" tamanho={12} /> Hub não definido</Tag>
         ))}
     </>
   );

@@ -611,3 +611,48 @@ button.resumo-card:active,
 }
 
 .tag svg { flex-shrink: 0; opacity: .9; }
+
+/* ── Ícone inline ao lado de texto ─────────────────────────────────────
+   O Preflight do Tailwind — que entra junto com @heroui/styles — define
+   `svg { display: block }`. Faz sentido para o caso comum (ícone sozinho
+   num botão, sem a folga da linha de base embaixo), mas quebra todo lugar
+   onde o ícone deveria acompanhar o texto: ele passa a ocupar uma linha
+   inteira e o título aparece EMBAIXO do próprio ícone.
+
+   Era o que estava acontecendo em "Operações", e valia para qualquer tela
+   que pusesse <Icone> antes do texto. O conserto é tornar o contêiner uma
+   linha flex, e não devolver o svg para inline: assim o ícone alinha pelo
+   centro do texto, e não pela linha de base, que é onde ele ficava sempre
+   um fio baixo demais. */
+
+.titulo,
+.bloco-titulo,
+.sub-titulo,
+.painel-nome,
+.secao-titulo,
+.modal-h h3,
+.card-nome {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* O título de tela costuma dividir a linha com botões à direita. O flex
+   não pode encolher o texto até quebrar letra a letra. */
+.titulo { min-width: 0; }
+.titulo > svg { flex-shrink: 0; }
+
+/* Nos títulos maiores o ícone acompanha o corpo do texto. */
+.titulo > svg { width: 24px; height: 24px; color: var(--verde-txt); }
+.bloco-titulo > svg,
+.sub-titulo > svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+/* Alerta é parágrafo com um ícone à esquerda: alinhar pelo topo, porque o
+   texto pode ter três linhas e o ícone não deve centralizar nelas. */
+.alerta {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.alerta > svg { flex-shrink: 0; margin-top: 2px; }

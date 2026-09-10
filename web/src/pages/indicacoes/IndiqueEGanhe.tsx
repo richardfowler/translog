@@ -8,6 +8,7 @@ import { copiarTexto } from '@/utils/area-transferencia';
 import { fData } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { infoIndic } from './statusIndicacao';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Indique e Ganhe — a tela do motorista.
@@ -95,7 +96,7 @@ export function IndiqueEGanhe() {
             className="btn primario sm"
             onClick={() => copiar(link, 'Link copiado!')}
           >
-            🔗 Copiar link de cadastro
+            <Icone nome="link" tamanho={15} /> Copiar link de cadastro
           </button>
           <a
             className="btn ghost sm link-sem-sublinhado"
