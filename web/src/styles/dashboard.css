@@ -436,7 +436,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--txt-muted);
+  /* `--txt-muted` deixava em 4,4:1 no escuro depois que a paleta passou a
+     usar os hex do briefing. Isto aqui é rótulo, não dica de canto: vai
+     para o secundário, que dá 6,8:1. */
+  color: var(--txt-sec);
   gap: 8px;
   font-size: 12.5px;
 }

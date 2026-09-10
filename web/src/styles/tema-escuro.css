@@ -31,20 +31,23 @@
      Três degraus de escuro, não um só: fundo da página, cartão e
      superfície elevada. Sem essa separação, cartão sobre fundo vira uma
      mancha única e a estrutura da tela desaparece. */
-  --bg:      #070C14;
-  --card:    #0F1724;
-  --surface: #141D2C;
-  --border:  #22304380;
-  --hover:   #1A2534;
+  /* Estes seis são os hex que o briefing especificou, ao pé da letra. A
+     primeira versão tinha valores próximos mas não iguais — e "próximo"
+     não é o pedido. */
+  --bg:      #060B14;
+  --card:    #0C1626;
+  --surface: #122032;
+  --border:  #1B2A3D;
+  --hover:   #16253A;
 
   /* ── Texto ──────────────────────────────────────────────────────────
      Branco puro sobre fundo quase preto vibra e cansa em leitura longa.
      O texto principal é um branco levemente azulado, alinhado ao azul da
      marca. */
-  --txt:           #E6EDF8;
-  --txt-sec:       #A7B8CE;
-  --txt-muted:     #8497AF;
-  --txt-invertido: #070C14;
+  --txt:           #F5F7FA;
+  --txt-sec:       #8FA0B5;
+  --txt-muted:     #74869B;
+  --txt-invertido: #060B14;
 
   /* ── Cores de TEXTO ─────────────────────────────────────────────────
      A inversão do par claro. No tema claro o verde de escrever é mais
@@ -53,7 +56,10 @@
      o de preencher. Essa regra o próprio legado já conhecia — o item
      ativo da sidebar usa --brand-green-light justamente porque o verde
      escuro sumia no azul da marca. */
-  --verde-txt:   #34D399;
+  /* O verde de escrever passa a ser o verde CLARO da marca, não um tom
+     derivado. O briefing pede o verde oficial como acento, e sobre o cartão
+     #0C1626 ele dá 7,09:1 — não havia motivo para inventar um #34D399. */
+  --verde-txt:   #10B981;
   --verm-txt:    #FDA4B4;
   --laranja-txt: #FCD34D;
   --azul-txt:    #93C5FD;
@@ -104,7 +110,7 @@
   /* Sidebar e topbar sobem um degrau em relação ao fundo da página: no
      escuro o azul da marca fica quase igual ao fundo e as duas superfícies
      se confundiriam com o conteúdo. */
-  --casca-fundo: #0A121D;
+  --casca-fundo: #07101D;
 }
 
 /* ── HeroUI ────────────────────────────────────────────────────────────
