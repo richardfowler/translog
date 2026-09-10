@@ -1,0 +1,209 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Painel do motorista — a faixa de resumo do Dashboard.
+
+   Este é o ÚNICO arquivo de CSS do projeto que não veio do Vanilla: o
+   `legado.css` é o CSS antigo na íntegra e o `componentes.css` são os
+   `style=""` do HTML antigo virados classe. Desenho novo não cabe em
+   nenhum dos dois sem quebrar a premissa deles, então mora aqui.
+
+   Nenhuma cor nova. Tudo sai dos tokens de `theme.css`, inclusive a
+   distinção entre verde de preencher e verde de escrever — os pares de
+   contraste são decisão de acessibilidade e não foram tocados.
+
+   Para reverter o Dashboard ao estado anterior basta remover o import
+   deste arquivo em `index.css` e o bloco <ResumoMotorista> em
+   `pages/Dashboard.tsx`. Os atalhos continuam de pé sozinhos.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── Cabeçalho da tela ─────────────────────────────────────────────────
+   A saudação substitui o "Dashboard" repetido — o título da tela já está
+   na topbar, escrever de novo gastava a linha mais visível da página com
+   uma palavra que o motorista não precisa ler. */
+
+.painel-saudacao {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--txt);
+  letter-spacing: -0.3px;
+  margin-bottom: 2px;
+}
+
+.painel-saudacao strong {
+  font-weight: 700;
+}
+
+/* Sentence case de propósito. O subtítulo antigo era caixa alta com
+   letter-spacing em 47 caracteres ("ATALHOS PARA AS TAREFAS MAIS USADAS
+   DO DIA A DIA"): caixa alta remove a silhueta das palavras e passa a ser
+   lida letra a letra, o que a partir de umas 40 posições cansa. Como
+   eyebrow curto (.bloco-titulo) a maiúscula funciona; como frase, não. */
+.painel-sub {
+  font-size: 13px;
+  color: var(--txt-sec);
+  margin-bottom: 18px;
+}
+
+/* ── Faixa de resumo ───────────────────────────────────────────────────
+   Três cartões de estado. Mesma geometria do .card do legado (raio --r,
+   borda 1px, faixa de 3px à esquerda), para não introduzir uma segunda
+   linguagem de cartão na mesma tela em que vivem os .nav-card. */
+
+.resumo {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+@media (min-width: 640px) {
+  .resumo { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (min-width: 1024px) {
+  .resumo { grid-template-columns: repeat(3, 1fr); }
+}
+
+.resumo-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--r);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--tr);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 104px;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+}
+
+/* Só é clicável quando há para onde ir; um cartão vazio não vira botão. */
+.resumo-card[role='button'],
+button.resumo-card {
+  cursor: pointer;
+}
+
+.resumo-card[role='button']:hover,
+button.resumo-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-float);
+}
+
+.resumo-card:focus-visible {
+  outline: 2px solid var(--verde-txt);
+  outline-offset: 2px;
+}
+
+/* Os três estados possíveis da faixa. A cor à esquerda é o único sinal
+   cromático: verde = em dia, laranja = precisa de você, cinza = nada
+   pendente. Os mesmos três papéis que os .badge já usam no resto do app. */
+.resumo-card.ok      { border-left-color: var(--verde-txt); }
+.resumo-card.atencao { border-left-color: var(--laranja); }
+.resumo-card.neutro  { border-left-color: var(--border); }
+
+.resumo-rotulo {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--txt-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.resumo-rotulo .ic,
+.resumo-rotulo svg {
+  width: 14px;
+  height: 14px;
+  color: var(--txt-muted);
+}
+
+/* O número/valor. 24px e não os 28px do .stat: aqui ele divide a linha
+   com texto, e 28px empurrava o resto do cartão para baixo da dobra no
+   celular. */
+.resumo-valor {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--txt);
+  line-height: 1.15;
+  letter-spacing: -0.4px;
+}
+
+.resumo-valor.verde   { color: var(--verde-txt); }
+.resumo-valor.laranja { color: var(--laranja-txt); }
+.resumo-valor.apagado {
+  color: var(--txt-muted);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Valor curto o bastante para caber, mas que em telas estreitas ainda
+   pode estourar (uma origem→destino longa, por exemplo). */
+.resumo-valor.texto {
+  font-size: 17px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resumo-apoio {
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-top: auto;
+}
+
+.resumo-apoio.erro { color: var(--verm-txt); }
+
+/* ── Chamada de ação ───────────────────────────────────────────────────
+   A faixa que aparece só quando existe algo esperando pelo motorista.
+   Reaproveita a cor do .alerta.aviso do legado em vez de inventar outra. */
+
+.painel-chamada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: var(--rs);
+  background: var(--lar-dim);
+  border: 1px solid rgba(240, 176, 64, 0.35);
+  color: var(--laranja-txt);
+  font-size: 13px;
+  margin-bottom: 18px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: all var(--tr);
+}
+
+.painel-chamada:hover { background: rgba(240, 176, 64, 0.2); }
+
+.painel-chamada:focus-visible {
+  outline: 2px solid var(--laranja-txt);
+  outline-offset: 2px;
+}
+
+.painel-chamada-ic {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.painel-chamada-txt { flex: 1; min-width: 0; }
+
+.painel-chamada-chev {
+  flex-shrink: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* ── Atalhos ───────────────────────────────────────────────────────────
+   Passam a ser o segundo nível da tela, não o primeiro. O eyebrow curto
+   em caixa alta (.bloco-titulo) é o que separa uma seção da outra. */
+
+.painel-atalhos-titulo { margin-bottom: 12px; }

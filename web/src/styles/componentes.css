@@ -160,11 +160,6 @@
   margin: 0;
 }
 
-/* era: <div class="bloco-titulo" style="margin-bottom:10px"> */
-.bloco-titulo-atalhos {
-  margin-bottom: 10px;
-}
-
 /* era: <input class="busca" style="max-width:260px"> */
 .busca-estreita {
   max-width: 260px;
