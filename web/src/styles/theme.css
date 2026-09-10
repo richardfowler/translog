@@ -66,6 +66,40 @@
   --rx: 6px;
   --tr: .18s ease;
   --font: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* ── Tokens do restyle ────────────────────────────────────────────────
+     Daqui para baixo NÃO veio do Vanilla: são os valores novos do restyle
+     visual. Ficam neste arquivo porque ele é a fonte única de cor, raio,
+     sombra e medida, e espalhar token por dois lugares é pior do que
+     marcar a fronteira. Nenhuma COR nova entra aqui — o restyle mexe em
+     tipografia, profundidade e movimento, e a paleta segue travada.
+
+     A fonte de exibição. Só títulos e números grandes; campo, tabela e
+     rótulo continuam na Inter. */
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  /* Curvas de movimento. `--ease-saida` é a de desaceleração rápida usada
+     em quase tudo que entra na tela; `--ease-mola` passa levemente do
+     ponto final e volta, e fica reservada para o que responde a um toque
+     (botão, card sob o cursor). */
+  --ease-saida: cubic-bezier(.16, 1, .3, 1);
+  --ease-mola:  cubic-bezier(.34, 1.56, .64, 1);
+  --tr-rapida:  .14s var(--ease-saida);
+  --tr-media:   .28s var(--ease-saida);
+  --tr-lenta:   .45s var(--ease-saida);
+
+  /* Elevação em camadas. As três sombras do Vanilla (--shadow-sm/md/float)
+     continuam válidas e em uso; estas acrescentam o degrau de baixo (uma
+     borda-sombra quase imperceptível, para o card não depender só do
+     traço de 1px) e o de cima (o card sob o cursor). */
+  --elev-0: 0 1px 2px rgba(15, 23, 42, .04);
+  --elev-1: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 12px -2px rgba(15, 23, 42, .07);
+  --elev-2: 0 2px 4px rgba(15, 23, 42, .05), 0 12px 28px -6px rgba(15, 23, 42, .13);
+  --elev-3: 0 4px 8px rgba(15, 23, 42, .06), 0 24px 48px -12px rgba(15, 23, 42, .20);
+
+  /* O anel de foco, num lugar só. Era repetido em quatro regras do legado
+     com valores ligeiramente diferentes. */
+  --anel-foco: 0 0 0 3px rgba(5, 150, 105, .18);
   --shadow-sm: 0 2px 6px -1px rgba(15,23,42,.09), 0 1px 3px -1px rgba(15,23,42,.06);
   --shadow-md: 0 10px 24px -4px rgba(15,23,42,.14), 0 4px 8px -4px rgba(15,23,42,.08);
   --shadow-float: 0 16px 36px -8px rgba(15,23,42,.22), 0 6px 12px -6px rgba(15,23,42,.12);

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Icone } from '@/components/layout/Icone';
 import { MotoristaCard } from '@/components/MotoristaCard';
-import { Carregando, Vazio } from '@/components/ui/Estado';
+import { Carregando, Esqueleto, Vazio } from '@/components/ui/Estado';
 import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -367,14 +367,16 @@ function CartaoResumo({
   children,
   apoio,
   apoioErro,
+  carregando,
   aoClicar,
 }: {
   estado: 'ok' | 'atencao' | 'neutro';
   icone: string;
   rotulo: string;
   children: ReactNode;
-  apoio: string;
+  apoio: ReactNode;
   apoioErro?: boolean;
+  carregando?: boolean;
   aoClicar?: () => void;
 }) {
   const conteudo = (
@@ -388,11 +390,21 @@ function CartaoResumo({
     </>
   );
 
+  /* `aria-busy` é o que comunica a carga a quem usa leitor de tela: o
+     esqueleto é um retângulo cinza e não tem o que ser lido. */
+  const ocupado = carregando ? true : undefined;
+
   // Sem destino, é um cartão de leitura — não vira botão só por simetria.
-  if (!aoClicar) return <div className={`resumo-card ${estado}`}>{conteudo}</div>;
+  if (!aoClicar) {
+    return (
+      <div className={`resumo-card ${estado}`} aria-busy={ocupado}>
+        {conteudo}
+      </div>
+    );
+  }
 
   return (
-    <button type="button" className={`resumo-card ${estado}`} onClick={aoClicar}>
+    <button type="button" className={`resumo-card ${estado}`} aria-busy={ocupado} onClick={aoClicar}>
       {conteudo}
     </button>
   );
@@ -443,22 +455,23 @@ function ResumoMotorista() {
             falhou.fechamento
               ? 'Não consegui carregar.'
               : carregando
-                ? 'Carregando…'
+                ? <Esqueleto variante="apoio" />
                 : fechamento
                   ? `${lFechStatus(fechamento.status)}${ajustes > 0 ? ` · ${ajustes} ajuste(s) em aberto` : ''}`
                   : 'Nenhum fechamento por enquanto.'
           }
           apoioErro={falhou.fechamento}
+          carregando={carregando}
           aoClicar={() => navigate('/faturamento')}
         >
-          {fechamento ? (
+          {carregando ? (
+            <Esqueleto variante="valor" />
+          ) : fechamento ? (
             <div className={`resumo-valor${aguardando ? ' laranja' : ' verde'}`}>
               {moeda(fechamento.valor_total)}
             </div>
           ) : (
-            <div className="resumo-valor apagado">
-              {carregando || falhou.fechamento ? '—' : 'Sem fechamento'}
-            </div>
+            <div className="resumo-valor apagado">{falhou.fechamento ? '—' : 'Sem fechamento'}</div>
           )}
         </CartaoResumo>
 
@@ -470,42 +483,51 @@ function ResumoMotorista() {
             falhou.rota
               ? 'Não consegui carregar.'
               : carregando
-                ? 'Carregando…'
+                ? <Esqueleto variante="apoio" />
                 : rota
                   ? `${diaEMes(rota.data_viagem)}${rota.veiculo_placa ? ` · ${rota.veiculo_placa}` : ''}`
                   : 'Nada agendado para você.'
           }
           apoioErro={falhou.rota}
+          carregando={carregando}
           aoClicar={() => navigate('/rotas')}
         >
-          {rota ? (
+          {carregando ? (
+            <Esqueleto variante="texto" />
+          ) : rota ? (
             <div className="resumo-valor texto" title={`${rota.origem} → ${rota.destino}`}>
               {rota.origem} → {rota.destino}
             </div>
           ) : (
-            <div className="resumo-valor apagado">
-              {carregando || falhou.rota ? '—' : 'Sem rota agendada'}
-            </div>
+            <div className="resumo-valor apagado">{falhou.rota ? '—' : 'Sem rota agendada'}</div>
           )}
         </CartaoResumo>
 
         <CartaoResumo
-          estado={falhou.ocorrencias ? 'neutro' : ocorrenciasAbertas > 0 ? 'atencao' : 'ok'}
+          /* `carregando` entra no cálculo porque zero ocorrências ainda não é
+             um fato durante a carga: sem isto o cartão pinta a faixa verde de
+             "tudo certo" antes de a resposta chegar. */
+          estado={
+            carregando || falhou.ocorrencias ? 'neutro' : ocorrenciasAbertas > 0 ? 'atencao' : 'ok'
+          }
           icone="alert-triangle"
           rotulo="Ocorrências"
           apoio={
             falhou.ocorrencias
               ? 'Não consegui carregar.'
               : carregando
-                ? 'Carregando…'
+                ? <Esqueleto variante="apoio" />
                 : ocorrenciasAbertas > 0
                   ? 'Aguardando resposta da operação.'
                   : 'Nenhuma pendente. Tudo certo.'
           }
           apoioErro={falhou.ocorrencias}
+          carregando={carregando}
           aoClicar={() => navigate('/ocorrencias')}
         >
-          {carregando || falhou.ocorrencias ? (
+          {carregando ? (
+            <Esqueleto variante="valor" />
+          ) : falhou.ocorrencias ? (
             <div className="resumo-valor apagado">—</div>
           ) : (
             <div className={`resumo-valor${ocorrenciasAbertas > 0 ? ' laranja' : ' verde'}`}>
