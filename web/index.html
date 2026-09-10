@@ -22,6 +22,26 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- O tema tem de estar decidido ANTES do primeiro quadro. Se ficasse só
+       no React, quem usa o escuro veria a tela branca piscar a cada carga,
+       enquanto o bundle baixa e monta. São seis linhas síncronas no <head>,
+       que é o preço combinado para não piscar.
+
+       A mesma regra do useTema.ts, repetida aqui de propósito: "sistema" é o
+       padrão e segue o aparelho; escolha explícita vence. O try/catch existe
+       porque em janela anônima e em alguns WebViews o localStorage lança. -->
+  <script>
+    (function () {
+      var t = 'sistema';
+      try { t = localStorage.getItem('tl_tema') || 'sistema'; } catch (e) {}
+      var escuro = t === 'escuro' ||
+        (t === 'sistema' && window.matchMedia &&
+         window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute('data-theme', escuro ? 'dark' : 'light');
+      document.documentElement.style.colorScheme = escuro ? 'dark' : 'light';
+    })();
+  </script>
 </head>
 <body>
   <div id="root"></div>

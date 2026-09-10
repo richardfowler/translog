@@ -62,6 +62,13 @@ export interface Motorista {
 
   // Pendências que o backend já calcula e manda prontas para o card.
   treino_vistos?: number | null;
+  /** Veículo ativo do motorista. Vem da listagem e do dashboard. */
+  placa?: string | null;
+  modelo?: string | null;
+  tipo_veiculo?: string | null;
+  /** Tem rota em trânsito agora. Calculado no SELECT, não guardado. */
+  em_rota?: boolean;
+
   treino_total?: number;
   pagamentos_pendentes?: number;
   feedbacks_abertos?: number;

@@ -28,3 +28,16 @@
       as duas regras disputam o mesmo elemento. */
 @import "./painel.css";
 @import "./restyle.css";
+
+/* 6. casca.css + dashboard.css — a linguagem visual do produto novo, no
+      desenho da referência. Vêm depois do restyle porque redesenham as
+      mesmas superfícies (sidebar, topbar, cartão) num nível acima. */
+@import "./casca.css";
+@import "./dashboard.css";
+
+/* 6. tema-escuro.css — a segunda paleta, com os pares de contraste medidos
+      de novo (contraste não se herda ao inverter o fundo). Vale só quando o
+      <html> tem data-theme="dark"; sem o atributo, o sistema é exatamente o
+      claro de sempre. Vem depois de tudo porque precisa vencer inclusive as
+      cores fixas que o legado escreveu na mão. */
+@import "./tema-escuro.css";
