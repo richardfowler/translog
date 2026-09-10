@@ -1,4 +1,5 @@
 import type { Politica } from './politicas';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Os blocos que se repetem entre as políticas.
@@ -12,7 +13,7 @@ import type { Politica } from './politicas';
 
 const REGRAS_LAST = [
   {
-    ic: '🛣️',
+    ic: 'route',
     titulo: 'Pedágios',
     texto: (
       <>
@@ -21,12 +22,12 @@ const REGRAS_LAST = [
     ),
   },
   {
-    ic: '📅',
+    ic: 'calendar-days',
     titulo: 'Faltas',
     texto: <>Em caso de falta em dia da escala, será descontado o valor da diária correspondente.</>,
   },
   {
-    ic: '🎯',
+    ic: 'target',
     titulo: 'Meta de sucesso (SLA)',
     texto: (
       <>
@@ -40,11 +41,11 @@ const REGRAS_LAST = [
 export function BlocoRegrasLast() {
   return (
     <div className="bloco">
-      <div className="bloco-titulo">📋 Regras</div>
+      <div className="bloco-titulo"><Icone nome="clipboard-list" /> Regras</div>
       <div className="pol-regras">
         {REGRAS_LAST.map((r) => (
           <div key={r.titulo} className="pol-regra">
-            <div className="pol-regra-ic">{r.ic}</div>
+            <div className="pol-regra-ic"><Icone nome={r.ic} tamanho={20} /></div>
             <div>
               <strong>{r.titulo}</strong>
               <p>{r.texto}</p>
@@ -60,32 +61,32 @@ export function BlocoRegrasLast() {
 
 const ETAPAS: Record<'last' | 'first', Array<[string, string, string]>> = {
   first: [
-    ['🚛', 'Execução das coletas', 'Você coleta nos clientes e leva ao CD.'],
-    ['📅', 'Fechamento quinzenal', 'As viagens são consolidadas conforme o período.'],
-    ['📊', 'Cálculo pela tabela', 'O KM rodado define a faixa e o valor do frete.'],
-    ['💳', 'Pagamento no cartão', 'Via cartão PAGBEM VISA, conforme calendário.'],
-    ['💵', 'Adiantamento (opcional)', 'Até 80% do valor a receber, semanalmente.'],
-    ['🔄', 'Continuidade', 'Com o pagamento realizado, você segue na operação.'],
+    ['truck', 'Execução das coletas', 'Você coleta nos clientes e leva ao CD.'],
+    ['calendar-days', 'Fechamento quinzenal', 'As viagens são consolidadas conforme o período.'],
+    ['table-2', 'Cálculo pela tabela', 'O KM rodado define a faixa e o valor do frete.'],
+    ['credit-card', 'Pagamento no cartão', 'Via cartão PAGBEM VISA, conforme calendário.'],
+    ['banknote', 'Adiantamento (opcional)', 'Até 80% do valor a receber, semanalmente.'],
+    ['refresh-cw', 'Continuidade', 'Com o pagamento realizado, você segue na operação.'],
   ],
   last: [
-    ['🚛', 'Execução das rotas', 'Você realiza as entregas conforme a programação e escala.'],
-    ['📅', 'Fechamento quinzenal', 'As viagens são consolidadas conforme o período de fechamento.'],
-    ['📊', 'Emissão de relatórios', 'Relatórios de entregas e indicadores validados pela operação.'],
-    ['💳', 'Pagamento no cartão', 'Via cartão PAGBEM VISA, conforme calendário.'],
-    ['💵', 'Adiantamento (opcional)', 'Até 80% do valor a receber, semanalmente.'],
-    ['🔄', 'Continuidade', 'Com o pagamento realizado, você segue na operação conforme sua escala.'],
+    ['truck', 'Execução das rotas', 'Você realiza as entregas conforme a programação e escala.'],
+    ['calendar-days', 'Fechamento quinzenal', 'As viagens são consolidadas conforme o período de fechamento.'],
+    ['bar-chart-3', 'Emissão de relatórios', 'Relatórios de entregas e indicadores validados pela operação.'],
+    ['credit-card', 'Pagamento no cartão', 'Via cartão PAGBEM VISA, conforme calendário.'],
+    ['banknote', 'Adiantamento (opcional)', 'Até 80% do valor a receber, semanalmente.'],
+    ['refresh-cw', 'Continuidade', 'Com o pagamento realizado, você segue na operação conforme sua escala.'],
   ],
 };
 
 export function BlocoFluxoPagamento({ modo }: { modo: 'last' | 'first' }) {
   return (
     <div className="bloco">
-      <div className="bloco-titulo">💳 Fluxo de pagamento</div>
+      <div className="bloco-titulo"><Icone nome="credit-card" /> Fluxo de pagamento</div>
       <div className="pol-fluxo">
         {ETAPAS[modo].map(([ic, t, d], i) => (
           <div key={t} className="pol-etapa">
             <div className="pol-etapa-n">{String(i + 1).padStart(2, '0')}</div>
-            <div className="pol-etapa-ic">{ic}</div>
+            <div className="pol-etapa-ic"><Icone nome={ic} tamanho={20} /></div>
             <div className="pol-etapa-t">{t}</div>
             <div className="pol-etapa-d">{d}</div>
           </div>
@@ -94,7 +95,7 @@ export function BlocoFluxoPagamento({ modo }: { modo: 'last' | 'first' }) {
 
       <div className="grid-2 margem-topo-grande">
         <div>
-          <div className="sub-titulo">🗓️ Calendário</div>
+          <div className="sub-titulo"><Icone nome="calendar-days" /> Calendário</div>
           <table className="tabela-frete tabela-estreita">
             <thead>
               <tr>
@@ -115,7 +116,7 @@ export function BlocoFluxoPagamento({ modo }: { modo: 'last' | 'first' }) {
           </table>
         </div>
         <div>
-          <div className="sub-titulo">💵 Adiantamento semanal (opcional)</div>
+          <div className="sub-titulo"><Icone nome="banknote" /> Adiantamento semanal (opcional)</div>
           <div className="pol-texto">
             Até <strong className="pol-percentual">80%</strong> do valor a receber.
             <br />
@@ -160,7 +161,7 @@ export function BlocoDocumentacao({ modo }: { modo: 'last' | 'first' }) {
 
   return (
     <div className="bloco">
-      <div className="bloco-titulo">📄 Documentação para cadastro</div>
+      <div className="bloco-titulo"><Icone nome="file-text" /> Documentação para cadastro</div>
       <p className="texto-secundario margem-baixo">
         Gerenciadora de risco: <strong className="texto-forte">{ehFirst ? 'ATLAS GR' : 'GUEP GR'}</strong> · Veículos{' '}
         {ehFirst ? (
@@ -197,7 +198,7 @@ export function BlocoDocumentacao({ modo }: { modo: 'last' | 'first' }) {
 export function BlocoAntt() {
   return (
     <div className="bloco bloco-antt">
-      <div className="bloco-titulo">⚠️ Aviso — Registro na ANTT (RNTRC)</div>
+      <div className="bloco-titulo"><Icone nome="alert-triangle" /> Aviso — Registro na ANTT (RNTRC)</div>
       <p className="pol-aviso-forte">
         A Imediato Nexway não faz pagamento sem vínculo na ANTT.
       </p>
@@ -244,10 +245,10 @@ const PROIBIDOS: Array<[string, string]> = [
 export function BlocoEpis() {
   return (
     <div className="bloco">
-      <div className="bloco-titulo">🦺 Guia de segurança no trabalho</div>
+      <div className="bloco-titulo"><Icone nome="hard-hat" /> Guia de segurança no trabalho</div>
       <div className="grid-2">
         <div>
-          <div className="sub-titulo sub-titulo-verde">✅ EPIs obrigatórios</div>
+          <div className="sub-titulo sub-titulo-verde"><Icone nome="check-circle-2" /> EPIs obrigatórios</div>
           <ul className="pol-lista">
             {EPIS_OBRIGATORIOS.map((e) => (
               <li key={e}>{e}</li>
@@ -255,7 +256,7 @@ export function BlocoEpis() {
           </ul>
         </div>
         <div>
-          <div className="sub-titulo sub-titulo-vermelho">🚫 Acessórios e itens proibidos</div>
+          <div className="sub-titulo sub-titulo-vermelho"><Icone nome="ban" /> Acessórios e itens proibidos</div>
           <ul className="pol-lista pol-lista-nao">
             {PROIBIDOS.map(([titulo, motivo]) => (
               <li key={titulo}>
@@ -279,7 +280,7 @@ export function CapaPolitica({ p }: { p: Politica }) {
   return (
     <div className="pol-capa">
       <div className="pol-capa-selo">
-        {p.tipo === 'first' ? '📦 Operação First' : '🚚 Operação Last'}
+        <><Icone nome={p.tipo === 'first' ? 'package' : 'truck'} tamanho={13} /> Operação {p.tipo === 'first' ? 'First' : 'Last'}</>
       </div>
       <h3 className="pol-capa-titulo">{p.nome}</h3>
       <p className="pol-capa-sub">{p.sub}</p>
@@ -292,7 +293,7 @@ export function CapaPolitica({ p }: { p: Politica }) {
           target="_blank"
           rel="noopener"
         >
-          ⬇️ Baixar a apresentação em PDF
+          <Icone nome="download" tamanho={15} /> Baixar a apresentação em PDF
         </a>
       )}
     </div>

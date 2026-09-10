@@ -104,7 +104,7 @@ export function ImportarRotas({
 
   return (
     <div className="bloco bloco-destacado">
-      <div className="bloco-titulo">📥 Importar as rotas da quinzena</div>
+      <div className="bloco-titulo"><Icone nome="import" /> Importar as rotas da quinzena</div>
       <p className="texto-secundario texto-menor margem-baixo-menor">
         Aceita <strong>.csv</strong> e <strong>.xlsx</strong>. A primeira linha precisa ser o
         cabeçalho. Colunas reconhecidas: rota, data, placa, tipo_viagem, km, qt_paradas, valor_km,
@@ -165,7 +165,7 @@ export function ImportarRotas({
             disabled={importando}
             onClick={() => void importar(false)}
           >
-            {importando ? 'Importando…' : `📥 Importar ${linhas.length} rota(s)`}
+            {importando ? 'Importando…' : <><Icone nome="import" tamanho={15} /> Importar {linhas.length} rota(s)</>}
           </button>
         </div>
       )}

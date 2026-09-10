@@ -8,6 +8,7 @@ import type { AjustePedido, FechamentoDetalhe, ItemFechamento } from '@/services
 import { fData } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { CAMPOS_AJUSTE } from './rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Controle de Ajustes de Faturamento — onde o motorista aponta a divergência.
@@ -152,7 +153,7 @@ export function ControleAjustes({
           disabled={enviando}
           onClick={() => void enviar()}
         >
-          {enviando ? 'Enviando…' : '📤 Enviar contestação'}
+          {enviando ? 'Enviando…' : <><Icone nome="send" tamanho={15} /> Enviar contestação</>}
         </button>
       </div>
     </Modal>

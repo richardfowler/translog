@@ -25,6 +25,8 @@ interface Pergunta {
 
 interface BlocoFaq {
   titulo: string;
+  /** Nome no registro do <Icone>. Antes o desenho vinha colado no título. */
+  ic: string;
   /** A borda verde à esquerda do bloco de pagamento parcial, como no original. */
   destaque?: boolean;
   perguntas: Pergunta[];
@@ -32,22 +34,24 @@ interface BlocoFaq {
 
 const FAQ: BlocoFaq[] = [
   {
-    titulo: '💰 Ciclo de Pagamentos',
+    titulo: 'Ciclo de Pagamentos',
+    ic: 'banknote',
     perguntas: [
-      { q: '📅 Quando recebo pelos dias 1 a 15?', a: <>No dia <strong>5 do mês seguinte</strong>.</> },
-      { q: '📅 Quando recebo pelos dias 16 a 31?', a: <>No dia <strong>20 do mês seguinte</strong>.</> },
+      { q: 'Quando recebo pelos dias 1 a 15?', a: <>No dia <strong>5 do mês seguinte</strong>.</> },
+      { q: 'Quando recebo pelos dias 16 a 31?', a: <>No dia <strong>20 do mês seguinte</strong>.</> },
       {
-        q: '🔄 A remuneração é mensal ou quinzenal?',
+        q: 'A remuneração é mensal ou quinzenal?',
         a: <>O formato é <strong>quinzenal</strong>, com dois fechamentos por mês.</>,
       },
     ],
   },
   {
-    titulo: '💰 Recebi só uma parte do valor — e agora?',
+    titulo: 'Recebi só uma parte do valor — e agora?',
+    ic: 'scale',
     destaque: true,
     perguntas: [
       {
-        q: '⏳ Ainda não caiu nada na minha conta',
+        q: 'Ainda não caiu nada na minha conta',
         a: (
           <>
             Caso você ainda não tenha recebido, peço que{' '}
@@ -56,7 +60,7 @@ const FAQ: BlocoFaq[] = [
         ),
       },
       {
-        q: '💰 Recebeu apenas um valor?',
+        q: 'Recebeu apenas um valor?',
         a: (
           <>
             Caso tenha recebido apenas um valor menor do que o esperado, pode ser porque parte das
@@ -71,7 +75,7 @@ const FAQ: BlocoFaq[] = [
         ),
       },
       {
-        q: '🧾 E o espelho do pagamento?',
+        q: 'E o espelho do pagamento?',
         a: (
           <>
             Peço, por gentileza, que aguardem a conclusão das emissões antes de considerar que
@@ -83,18 +87,19 @@ const FAQ: BlocoFaq[] = [
     ],
   },
   {
-    titulo: '💵 Adiantamentos Semanais',
+    titulo: 'Adiantamentos Semanais',
+    ic: 'wallet',
     perguntas: [
       {
-        q: '⏰ Quando posso solicitar adiantamento?',
+        q: 'Quando posso solicitar adiantamento?',
         a: <>Na semana <strong>seguinte</strong> à semana trabalhada.</>,
       },
       {
-        q: '💲 Qual o percentual máximo de adiantamento?',
+        q: 'Qual o percentual máximo de adiantamento?',
         a: <>Até <strong>80%</strong> do valor dos fretes realizados na semana.</>,
       },
       {
-        q: '🔒 O que acontece com os 20% restantes?',
+        q: 'O que acontece com os 20% restantes?',
         a: (
           <>
             São retidos e creditados nas <strong>datas oficiais de fechamento</strong> (dia 5 ou dia
@@ -105,18 +110,19 @@ const FAQ: BlocoFaq[] = [
     ],
   },
   {
-    titulo: '📋 Vínculo ANTT e Tributação',
+    titulo: 'Vínculo ANTT e Tributação',
+    ic: 'clipboard-list',
     perguntas: [
       {
-        q: '👤 Tenho ANTT como Pessoa Física. Tem desconto?',
+        q: 'Tenho ANTT como Pessoa Física. Tem desconto?',
         a: <>Sim. Será aplicado desconto de <strong>3%</strong> referente ao SEST/SENAT e INSS.</>,
       },
       {
-        q: '🏢 Tenho ANTT como Pessoa Jurídica. Tem desconto?',
+        q: 'Tenho ANTT como Pessoa Jurídica. Tem desconto?',
         a: <><strong>Não.</strong> Assume-se que os tributos são recolhidos diretamente pela empresa.</>,
       },
       {
-        q: '⚠️ O pagamento depende da ANTT?',
+        q: 'O pagamento depende da ANTT?',
         a: (
           <>
             Sim. A liberação dos pagamentos é feita conforme o{' '}
@@ -127,18 +133,19 @@ const FAQ: BlocoFaq[] = [
     ],
   },
   {
-    titulo: '💳 Cartões de Pagamento',
+    titulo: 'Cartões de Pagamento',
+    ic: 'credit-card',
     perguntas: [
       {
-        q: '💳 Quais cartões são usados?',
+        q: 'Quais cartões são usados?',
         a: <>Cartão corporativo com funções completas para saque, transferência e débito.</>,
       },
       {
-        q: '🏧 O que posso fazer com o cartão?',
+        q: 'O que posso fazer com o cartão?',
         a: <>Saques, transferências e pagamentos na <strong>função débito</strong>.</>,
       },
       {
-        q: '📬 Como recebo o cartão?',
+        q: 'Como recebo o cartão?',
         a: <>Presencialmente com o dispatcher ou enviado para o seu <strong>endereço</strong>.</>,
       },
     ],
@@ -152,7 +159,9 @@ export function Duvidas() {
 
       {FAQ.map((bloco) => (
         <div key={bloco.titulo} className={`bloco${bloco.destaque ? ' bloco-destacado' : ''}`}>
-          <div className="bloco-titulo">{bloco.titulo}</div>
+          <div className="bloco-titulo">
+            <Icone nome={bloco.ic} /> {bloco.titulo}
+          </div>
           <div className="faq-lista">
             {bloco.perguntas.map((p) => (
               <div key={p.q} className="faq-item">
@@ -181,25 +190,28 @@ function EnviarDuvida() {
       return;
     }
     try {
-      // O prefixo é o que separa dúvida de sugestão na tela de Feedbacks.
+      // O prefixo é o que separa dúvida de sugestão na tela de Feedbacks. O ❓
+      // fica: ele não é ícone de interface, é parte do TEXTO gravado no banco,
+      // e todas as dúvidas já registradas têm esse prefixo. Trocar aqui faria
+      // as antigas e as novas pararem de casar na busca da equipe.
       await operacionalApi.criarFeedback({
         id_motorista: usuario?.perfil === 'motorista' ? usuario.id : null,
         tipo: 'sugestao',
         mensagem: `❓ DÚVIDA: ${msg}`,
       });
-      setAviso({ tipo: 'ok', texto: '✅ Dúvida enviada! Nossa equipe vai responder em breve.' });
+      setAviso({ tipo: 'ok', texto: 'Dúvida enviada! Nossa equipe vai responder em breve.' });
       setTexto('');
     } catch (e) {
       setAviso({
         tipo: 'erro',
-        texto: '❌ ' + (e instanceof Error ? e.message : 'Não consegui enviar.'),
+        texto: (e instanceof Error ? e.message : 'Não consegui enviar.'),
       });
     }
   }
 
   return (
     <div className="bloco">
-      <div className="bloco-titulo">💬 Tem alguma dúvida não respondida?</div>
+      <div className="bloco-titulo"><Icone nome="message-square-plus" /> Tem alguma dúvida não respondida?</div>
 
       <CampoArea
         id="faq-duvida"

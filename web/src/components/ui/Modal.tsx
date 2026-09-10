@@ -101,6 +101,7 @@ export interface ConfirmacaoProps {
   aoConfirmar: () => void;
   titulo?: string;
   texto?: ReactNode;
+  /** Nome do ícone no registro do `<Icone>`. Era um emoji escrito à mão. */
   icone?: string;
   textoOk?: string;
   /** Pinta o botão de confirmar de vermelho, para ação destrutiva. */
@@ -113,13 +114,15 @@ export function Confirmacao({
   aoConfirmar,
   titulo = 'Confirmar ação?',
   texto = '',
-  icone = '❓',
+  icone = 'circle-help',
   textoOk = 'Confirmar',
   perigo = false,
 }: ConfirmacaoProps) {
   return (
     <Modal aberto={aberto} aoFechar={aoFechar} larguraMaxima={380} centralizado>
-      <div className="modal-emoji">{icone}</div>
+      <div className={`modal-emoji${perigo ? ' perigo' : ''}`}>
+        <Icone nome={icone} tamanho={30} />
+      </div>
       <h3 className="modal-confirma-titulo">{titulo}</h3>
       {texto ? <p className="modal-confirma-texto">{texto}</p> : null}
       <div className="modal-acoes">

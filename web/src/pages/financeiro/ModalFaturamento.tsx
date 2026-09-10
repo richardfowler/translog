@@ -12,6 +12,7 @@ import { moeda } from '@/utils/mascaras';
 import { AnexosFechamento } from './AnexosFechamento';
 import { ImportarRotas } from './ImportarRotas';
 import { lFechStatusCurto, rotuloCampoAjuste } from './rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * O faturamento do lado do escritório: montar, enviar, responder e pagar.
@@ -143,9 +144,9 @@ export function ModalFaturamento({
                 hub_cidade={f.hub_cidade}
                 hub_uf={f.hub_uf}
               />
-              <Tag>🗓️ {f.quinzena || f.mes_ref}</Tag>
+              <Tag><Icone nome="calendar-days" tamanho={12} /> {f.quinzena || f.mes_ref}</Tag>
               <Tag>
-                📅 {f.periodo_inicio ? `${fData(f.periodo_inicio)} a ${fData(f.periodo_fim)}` : '—'}
+                <Icone nome="calendar-days" tamanho={12} /> {f.periodo_inicio ? `${fData(f.periodo_inicio)} a ${fData(f.periodo_fim)}` : '—'}
               </Tag>
               <Badge status={f.status}>{lFechStatusCurto(f.status)}</Badge>
             </div>
@@ -201,9 +202,10 @@ export function ModalFaturamento({
                               type="button"
                               className="btn-x"
                               title="Remover"
+                              aria-label="Remover esta rota do fechamento"
                               onClick={() => void removerRota(i.id)}
                             >
-                              ✕
+                              <Icone nome="x" tamanho={13} />
                             </button>
                           </td>
                         )}
@@ -217,9 +219,9 @@ export function ModalFaturamento({
             {f.ajustes.length > 0 && (
               <>
                 <hr className="sep" />
-                <div className="bloco-titulo">⚖️ Ajustes pedidos pelo motorista</div>
+                <div className="bloco-titulo"><Icone nome="scale" /> Ajustes pedidos pelo motorista</div>
                 {f.obs_motorista && (
-                  <div className="alerta texto-menor">💬 {f.obs_motorista}</div>
+                  <div className="alerta texto-menor"><Icone nome="message-square" tamanho={13} /> {f.obs_motorista}</div>
                 )}
                 <div className="lista-ajustes margem-topo-menor">
                   {f.ajustes.map((a) => (
@@ -290,7 +292,7 @@ export function ModalFaturamento({
         aoConfirmar={() => void apagar()}
         titulo="Apagar este faturamento?"
         texto="As rotas importadas serão perdidas. Só vale para faturamento que ainda não foi enviado."
-        icone="🗑️"
+        icone="trash-2"
         textoOk="Apagar"
         perigo
       />
@@ -301,7 +303,7 @@ export function ModalFaturamento({
         aoConfirmar={() => void enviar()}
         titulo="Enviar ao motorista?"
         texto="Ele recebe um aviso e passa a poder conferir. Depois de enviado, as rotas não podem mais ser alteradas."
-        icone="📤"
+        icone="send"
         textoOk="Enviar"
       />
 
@@ -345,10 +347,10 @@ function AcoesFaturamento({
           Fechar
         </button>
         <button type="button" className="btn ghost" onClick={aoApagar}>
-          🗑️ Apagar
+          <Icone nome="trash-2" tamanho={15} /> Apagar
         </button>
         <button type="button" className="btn primario" onClick={aoEnviar}>
-          📤 Enviar ao motorista
+          <Icone nome="send" tamanho={15} /> Enviar ao motorista
         </button>
       </>
     );
@@ -360,7 +362,7 @@ function AcoesFaturamento({
           Fechar
         </button>
         <button type="button" className="btn primario" onClick={aoAprovar}>
-          ✅ Aprovar
+          <Icone nome="check" tamanho={15} /> Aprovar
         </button>
       </>
     );
@@ -372,7 +374,7 @@ function AcoesFaturamento({
           Fechar
         </button>
         <button type="button" className="btn primario" onClick={aoPagar}>
-          💰 Marcar como pago
+          <Icone nome="banknote" tamanho={15} /> Marcar como pago
         </button>
       </>
     );

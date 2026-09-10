@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Icone } from '@/components/layout/Icone';
 import { Tag, type CorTag } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { Modal } from '@/components/ui/Modal';
@@ -19,11 +20,13 @@ import { fDataHora, urlSegura } from '@/utils/formato';
  * caracteres do original foi mantido.
  */
 
-const ROTULOS: Record<StatusComprovante, { txt: string; cor: CorTag }> = {
-  nao_enviado: { txt: '⏳ Aguardando envio', cor: 'lar' },
-  em_analise: { txt: '🔎 Aguardando validação', cor: 'lar' },
-  aprovado: { txt: '✅ Aprovado', cor: 'lima' },
-  reprovado: { txt: '❌ Reprovado', cor: 'verm' },
+// O ícone saiu do texto e virou campo: como caractere dentro da string ele
+// entrava na busca, na ordenação e em qualquer lugar que só quisesse o rótulo.
+const ROTULOS: Record<StatusComprovante, { txt: string; cor: CorTag; ic: string }> = {
+  nao_enviado: { txt: 'Aguardando envio', cor: 'lar', ic: 'hourglass' },
+  em_analise: { txt: 'Aguardando validação', cor: 'lar', ic: 'search' },
+  aprovado: { txt: 'Aprovado', cor: 'lima', ic: 'check-circle-2' },
+  reprovado: { txt: 'Reprovado', cor: 'verm', ic: 'circle-x' },
 };
 
 export interface ComprovanteProps {
@@ -63,7 +66,9 @@ export function Comprovante({
           <div className="comprov-titulo">{titulo}</div>
           <div className="comprov-sub">Nada enviado ainda.</div>
         </div>
-        <Tag cor="lar">⏳ Aguardando envio</Tag>
+        <Tag cor="lar">
+          <Icone nome="hourglass" tamanho={12} /> {ROTULOS.nao_enviado.txt}
+        </Tag>
       </div>
     );
   }
@@ -89,11 +94,11 @@ export function Comprovante({
         <div className="comprov-txt">
           <div className="comprov-titulo">{titulo}</div>
           <div className="comprov-sub">Enviado em {enviadoEm ? fDataHora(enviadoEm) : '—'}</div>
-          {obs && <div className="comprov-obs">💬 {obs}</div>}
+          {obs && <div className="comprov-obs"><Icone nome="message-square" tamanho={13} /> {obs}</div>}
         </div>
 
         <div className="comprov-acoes">
-          <Tag cor={st.cor}>{st.txt}</Tag>
+          <Tag cor={st.cor}><Icone nome={st.ic} tamanho={12} /> {st.txt}</Tag>
           {podeAvaliar && (
             <>
               <button
@@ -104,7 +109,7 @@ export function Comprovante({
                   setConfirmandoAprovacao(true);
                 }}
               >
-                ✅ Aprovar
+                <Icone nome="check" tamanho={15} /> Aprovar
               </button>
               <button
                 type="button"
@@ -114,7 +119,7 @@ export function Comprovante({
                   setReprovando(true);
                 }}
               >
-                ❌ Reprovar
+                <Icone nome="x" tamanho={15} /> Reprovar
               </button>
             </>
           )}
@@ -129,7 +134,7 @@ export function Comprovante({
         larguraMaxima={380}
         centralizado
       >
-        <div className="modal-emoji">✅</div>
+        <div className="modal-emoji"><Icone nome="check-circle-2" tamanho={30} /></div>
         <h3 className="modal-confirma-titulo">Aprovar o {oQue}?</h3>
         <p className="modal-confirma-texto">{nome} vai ver o comprovante como aprovado.</p>
         <div className="modal-acoes">

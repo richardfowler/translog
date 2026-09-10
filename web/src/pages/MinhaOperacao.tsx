@@ -79,7 +79,7 @@ export function MinhaOperacao() {
   return (
     <section className="sec ativa">
       <h2 className="titulo">
-        {ehFirst ? '🥇' : '🚚'} Minha Operação – {op.nome}
+        <Icone nome={ehFirst ? 'medal' : 'truck'} /> Minha Operação – {op.nome}
       </h2>
       {ehFirst ? <OperacaoFirst op={op} /> : <OperacaoLast op={op} />}
     </section>
@@ -91,22 +91,22 @@ export function MinhaOperacao() {
 function ComoFunciona({ op }: { op: OperacaoDoMotorista }) {
   return (
     <div className="bloco bloco-borda-lima">
-      <div className="bloco-titulo">📋 Como Funciona</div>
+      <div className="bloco-titulo"><Icone nome="clipboard-list" /> Como Funciona</div>
       <div className="lista-como-funciona">
         <div>
-          📍 <strong>Local:</strong> {op.local || '—'}
+          <Icone nome="map-pin" tamanho={15} /> <strong>Local:</strong> {op.local || '—'}
         </div>
         <div>
-          📅 <strong>Escala:</strong> {op.escala || '—'}
+          <Icone nome="calendar-days" tamanho={15} /> <strong>Escala:</strong> {op.escala || '—'}
         </div>
         <div>
-          🌅 <strong>Manhã:</strong> {op.horario_manha || '—'}
+          <Icone nome="sunrise" tamanho={15} /> <strong>Manhã:</strong> {op.horario_manha || '—'}
         </div>
         <div>
-          🌆 <strong>Tarde:</strong> {op.horario_tarde || '—'}
+          <Icone nome="sunset" tamanho={15} /> <strong>Tarde:</strong> {op.horario_tarde || '—'}
         </div>
         <div>
-          ⚠️ <strong>SLA mínimo:</strong> {op.sla_minimo || '—'}
+          <Icone nome="target" tamanho={15} /> <strong>SLA mínimo:</strong> {op.sla_minimo || '—'}
         </div>
       </div>
     </div>
@@ -116,7 +116,7 @@ function ComoFunciona({ op }: { op: OperacaoDoMotorista }) {
 function Regras({ op }: { op: OperacaoDoMotorista }) {
   return (
     <div className="bloco">
-      <div className="bloco-titulo">⚠️ Regras Importantes</div>
+      <div className="bloco-titulo"><Icone nome="alert-triangle" /> Regras Importantes</div>
       <div className="texto-regras">{op.regras || 'Nenhuma regra cadastrada ainda.'}</div>
     </div>
   );
@@ -184,7 +184,7 @@ function OperacaoLast({ op }: { op: OperacaoDoMotorista }) {
       <ComoFunciona op={op} />
 
       <div className="bloco">
-        <div className="bloco-titulo">💰 Remuneração por Perfil</div>
+        <div className="bloco-titulo"><Icone nome="banknote" /> Remuneração por Perfil</div>
         <div className="tabela-rolavel">
           <table className="tabela-valores-op">
             <thead>
@@ -204,7 +204,7 @@ function OperacaoLast({ op }: { op: OperacaoDoMotorista }) {
               ) : (
                 valores.map((vl) => (
                   <tr key={vl.id}>
-                    <td>🚐 {vl.perfil_veiculo}</td>
+                    <td><Icone nome="truck" tamanho={13} /> {vl.perfil_veiculo}</td>
                     <td className="dir verde-forte">
                       {vl.valor_fixo_mensal ? moeda(vl.valor_fixo_mensal) : '–'}
                     </td>
@@ -218,7 +218,7 @@ function OperacaoLast({ op }: { op: OperacaoDoMotorista }) {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">🧮 Calculadora Rápida</div>
+        <div className="bloco-titulo"><Icone nome="calculator" /> Calculadora Rápida</div>
         <p className="texto-modal-nota">
           Estimativa rápida do seu ganho. O fechamento oficial é montado pelo financeiro e chega em{' '}
           <strong>Meu Faturamento</strong>.
@@ -328,7 +328,7 @@ function OperacaoFirst({ op }: { op: OperacaoDoMotorista }) {
   return (
     <>
       <div className="bloco bloco-convite">
-        <div className="bloco-titulo">📍 Seus dados na operação</div>
+        <div className="bloco-titulo"><Icone nome="map-pin" /> Seus dados na operação</div>
         <div className="op-base">
           <div className="op-base-item">
             <div className="op-base-r">Hub de saída</div>
@@ -359,7 +359,7 @@ function OperacaoFirst({ op }: { op: OperacaoDoMotorista }) {
       </div>
 
       <div className="bloco bloco-convite">
-        <div className="bloco-titulo">💰 Como o seu frete é calculado</div>
+        <div className="bloco-titulo"><Icone nome="banknote" /> Como o seu frete é calculado</div>
         <div className="first-passos">
           <div className="first-passo">
             <span className="first-passo-n">1</span>
@@ -393,23 +393,23 @@ function OperacaoFirst({ op }: { op: OperacaoDoMotorista }) {
             className="btn primario sm"
             onClick={() => setTabelaAberta(op.tabela_frete === 'mg' ? 'mg' : 'geral')}
           >
-            📊 Ver a minha tabela ({tabelaNome})
+            <Icone nome="table-2" tamanho={15} /> Ver a minha tabela ({tabelaNome})
           </button>
           <button
             type="button"
             className="btn ghost sm"
             onClick={() => setTabelaAberta(op.tabela_frete === 'mg' ? 'geral' : 'mg')}
           >
-            📊 Ver a outra tabela
+            <Icone nome="table-2" tamanho={15} /> Ver a outra tabela
           </button>
           <button type="button" className="btn ghost sm" onClick={() => setRegioesAbertas(true)}>
-            📍 Regiões atendidas{op.total_hubs ? ` (${op.total_hubs})` : ''}
+            <Icone nome="map-pin" tamanho={15} /> Regiões atendidas{op.total_hubs ? ` (${op.total_hubs})` : ''}
           </button>
         </div>
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">🧮 Calculadora do Frete</div>
+        <div className="bloco-titulo"><Icone nome="calculator" /> Calculadora do Frete</div>
         <p className="texto-modal-nota">
           Digite o KM só da <strong>ida</strong> — o sistema dobra sozinho. É uma estimativa: o
           fechamento oficial é montado pelo financeiro e chega em <strong>Meu Faturamento</strong>.

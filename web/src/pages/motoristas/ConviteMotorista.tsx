@@ -139,7 +139,7 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
               className="btn outline sm"
               onClick={() => void copiarTexto(link, () => toast('ok', 'Link copiado!'))}
             >
-              📋 Copiar link
+              <Icone nome="clipboard-copy" tamanho={15} /> Copiar link
             </button>
             <button
               type="button"
@@ -170,12 +170,12 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
                   <div className="card-nome">{c.observacao || 'Convite de motorista'}</div>
                   <div className="card-sub">
                     {c.usado
-                      ? `👤 ${c.motorista_nome || 'motorista cadastrado'}`
+                      ? c.motorista_nome || 'motorista cadastrado'
                       : `Criado por ${c.criado_por_nome || '—'}`}
                   </div>
                 </div>
                 {c.usado ? (
-                  <Badge status="aprovado">✅ Usado</Badge>
+                  <Badge status="aprovado"><Icone nome="check" tamanho={12} /> Usado</Badge>
                 ) : c.ativo ? (
                   <Badge status="aberto">⏳ Aguardando</Badge>
                 ) : (
@@ -184,10 +184,10 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
               </div>
 
               <div className="card-meta">
-                <Tag>📅 {fDataHora(c.criado_em)}</Tag>
-                {c.operacao_nome && <Tag>🗂️ {c.operacao_nome}</Tag>}
+                <Tag><Icone nome="calendar-days" tamanho={12} /> {fDataHora(c.criado_em)}</Tag>
+                {c.operacao_nome && <Tag><Icone nome="folder" tamanho={12} /> {c.operacao_nome}</Tag>}
                 {c.usado ? (
-                  <Tag>✅ {fDataHora(c.usado_em)}</Tag>
+                  <Tag><Icone nome="check" tamanho={12} /> {fDataHora(c.usado_em)}</Tag>
                 ) : (
                   <Tag>⌛ vale até {fDataHora(c.expira_em)}</Tag>
                 )}
@@ -197,7 +197,7 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
                     className="tag tag-acao-perigo"
                     onClick={() => setParaCancelar(c.id)}
                   >
-                    🗑️ Cancelar
+                    <Icone nome="ban" tamanho={15} /> Cancelar
                   </button>
                 )}
               </div>
@@ -220,7 +220,7 @@ export function ConviteMotorista({ aoAbrirCadastroManual }: { aoAbrirCadastroMan
         aoConfirmar={() => paraCancelar && void cancelar(paraCancelar)}
         titulo="Cancelar este link?"
         texto="Quem receber o link não vai mais conseguir se cadastrar por ele."
-        icone="🗑️"
+        icone="ban"
         textoOk="Cancelar link"
         perigo
       />

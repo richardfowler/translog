@@ -22,19 +22,29 @@ import { fQuando } from '@/utils/formato';
  * `window._timerNotif` para sempre.
  */
 
-const ICONE_NOTIF: Record<string, string> = {
-  fechamento_aprovado: '✅',
-  fechamento_reprovado: '❌',
-  fechamento_em_analise: '🔍',
-  ocorrencia_respondida: '💬',
-  ocorrencia_resolvida: '✅',
-  ocorrencia_em_analise: '🔍',
-  comprovante_aprovado: '✅',
-  comprovante_reprovado: '❌',
-  cadastro_aprovado: '🎉',
-  cadastro_suspenso: '⚠️',
-  cadastro_inativo: '⚠️',
+/**
+ * O tipo da notificação escolhe o ícone. Eram emoji (✅ ❌ 🔍 💬 🎉 ⚠), e
+ * numa lista de dez avisos empilhados a mistura de desenhos coloridos com o
+ * traço do resto do sistema é o que mais dá aparência de sistema antigo.
+ *
+ * `cor` acompanha o ícone: só o desenho não diz se a notícia é boa ou ruim
+ * tão rápido quanto o verde e o vermelho diziam.
+ */
+const ICONE_NOTIF: Record<string, { ic: string; cor: string }> = {
+  fechamento_aprovado: { ic: 'check-circle-2', cor: 'ok' },
+  fechamento_reprovado: { ic: 'circle-x', cor: 'ruim' },
+  fechamento_em_analise: { ic: 'search', cor: 'neutro' },
+  ocorrencia_respondida: { ic: 'message-square', cor: 'neutro' },
+  ocorrencia_resolvida: { ic: 'check-circle-2', cor: 'ok' },
+  ocorrencia_em_analise: { ic: 'search', cor: 'neutro' },
+  comprovante_aprovado: { ic: 'check-circle-2', cor: 'ok' },
+  comprovante_reprovado: { ic: 'circle-x', cor: 'ruim' },
+  cadastro_aprovado: { ic: 'party-popper', cor: 'ok' },
+  cadastro_suspenso: { ic: 'alert-triangle', cor: 'aviso' },
+  cadastro_inativo: { ic: 'alert-triangle', cor: 'aviso' },
 };
+
+const NOTIF_PADRAO = { ic: 'bell', cor: 'neutro' };
 
 export function SinoNotificacoes() {
   const { pode } = useAuth();
@@ -137,7 +147,9 @@ export function SinoNotificacoes() {
                   }
                 }}
               >
-                <div className="sino-ic">{ICONE_NOTIF[n.tipo] || '🔔'}</div>
+                <div className={`sino-ic ${(ICONE_NOTIF[n.tipo] ?? NOTIF_PADRAO).cor}`}>
+                  <Icone nome={(ICONE_NOTIF[n.tipo] ?? NOTIF_PADRAO).ic} tamanho={18} />
+                </div>
                 <div className="sino-txt">
                   <div className="sino-titulo">{n.titulo}</div>
                   {n.mensagem ? <div className="sino-msg">{n.mensagem}</div> : null}

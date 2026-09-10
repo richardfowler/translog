@@ -70,18 +70,18 @@ export function ConfigEscritorio() {
       {pode('integracoes') && <BlocoWhatsapp />}
 
       <div className="bloco">
-        <div className="bloco-titulo">🔐 Segurança da minha conta</div>
+        <div className="bloco-titulo"><Icone nome="lock" /> Segurança da minha conta</div>
         <Bloco2fa />
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">💻 Computadores lembrados</div>
+        <div className="bloco-titulo"><Icone nome="laptop" /> Computadores lembrados</div>
         <BlocoDispositivos />
       </div>
 
       {ehAdmin && (
         <div className="bloco">
-          <div className="bloco-titulo">🛡️ Segurança do sistema</div>
+          <div className="bloco-titulo"><Icone nome="shield" /> Segurança do sistema</div>
           <PainelDeSeguranca />
         </div>
       )}
@@ -126,9 +126,9 @@ function BlocoWhatsapp() {
         zapi_client_token: clientToken.trim() || undefined,
         numero_admin: numero.trim() || undefined,
       });
-      setResultado({ tipo: 'ok', texto: '✅ Configuração salva!' });
+      setResultado({ tipo: 'ok', texto: 'Configuração salva!' });
     } catch (e) {
-      setResultado({ tipo: 'erro', texto: `❌ ${e instanceof Error ? e.message : e}` });
+      setResultado({ tipo: 'erro', texto: `${e instanceof Error ? e.message : e}` });
     }
   }
 
@@ -138,17 +138,17 @@ function BlocoWhatsapp() {
       const r = await configApi.testarWhatsapp(numero);
       setResultado(
         r.ok
-          ? { tipo: 'ok', texto: '✅ Mensagem enviada!' }
-          : { tipo: 'erro', texto: `❌ Falha: ${JSON.stringify(r)}` }
+          ? { tipo: 'ok', texto: 'Mensagem enviada!' }
+          : { tipo: 'erro', texto: `Falha: ${JSON.stringify(r)}` }
       );
     } catch (e) {
-      setResultado({ tipo: 'erro', texto: `❌ ${e instanceof Error ? e.message : e}` });
+      setResultado({ tipo: 'erro', texto: `${e instanceof Error ? e.message : e}` });
     }
   }
 
   return (
     <div className="bloco">
-      <div className="bloco-titulo">📱 WhatsApp (Z-API)</div>
+      <div className="bloco-titulo"><Icone nome="smartphone" /> WhatsApp (Z-API)</div>
 
       <CampoTexto
         id="cfg-inst"
@@ -186,10 +186,10 @@ function BlocoWhatsapp() {
 
       <div className="linha-botoes">
         <button type="button" className="btn primario sm" onClick={() => void salvar()}>
-          💾 Salvar
+          <Icone nome="save" tamanho={15} /> Salvar
         </button>
         <button type="button" className="btn outline sm" onClick={() => void testar()}>
-          📨 Testar WhatsApp
+          <Icone nome="send" tamanho={15} /> Testar WhatsApp
         </button>
       </div>
 
@@ -232,15 +232,15 @@ function PainelDeSeguranca() {
       <div className="card-meta margem-baixo-media">
         <Tag cor={dados.cripto.ativa ? 'lima' : 'verm'}>
           {dados.cripto.ativa
-            ? `🔒 Dados cifrados (${dados.cripto.algoritmo})`
-            : '⚠️ Dados em texto puro — defina DADOS_SECRET'}
+            ? <><Icone nome="lock" tamanho={12} /> Dados cifrados ({dados.cripto.algoritmo})</>
+            : <><Icone nome="alert-triangle" tamanho={12} /> Dados em texto puro — defina DADOS_SECRET</>}
         </Tag>
-        <Tag cor="lima">🔑 Senhas em {dados.cripto.senhas}</Tag>
+        <Tag cor="lima"><Icone nome="key-round" tamanho={12} /> Senhas em {dados.cripto.senhas}</Tag>
         <Tag cor={pct(dados.usuarios) === 100 ? 'lima' : 'lar'}>
-          👤 {dados.usuarios.com2fa}/{dados.usuarios.total} usuários com 2FA
+          <Icone nome="user" tamanho={12} /> {dados.usuarios.com2fa}/{dados.usuarios.total} usuários com 2FA
         </Tag>
         <Tag cor={pct(dados.motoristas) === 100 ? 'lima' : 'lar'}>
-          🚛 {dados.motoristas.com2fa}/{dados.motoristas.total} motoristas com 2FA
+          <Icone nome="truck" tamanho={12} /> {dados.motoristas.com2fa}/{dados.motoristas.total} motoristas com 2FA
         </Tag>
       </div>
 
@@ -305,7 +305,7 @@ function BlocoUsuarios() {
       <FormNovoUsuario aoCriar={() => void carregar()} />
 
       <div className="bloco">
-        <div className="bloco-titulo">👤 Usuários do Sistema</div>
+        <div className="bloco-titulo"><Icone nome="users" /> Usuários do Sistema</div>
 
         <div className="filtros">
           <input
@@ -342,7 +342,7 @@ function BlocoUsuarios() {
               >
                 <div className="card-h">
                   <div>
-                    <div className="card-nome">👤 {u.nome}</div>
+                    <div className="card-nome"><Icone nome="user" tamanho={13} /> {u.nome}</div>
                     <div className="card-sub">
                       {u.email}
                       {u.setor ? ` · ${NOMES_SETOR[u.setor] || u.setor}` : ''}
@@ -354,15 +354,15 @@ function BlocoUsuarios() {
                 </div>
 
                 <div className="card-meta">
-                  {!u.ativo && <Tag cor="verm">🚫 Conta desativada</Tag>}
+                  {!u.ativo && <Tag cor="verm"><Icone nome="ban" tamanho={12} /> Conta desativada</Tag>}
                   <Tag cor={u.totp_ativo ? 'lima' : 'lar'}>
-                    {u.totp_ativo ? '🔐 2FA ativo' : '🔓 Sem 2FA'}
+                    <><Icone nome={u.totp_ativo ? 'lock' : 'lock-open'} tamanho={12} /> {u.totp_ativo ? '2FA ativo' : 'Sem 2FA'}</>
                   </Tag>
                   {u.bloqueado_ate && new Date(u.bloqueado_ate) > new Date() && (
-                    <Tag cor="verm">⏱ Bloqueada por tentativas</Tag>
+                    <Tag cor="verm"><Icone nome="clock" tamanho={12} /> Bloqueada por tentativas</Tag>
                   )}
                   <Tag>
-                    {u.ultimo_login ? `🕘 Último acesso: ${fDataHora(u.ultimo_login)}` : '⏳ Nunca acessou'}
+                    <><Icone nome={u.ultimo_login ? 'clock' : 'hourglass'} tamanho={12} />{' '}{u.ultimo_login ? `Último acesso: ${fDataHora(u.ultimo_login)}` : 'Nunca acessou'}</>
                   </Tag>
                 </div>
               </div>
@@ -411,7 +411,7 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
     if (!email.trim()) return setErro('Informe o e-mail de login.');
     if (!senha || senha.length < 8) {
       return setErro(
-        'A senha inicial precisa de no mínimo 8 caracteres — clique no 🎲 para gerar uma.'
+        'A senha inicial precisa de no mínimo 8 caracteres — use o botão de gerar ao lado do campo.'
       );
     }
 
@@ -430,7 +430,7 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
           `Troque a senha no primeiro acesso, em Configurações.`
       );
       setResultado(
-        `✅ ${u.nome} cadastrado como ${NOMES_PERFIL[u.perfil] || u.perfil}.\n\n` +
+        `${u.nome} cadastrado como ${NOMES_PERFIL[u.perfil] || u.perfil}.\n\n` +
           `Login: ${u.email}\nSenha: ${senha}`
       );
       setNome('');
@@ -470,7 +470,7 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
 
   return (
     <div className="bloco">
-      <div className="bloco-titulo">👥 Cadastrar Usuário</div>
+      <div className="bloco-titulo"><Icone nome="user-plus" /> Cadastrar Usuário</div>
       <p className="texto-secundario texto-logo-abaixo">
         Cadastre a pessoa aqui e passe o e-mail e a senha inicial — ela já entra na hora. Motoristas
         continuam sendo cadastrados na aba <strong>Motoristas</strong>.
@@ -528,8 +528,9 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
             className="btn-eye"
             onClick={() => setSenha(senhaAleatoria())}
             title="Gerar senha"
+            aria-label="Gerar senha"
           >
-            🎲
+            <Icone nome="dices" tamanho={17} />
           </button>
         </div>
       </div>
@@ -537,7 +538,7 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
       {erro && <div className="alerta erro margem-baixo">{erro}</div>}
 
       <button type="button" className="btn primario sm" onClick={() => void criar()}>
-        ✅ Criar usuário
+        <Icone nome="user-plus" tamanho={15} /> Criar usuário
       </button>
 
       {resultado && (
@@ -549,7 +550,7 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
               className="btn outline sm"
               onClick={() => copiar(textoAcesso, 'Dados de acesso copiados!')}
             >
-              📋 Copiar dados de acesso
+              <Icone nome="clipboard-copy" tamanho={15} /> Copiar dados de acesso
             </button>
           </div>
         </div>
@@ -615,14 +616,14 @@ function FormNovoUsuario({ aoCriar }: { aoCriar: () => void }) {
                   className="btn outline sm"
                   onClick={() => copiar(linkConvite, 'Link copiado!')}
                 >
-                  📋 Copiar Link
+                  <Icone nome="clipboard-copy" tamanho={15} /> Copiar Link
                 </button>
                 <button
                   type="button"
                   className="btn outline sm"
                   onClick={() => window.open(linkConvite, '_blank', 'noopener')}
                 >
-                  ↗ Testar link
+                  <Icone nome="link" tamanho={15} /> Testar link
                 </button>
               </div>
             </div>
@@ -744,8 +745,9 @@ function ModalEditarUsuario({
               className="btn-eye"
               onClick={() => setSenha(senhaAleatoria())}
               title="Gerar senha"
+              aria-label="Gerar senha"
             >
-              🎲
+              <Icone nome="dices" tamanho={17} />
             </button>
           </div>
         </div>
@@ -756,7 +758,7 @@ function ModalEditarUsuario({
               Esta conta usa verificação em duas etapas.
             </div>
             <button type="button" className="btn ghost sm" onClick={() => setResetando2fa(true)}>
-              🔐 Desligar duas etapas
+              <Icone nome="lock-open" tamanho={15} /> Desligar duas etapas
             </button>
           </div>
         )}
@@ -765,7 +767,7 @@ function ModalEditarUsuario({
 
         <div className="modal-acoes">
           <button type="button" className="btn vermelho" onClick={() => setExcluindo(true)}>
-            🗑 Excluir
+            <Icone nome="trash-2" tamanho={15} /> Excluir
           </button>
           <button type="button" className="btn primario" onClick={() => void salvar()}>
             Salvar
@@ -790,7 +792,7 @@ function ModalEditarUsuario({
         }}
         titulo={`Desligar duas etapas de ${usuario?.nome ?? ''}?`}
         texto="A conta volta a entrar só com a senha e as sessões abertas caem. Peça para a pessoa configurar de novo assim que possível."
-        icone="🔐"
+        icone="lock-open"
         textoOk="Desligar"
         perigo
       />
@@ -812,7 +814,7 @@ function ModalEditarUsuario({
         }}
         titulo={`Excluir ${usuario?.nome ?? ''}?`}
         texto='A conta some do sistema. Se a pessoa só saiu da empresa, prefira desmarcar "Conta ativa" — o histórico dela continua preservado.'
-        icone="🗑"
+        icone="trash-2"
         textoOk="Excluir"
         perigo
       />

@@ -131,7 +131,7 @@ function CartaoPolitica({
       <div className="card-h">
         <div>
           <div className="card-nome">
-            {p.tipo === 'first' ? '📦' : '🚚'} {p.nome}
+            <Icone nome={p.tipo === 'first' ? 'package' : 'truck'} tamanho={13} /> {p.nome}
           </div>
           <div className="card-sub">{p.sub}</div>
         </div>
@@ -171,7 +171,7 @@ function PoliticaLast({ p }: { p: Politica }) {
       <CapaPolitica p={p} />
 
       <div className="bloco">
-        <div className="bloco-titulo">💰 Tabela de valores</div>
+        <div className="bloco-titulo"><Icone nome="banknote" /> Tabela de valores</div>
         <p className="texto-secundario texto-menor margem-baixo">
           Operação Mercado Livre — rota fixa super dedicada. A diária é referência para desconto de
           falta; o ganho é fixo mensal.
@@ -238,7 +238,7 @@ function PoliticaFirst({ p }: { p: Politica }) {
       <CapaPolitica p={p} />
 
       <div className="bloco bloco-destacado">
-        <div className="bloco-titulo">🚛 Como funciona a operação</div>
+        <div className="bloco-titulo"><Icone nome="truck" /> Como funciona a operação</div>
         <div className="pol-texto pol-texto-maior">
           Trabalhamos com o Mercado Livre realizando <strong className="texto-forte">coletas</strong>. O
           motorista coleta em residências ou empresas e leva as mercadorias até o{' '}
@@ -258,16 +258,16 @@ function PoliticaFirst({ p }: { p: Politica }) {
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">💰 Como funciona a tabela de fretes</div>
+        <div className="bloco-titulo"><Icone nome="banknote" /> Como funciona a tabela de fretes</div>
         <div className="pol-texto pol-texto-maior">
           O pagamento do frete é realizado de acordo com a{' '}
           <strong className="texto-forte">faixa de KM rodado</strong>.
         </div>
 
         <div className="pol-conta">
-          <div className="pol-conta-t">📍 Como contabilizamos o KM rodado</div>
-          <div className="pol-conta-linha">➡️ 1º cliente → Centro de Distribuição (CD)</div>
-          <div className="pol-conta-linha">⬅️ Centro de Distribuição (CD) → 1º cliente</div>
+          <div className="pol-conta-t"><Icone nome="map-pin" tamanho={15} /> Como contabilizamos o KM rodado</div>
+          <div className="pol-conta-linha"><Icone nome="arrow-right" tamanho={14} /> 1º cliente → Centro de Distribuição (CD)</div>
+          <div className="pol-conta-linha"><Icone nome="arrow-left" tamanho={14} /> Centro de Distribuição (CD) → 1º cliente</div>
           <div className="pol-conta-nota">
             Somamos o KM da ida com o KM da volta para chegar ao KM total da rota.
           </div>
@@ -285,16 +285,16 @@ function PoliticaFirst({ p }: { p: Politica }) {
 
         <div className="linha-botoes margem-topo-media">
           <button type="button" className="btn primario sm" onClick={() => setTabela('geral')}>
-            📊 Tabela · demais regiões
+            <Icone nome="table-2" tamanho={15} /> Tabela · demais regiões
           </button>
           <button type="button" className="btn outline sm" onClick={() => setTabela('mg')}>
-            📊 Tabela · Minas Gerais
+            <Icone nome="table-2" tamanho={15} /> Tabela · Minas Gerais
           </button>
         </div>
       </div>
 
       <div className="bloco">
-        <div className="bloco-titulo">💳 Forma de pagamento</div>
+        <div className="bloco-titulo"><Icone nome="credit-card" /> Forma de pagamento</div>
         <div className="pol-texto pol-texto-maior">
           Pagamento feito via <strong className="texto-forte">cartão PAGBEM VISA</strong>, de forma{' '}
           <strong className="texto-forte">quinzenal</strong>, com fechamento no dia 05 ou dia 20,

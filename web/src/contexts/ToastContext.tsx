@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { Icone } from '@/components/layout/Icone';
+
 /**
  * Avisos flutuantes no canto da tela.
  *
@@ -30,11 +32,16 @@ interface Aviso {
   saindo: boolean;
 }
 
+/**
+ * Eram os emoji ✅ ❌ ⚠ ℹ. Cada sistema desenha o seu, com peso e cor
+ * próprios — ao lado dos ícones de traço do resto da tela a diferença
+ * saltava. Agora são nomes do mesmo registro de ícones do sistema.
+ */
 const ICONES: Record<TipoToast, string> = {
-  ok: '✅',
-  erro: '❌',
-  aviso: '⚠️',
-  info: 'ℹ️',
+  ok: 'check-circle-2',
+  erro: 'circle-x',
+  aviso: 'alert-triangle',
+  info: 'info',
 };
 
 const DURACAO = 4500;
@@ -99,7 +106,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             onClick={() => remover(a.id)}
             role="status"
           >
-            <div>{ICONES[a.tipo] ?? ICONES.info}</div>
+            <div className="toast-ic">
+              <Icone nome={ICONES[a.tipo] ?? ICONES.info} tamanho={20} />
+            </div>
             <div className="toast-corpo">
               <div className="titulo">{a.titulo}</div>
               {a.msg ? <div className="msg">{a.msg}</div> : null}

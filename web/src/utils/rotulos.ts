@@ -38,15 +38,21 @@ const STATUS: Record<string, string> = {
 };
 export const lStatus = (s: string): string => STATUS[s] ?? s;
 
+/**
+ * Três dos seis tipos vinham com 🚛, um com 🚐 e um com 🚙 — os outros, sem
+ * nada. O emoji não separava nada (caminhão, carreta e bitruck tinham o mesmo)
+ * e ainda deixava a lista desalinhada, com uns itens recuados e outros não.
+ * O nome sozinho já diz.
+ */
 const VEICULOS: Record<string, string> = {
-  caminhao: '🚛 Caminhão', carreta: '🚛 Carreta', bitruck: '🚛 Bitruck',
-  van: '🚐 Van', utilitario: '🚙 Utilitário', outros: 'Outros',
+  caminhao: 'Caminhão', carreta: 'Carreta', bitruck: 'Bitruck',
+  van: 'Van', utilitario: 'Utilitário', outros: 'Outros',
 };
 export const lVeiculo = (t: string): string => VEICULOS[t] ?? t;
 
 const CARROCERIAS: Record<string, string> = {
-  bau: '📦 Baú', sider: 'Sider', grade_baixa: 'Grade Baixa',
-  frigorifico: '❄️ Frigorífico', graneleiro: 'Graneleiro',
+  bau: 'Baú', sider: 'Sider', grade_baixa: 'Grade Baixa',
+  frigorifico: 'Frigorífico', graneleiro: 'Graneleiro',
   porta_carro: 'Porta-Carro', outros: 'Outros',
 };
 export const lCarroceria = (t: string): string => CARROCERIAS[t] ?? t;
@@ -59,8 +65,10 @@ export const lCarroceria = (t: string): string => CARROCERIAS[t] ?? t;
 export function alertaCnh(validade: string | null | undefined): { cor: 'verm' | 'lar'; texto: string } | null {
   if (!validade) return null;
   const dias = Math.ceil((new Date(validade).getTime() - Date.now()) / 86_400_000);
-  if (dias < 0) return { cor: 'verm', texto: '⚠️ CNH vencida' };
-  if (dias <= 30) return { cor: 'lar', texto: `⚠️ CNH ${dias}d` };
+  // O ⚠ que abria os dois textos saiu: quem mostra já põe o ícone da CNH ao
+  // lado, e ali eram dois desenhos dizendo a mesma coisa.
+  if (dias < 0) return { cor: 'verm', texto: 'CNH vencida' };
+  if (dias <= 30) return { cor: 'lar', texto: `CNH ${dias}d` };
   return null;
 }
 

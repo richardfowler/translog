@@ -22,17 +22,18 @@ import { Icone } from '@/components/layout/Icone';
  * elogio.
  */
 
+// Nomes do registro do <Icone>. Eram 👍 👎 💡 🚨.
 const ICONES_TIPO: Record<string, string> = {
-  elogio: '👍',
-  reclamacao: '👎',
-  sugestao: '💡',
-  ocorrencia: '🚨',
+  elogio: 'thumbs-up',
+  reclamacao: 'thumbs-down',
+  sugestao: 'lightbulb',
+  ocorrencia: 'siren',
 };
 
-const SETORES: Record<string, string> = {
-  operacao: '🚚 Operação',
-  captacao: '🧲 Captação',
-  financeiro: '💰 Financeiro',
+const SETORES: Record<string, { ic: string; txt: string }> = {
+  operacao: { ic: 'truck', txt: 'Operação' },
+  captacao: { ic: 'magnet', txt: 'Captação' },
+  financeiro: { ic: 'banknote', txt: 'Financeiro' },
 };
 
 const ABAS = [
@@ -101,9 +102,9 @@ export function Feedbacks() {
               <div className="card-h">
                 <div>
                   <Badge status={f.tipo}>
-                    {ICONES_TIPO[f.tipo] || ''} {f.tipo}
+                    <Icone nome={ICONES_TIPO[f.tipo] ?? 'message-square'} tamanho={12} /> {f.tipo}
                   </Badge>
-                  <div className="card-sub card-sub-abaixo">👤 {f.motorista_nome || '–'}</div>
+                  <div className="card-sub card-sub-abaixo"><Icone nome="user" tamanho={12} /> {f.motorista_nome || '–'}</div>
                 </div>
                 <Badge status={f.status}>{lStatus(f.status)}</Badge>
               </div>
@@ -111,8 +112,11 @@ export function Feedbacks() {
               <div className="card-body caixa-mensagem">{f.mensagem}</div>
 
               <div className="card-meta">
-                <Tag>📅 {fDataHora(f.criado_em)}</Tag>
-                <Tag>{SETORES[f.setor] || SETORES.operacao}</Tag>
+                <Tag><Icone nome="calendar-days" tamanho={12} /> {fDataHora(f.criado_em)}</Tag>
+                <Tag>
+                  <Icone nome={(SETORES[f.setor] ?? SETORES.operacao).ic} tamanho={12} />{' '}
+                  {(SETORES[f.setor] ?? SETORES.operacao).txt}
+                </Tag>
               </div>
 
               {f.resposta && (
@@ -130,18 +134,18 @@ export function Feedbacks() {
                       className="btn ghost sm"
                       onClick={() => void mudarStatus(f.id, 'em_analise')}
                     >
-                      🔍 Analisar
+                      <Icone nome="search" tamanho={15} /> Analisar
                     </button>
                   )}
                   <button type="button" className="btn ghost sm" onClick={() => setRespondendo(f)}>
-                    💬 {f.resposta ? 'Editar resposta' : 'Responder'}
+                    <Icone nome="message-square" tamanho={15} /> {f.resposta ? 'Editar resposta' : 'Responder'}
                   </button>
                   <button
                     type="button"
                     className="btn sm btn-aprovar"
                     onClick={() => void mudarStatus(f.id, 'resolvido')}
                   >
-                    ✅ Resolver
+                    <Icone nome="check" tamanho={15} /> Resolver
                   </button>
                 </div>
               )}
@@ -271,9 +275,9 @@ function ModalNovoFeedback({
 
       <div className="grid-2">
         <CampoSelect id="mfb-tipo" label="Tipo *" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-          <option value="elogio">👍 Elogio</option>
-          <option value="reclamacao">👎 Reclamação</option>
-          <option value="sugestao">💡 Sugestão</option>
+          <option value="elogio">Elogio</option>
+          <option value="reclamacao">Reclamação</option>
+          <option value="sugestao">Sugestão</option>
         </CampoSelect>
 
         <CampoSelect
@@ -282,9 +286,9 @@ function ModalNovoFeedback({
           value={setor}
           onChange={(e) => setSetor(e.target.value)}
         >
-          <option value="operacao">🚚 Operação</option>
-          <option value="captacao">🧲 Captação</option>
-          <option value="financeiro">💰 Financeiro</option>
+          <option value="operacao">Operação</option>
+          <option value="captacao">Captação</option>
+          <option value="financeiro">Financeiro</option>
         </CampoSelect>
       </div>
 

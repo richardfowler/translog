@@ -170,7 +170,7 @@ export function Motoristas() {
         <h2 className="titulo">Motoristas</h2>
         <div className="linha-botoes">
           <button type="button" className="btn ghost sm" onClick={() => void exportar()}>
-            ⬇ Exportar
+            <Icone nome="download" tamanho={15} /> Exportar
           </button>
           <button type="button" className="btn ghost sm" onClick={abrirCadastro}>
             + Cadastro manual
@@ -244,7 +244,11 @@ export function Motoristas() {
                       <Icone nome="calendar-days" tamanho={12} /> Esporádico{m.dias_esporadico ? `: ${m.dias_esporadico}` : ''}
                     </Tag>
                   )}
-                  {cnh && <Tag cor={cnh.cor}>{cnh.texto}</Tag>}
+                  {cnh && (
+                    <Tag cor={cnh.cor}>
+                      <Icone nome="id-card" tamanho={12} /> {cnh.texto}
+                    </Tag>
+                  )}
                   <TagsPendencias m={m} />
                 </div>
 

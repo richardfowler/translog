@@ -12,6 +12,7 @@ import * as indicacoesApi from '@/services/indicacoes';
 import { Alerta, Cabecalho, Moldura } from '@/pages/Login';
 import { mascaraCep, mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
 import { validarCampo } from '@/utils/validadores';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Cadastro do motorista pelo link.
@@ -226,7 +227,7 @@ export function CadastroMotorista() {
       </div>
 
       <div className="sub-titulo margem-topo-pequena">
-        🪪 CNH <span className="sub-titulo-nota">— pode deixar em branco e completar depois</span>
+        <Icone nome="id-card" /> CNH <span className="sub-titulo-nota">— pode deixar em branco e completar depois</span>
       </div>
 
       <div className="grid-2">
@@ -322,8 +323,8 @@ function CodigoIndicacao({
         if (!vivo) return;
         setDica(
           r.valido
-            ? { texto: `✅ Indicado por ${r.indicador}`, ok: true }
-            : { texto: '⚠️ Não encontrei esse código. Confira com quem te indicou.', ok: false }
+            ? { texto: `Indicado por ${r.indicador}`, ok: true }
+            : { texto: 'Não encontrei esse código. Confira com quem te indicou.', ok: false }
         );
       })
       .catch(() => vivo && setDica(null));

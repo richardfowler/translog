@@ -10,6 +10,7 @@ import * as operacionalApi from '@/services/operacional';
 import type { Motorista } from '@/types/motorista';
 import type { Veiculo } from '@/types/operacional';
 import { lVeiculo } from '@/utils/rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Veículos. Tela simples: lista tudo e filtra no navegador por placa ou
@@ -94,9 +95,9 @@ export function Veiculos() {
               <div className="card-h">
                 <div>
                   <div className="card-nome">
-                    🚛 {v.placa} – {v.modelo}
+                    <Icone nome="truck" tamanho={13} /> {v.placa} – {v.modelo}
                   </div>
-                  <div className="card-sub">👤 {v.motorista_nome || '–'}</div>
+                  <div className="card-sub"><Icone nome="user" tamanho={12} /> {v.motorista_nome || '–'}</div>
                 </div>
                 {v.ano ? <Tag>{v.ano}</Tag> : null}
               </div>
