@@ -149,10 +149,22 @@ router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) =>
                   (SELECT COUNT(*)::int FROM fechamentos f
                     WHERE f.id_motorista = m.id AND f.status IN ('enviado','em_analise')) AS pagamentos_pendentes,
                   (SELECT COUNT(*)::int FROM feedbacks fb
-                    WHERE fb.id_motorista = m.id AND fb.status IN ('aberto','em_analise')) AS feedbacks_abertos
+                    WHERE fb.id_motorista = m.id AND fb.status IN ('aberto','em_analise')) AS feedbacks_abertos,
+                  v.placa, v.modelo,
+                  -- "Em rota" da listagem: existe rota em trânsito para ele agora.
+                  EXISTS (SELECT 1 FROM rotas r
+                           WHERE r.id_motorista = m.id AND r.status = 'em_transito') AS em_rota
            FROM motoristas m
            LEFT JOIN operacoes  o ON o.id = m.id_operacao
            LEFT JOIN documentos d ON d.id_motorista = m.id
+           -- LATERAL e não JOIN simples: motorista com dois veículos ativos
+           -- duplicaria a linha e o mesmo motorista apareceria duas vezes na
+           -- grade. Aqui sai no máximo um, o mais recente.
+           LEFT JOIN LATERAL (
+             SELECT vv.placa, vv.modelo FROM veiculos vv
+              WHERE vv.id_motorista = m.id AND vv.ativo = true
+              ORDER BY vv.criado_em DESC LIMIT 1
+           ) v ON true
            WHERE m.status = 'aprovado'
            ORDER BY m.nome`, [MODULOS]),
       one(`SELECT COUNT(*)::int as v FROM motoristas WHERE status = 'pendente'`),

@@ -590,3 +590,214 @@
 
 .rota-linha > span:last-child { flex: 1; min-width: 0; }
 .rota-meta .badge { margin-top: 3px; }
+
+/* ══ LINHA DE MOTORISTA ═══════════════════════════════════════════════
+   O desenho da referência: avatar, identidade, selo de operação, cidade,
+   veículo e seta. Uma linha, não um cartão — cartão empilha e a lista de 90
+   motoristas vira rolagem infinita.
+
+   No celular a mesma linha vira duas: identidade em cima, cidade e veículo
+   embaixo. Não é a tabela espremida — é o mesmo dado noutra dobra. */
+
+.linha-mot {
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--elev-0);
+  overflow: hidden;
+  transition: border-color var(--tr-media), box-shadow var(--tr-media), transform var(--tr-media);
+}
+
+.linha-mot:has(> button:hover) {
+  border-color: var(--verde-txt);
+  box-shadow: var(--elev-2);
+  transform: translateY(-2px);
+}
+
+.linha-mot-corpo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 13px;
+  width: 100%;
+  padding: 14px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.linha-mot > div.linha-mot-corpo { cursor: default; }
+
+@media (min-width: 900px) {
+  .linha-mot-corpo {
+    grid-template-columns: auto minmax(150px, 1.4fr) auto minmax(130px, 1fr) minmax(130px, 1fr) auto;
+    gap: 16px;
+  }
+}
+
+.linha-mot-corpo:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: -2px; }
+
+.linha-mot-avatar {
+  grid-row: 1;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--azul-dim);
+  color: var(--azul-txt);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+.linha-mot-identidade { grid-row: 1; min-width: 0; }
+
+.linha-mot-nome {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linha-mot-doc {
+  display: block;
+  font-size: 12px;
+  color: var(--txt-sec);
+  font-variant-numeric: tabular-nums slashed-zero;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No celular o selo e as colunas caem para a segunda faixa da grade. */
+.linha-mot-operacao,
+.linha-mot-coluna {
+  grid-column: 2;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .linha-mot-operacao,
+  .linha-mot-coluna { grid-column: auto; grid-row: 1; }
+}
+
+.selo-op {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: var(--verde-dim);
+  color: var(--verde-txt);
+  white-space: nowrap;
+}
+
+.selo-op::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.selo-op.sem { background: var(--lar-dim); color: var(--laranja-txt); }
+
+.linha-mot-dado {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--txt);
+  min-width: 0;
+}
+
+.linha-mot-dado svg { flex-shrink: 0; color: var(--txt-muted); }
+
+.linha-mot-dado > :not(svg),
+.linha-mot-dado {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linha-mot-estado {
+  display: block;
+  font-size: 11.5px;
+  color: var(--txt-sec);
+  margin-top: 2px;
+  padding-left: 20px;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.linha-mot-estado.em-rota {
+  color: var(--verde-txt);
+  font-weight: 500;
+}
+
+.linha-mot-seta {
+  grid-row: 1;
+  /* Sem `grid-column: -1`: com 6 trilhas declaradas, -1 é a linha final e
+     posicionar ali criava uma 7ª trilha implícita de 0px. A seta é o sexto
+     item e a colocação automática já a põe no lugar certo. */
+  display: none;
+  color: var(--txt-muted);
+  flex-shrink: 0;
+}
+
+@media (min-width: 900px) { .linha-mot-seta { display: flex; } }
+
+/* As pendências ficam numa faixa própria embaixo, e só aparecem quando
+   existe pendência. Motorista em dia mostra uma linha limpa. */
+.linha-mot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 13px;
+}
+
+.linha-mot-tags:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .linha-mot:has(> button:hover) { transform: none; }
+}
+
+/* ── O véu do hero em tela estreita ────────────────────────────────────
+   O gradiente de 100° foi desenhado para o desktop, onde o texto ocupa o
+   terço esquerdo e a foto respira à direita. No celular o texto atravessa a
+   largura inteira e a última linha cai justamente no trecho fraco do véu,
+   por cima da parte clara da foto.
+
+   Abaixo de 900px o véu passa a cobrir quase tudo e só abre no canto: a
+   foto vira textura, que é o papel dela ali. */
+
+@media (max-width: 899px) {
+  .hero-veu,
+  .faixa-marca .hero-veu {
+    background:
+      linear-gradient(180deg,
+        var(--hero-veu-forte) 0%,
+        var(--hero-veu-forte) 62%,
+        var(--hero-veu-medio) 100%),
+      linear-gradient(90deg,
+        var(--hero-veu-forte) 0%,
+        var(--hero-veu-medio) 70%,
+        var(--hero-veu-fraco) 100%);
+  }
+
+  .hero-sub { max-width: none; }
+}

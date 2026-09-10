@@ -148,7 +148,11 @@ router.get('/motoristas', autenticar, async (req, res) => {
               (SELECT COUNT(*)::int FROM fechamentos f
                 WHERE f.id_motorista = m.id AND f.status IN ('enviado','em_analise')) AS pagamentos_pendentes,
               (SELECT COUNT(*)::int FROM feedbacks fb
-                WHERE fb.id_motorista = m.id AND fb.status IN ('aberto','em_analise')) AS feedbacks_abertos
+                WHERE fb.id_motorista = m.id AND fb.status IN ('aberto','em_analise')) AS feedbacks_abertos,
+              -- Mesmo campo que o dashboard passou a devolver, para a linha
+              -- de motorista ser a MESMA nas duas telas.
+              EXISTS (SELECT 1 FROM rotas r
+                       WHERE r.id_motorista = m.id AND r.status = 'em_transito') AS em_rota
        FROM motoristas m
        LEFT JOIN documentos d ON d.id_motorista = m.id
        LEFT JOIN veiculos   v ON v.id_motorista = m.id AND v.ativo = true

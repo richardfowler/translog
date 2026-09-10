@@ -439,6 +439,12 @@ async function initSchema() {
 
     // Índices para performance
     await client.query(`CREATE INDEX IF NOT EXISTS idx_motoristas_status ON motoristas(status)`);
+    // Chave estrangeira NÃO ganha índice sozinha no Postgres. Estes dois
+    // passaram a ser lidos por motorista na listagem do dashboard (veículo
+    // ativo e "está em rota agora"); sem eles cada linha da lista provoca
+    // varredura na tabela inteira, e `rotas` é a que mais cresce.
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_veiculos_motorista ON veiculos(id_motorista, ativo)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_rotas_motorista_status ON rotas(id_motorista, status)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_motoristas_cpf    ON motoristas(cpf)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_rotas_motorista   ON rotas(id_motorista)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_rotas_status      ON rotas(status)`);
