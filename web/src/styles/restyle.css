@@ -199,6 +199,35 @@ button.resumo-card:active,
 .avatar { transition: transform var(--tr-media), box-shadow var(--tr-media); }
 .perfil-trigger:hover .avatar { transform: scale(1.06); }
 
+/* O botão de tema. Mora na topbar, que é azul escuro nos dois temas — por
+   isso ele é branco aqui e não muda com a paleta. */
+.botao-tema {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--tr-rapida), transform var(--tr-rapida), border-color var(--tr-rapida);
+}
+
+.botao-tema:hover {
+  background: rgba(255, 255, 255, .14);
+  border-color: rgba(255, 255, 255, .3);
+}
+
+.botao-tema:active { transform: scale(.92); }
+
+.botao-tema:focus-visible {
+  outline: 2px solid var(--brand-green-light);
+  outline-offset: 2px;
+}
+
 /* ══ 4. CONTROLES ══════════════════════════════════════════════════════ */
 
 .btn {
@@ -260,6 +289,26 @@ button.resumo-card:active,
   padding: 4px 10px;
   letter-spacing: .06em;
 }
+
+/* ── Duas correções de contraste no tema CLARO ─────────────────────────
+   Ambas são o mesmo defeito: o legado escreveu o hexadecimal na mão onde
+   já existia (ou devia existir) um token de "cor de escrever". Medidas no
+   navegador, com composição de alpha sobre o fundo real do elemento:
+
+     .badge.em_analise e família   #2E6FC2 → 4,32:1   reprova AA
+     .alerta.aviso                 #93690A → 4,33:1   reprova AA
+
+   Os tokens dão 4,96:1 e 4,82:1 no mesmo fundo. A cor muda o suficiente
+   para passar e pouco o bastante para ninguém notar que mudou — que é o
+   objetivo: isto conserta legibilidade, não redesenha o selo. */
+.badge.em_transito,
+.badge.em_analise,
+.badge.enviado,
+.badge.sugestao {
+  color: var(--azul-txt);
+}
+
+.alerta.aviso { color: var(--laranja-txt); }
 
 /* ══ 5. MODAL ══════════════════════════════════════════════════════════ */
 

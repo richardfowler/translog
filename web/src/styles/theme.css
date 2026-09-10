@@ -39,6 +39,12 @@
   --verde-txt:    #047857;
   --verm-txt:     #C2415F;
   --laranja-txt:  #8A6209;
+  /* O quarto da família, que faltava. O azul de escrever do legado é
+     #2E6FC2 fixo, e sobre o fundo tênue do selo (--azul-dim sobre branco,
+     que compõe rgb(233,243,255)) ele dá 4,32:1 — reprova o AA por pouco,
+     exatamente como o âmbar reprovava antes de virar --laranja-txt. Este
+     tom dá 4,96:1 no mesmo fundo. */
+  --azul-txt:     #2B68B8;
 
   /* E o inverso: fundo cheio com letra branca por cima. Branco sobre o verde
      da marca dá 3.8:1 — num botão de 12px isso é o texto sumindo. Estes dois

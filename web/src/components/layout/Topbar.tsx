@@ -1,6 +1,7 @@
 import { Icone } from './Icone';
 import { SinoNotificacoes } from './SinoNotificacoes';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTema } from '@/hooks/useTema';
 
 /**
  * Barra do topo: logo que abre o menu no celular, título da tela, sino,
@@ -17,6 +18,33 @@ interface TopbarProps {
   aoAlternarMenu: () => void;
   aoAbrirPerfil: () => void;
   aoSair: () => void;
+}
+
+/**
+ * O botão de tema. Alterna claro/escuro a partir do que está na tela agora,
+ * de modo que a primeira batida faz sempre o que o ícone promete, mesmo
+ * quando a preferência ainda é "sistema".
+ *
+ * O ícone mostra o DESTINO, não o estado atual — no claro aparece a lua
+ * ("clique para escurecer"), no escuro o sol. É a convenção que a maioria
+ * dos sistemas usa; o `aria-label` diz a mesma coisa por extenso, porque
+ * sozinho o ícone é ambíguo para quem chega pelo leitor de tela.
+ */
+function BotaoTema() {
+  const { efetivo, alternar } = useTema();
+  const vaiPara = efetivo === 'escuro' ? 'claro' : 'escuro';
+
+  return (
+    <button
+      type="button"
+      className="botao-tema"
+      onClick={alternar}
+      aria-label={`Mudar para o tema ${vaiPara}`}
+      title={`Mudar para o tema ${vaiPara}`}
+    >
+      <Icone nome={efetivo === 'escuro' ? 'sun' : 'moon'} tamanho={18} />
+    </button>
+  );
 }
 
 export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: TopbarProps) {
@@ -43,6 +71,7 @@ export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: Topbar
       <span className="topbar-titulo">{titulo}</span>
 
       <div className="topbar-right">
+        <BotaoTema />
         <SinoNotificacoes />
 
         <div

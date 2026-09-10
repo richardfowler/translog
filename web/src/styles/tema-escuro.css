@@ -1,0 +1,306 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Tema escuro.
+
+   O sistema nasceu claro-apenas, de propósito — está escrito no topo do
+   theme.css. Este arquivo não revoga aquela decisão: o tema claro continua
+   intacto, com os mesmos pares de contraste medidos. O escuro entra ao
+   lado, como uma segunda paleta com os pares medidos DE NOVO, porque
+   contraste não se herda ao inverter o fundo.
+
+   Como liga: o `useTema` escreve `data-theme="dark"` no <html>. Sem esse
+   atributo nada aqui vale e o sistema é exatamente o de antes.
+
+   O padrão é o `prefers-color-scheme` do aparelho, e isso é decisão de uso,
+   não de gosto: o motorista confere valor no pátio, no sol, e tela escura
+   sob luz forte perde contraste efetivo — o reflexo se soma ao fundo. Quem
+   quiser escuro escolhe; quem não tocar no botão recebe o que o próprio
+   celular já decidiu.
+
+   ── A parte chata, e por que ela existe ──────────────────────────────
+   O legado.css tem 80 cores fixas em hexadecimal fora do :root. As de
+   fundo escuro (#fff sobre a sidebar, por exemplo) seguem valendo. As de
+   TEXTO não: #047857, #93690A, #C23A5C e #2E6FC2 são verdes, âmbares,
+   rosas e azuis escuros, desenhados para ficar sobre branco. Sobre o fundo
+   escuro eles somem. A segunda metade deste arquivo devolve cada um deles
+   ao token equivalente — que é, aliás, o que essas regras já deviam usar
+   desde sempre.
+   ══════════════════════════════════════════════════════════════════════ */
+
+[data-theme='dark'] {
+  /* ── Superfícies ────────────────────────────────────────────────────
+     Três degraus de escuro, não um só: fundo da página, cartão e
+     superfície elevada. Sem essa separação, cartão sobre fundo vira uma
+     mancha única e a estrutura da tela desaparece. */
+  --bg:      #070C14;
+  --card:    #0F1724;
+  --surface: #141D2C;
+  --border:  #22304380;
+  --hover:   #1A2534;
+
+  /* ── Texto ──────────────────────────────────────────────────────────
+     Branco puro sobre fundo quase preto vibra e cansa em leitura longa.
+     O texto principal é um branco levemente azulado, alinhado ao azul da
+     marca. */
+  --txt:           #E6EDF8;
+  --txt-sec:       #A7B8CE;
+  --txt-muted:     #8497AF;
+  --txt-invertido: #070C14;
+
+  /* ── Cores de TEXTO ─────────────────────────────────────────────────
+     A inversão do par claro. No tema claro o verde de escrever é mais
+     ESCURO que o de preencher (#047857 vs #059669), porque o fundo é
+     branco. Aqui é o contrário: o de escrever precisa ser mais CLARO que
+     o de preencher. Essa regra o próprio legado já conhecia — o item
+     ativo da sidebar usa --brand-green-light justamente porque o verde
+     escuro sumia no azul da marca. */
+  --verde-txt:   #34D399;
+  --verm-txt:    #FDA4B4;
+  --laranja-txt: #FCD34D;
+  --azul-txt:    #93C5FD;
+
+  /* ── Cores de PREENCHER ─────────────────────────────────────────────
+     Estas NÃO mudam em relação ao tema claro, e o motivo é o oposto da
+     intuição: quem fica por cima delas é o branco, e o fundo da página não
+     participa dessa conta. Clarear o preenchimento no escuro — para
+     "combinar" com a tela — piora o branco em cima dele.
+
+     A primeira versão deste arquivo clareou o verde para #059669 achando
+     que fundo cheio muda pouco. A aba ativa (`.tab.ativo`, branco sobre
+     --verde-fundo) caiu para 3,77:1 e foi pega na medição. É exatamente o
+     caso que o theme.css já avisa: branco sobre #059669 dá 3,8:1. */
+  --verde-fundo: #047857;
+  --verm-fundo:  #C2415F;
+
+  /* ── Papéis semânticos ──────────────────────────────────────────────
+     As versões "dim" (fundo tênue de selo e alerta) sobem de opacidade:
+     10% de verde sobre branco se enxerga, sobre #0F1724 não. */
+  --verde:     #10B981;
+  --verde-dim: rgba(16, 185, 129, .16);
+  --laranja:   #F0B040;
+  --lar-dim:   rgba(240, 176, 64, .18);
+  --verm:      #E05878;
+  --verm-dim:  rgba(224, 88, 120, .18);
+  --azul:      #4A9EFF;
+  --azul-dim:  rgba(74, 158, 255, .18);
+
+  --lima:     var(--verde);
+  --lima-dim: var(--verde-dim);
+  --preto:    var(--bg);
+
+  /* ── Sombra ─────────────────────────────────────────────────────────
+     No escuro a sombra quase não trabalha: preto sobre preto não separa
+     nada. Quem passa a marcar a elevação é a borda, um fio de luz no
+     topo do cartão. As sombras ficam só para dar peso ao que flutua. */
+  --shadow-sm:    0 1px 2px rgba(0, 0, 0, .40);
+  --shadow-md:    0 8px 24px -6px rgba(0, 0, 0, .55);
+  --shadow-float: 0 18px 40px -10px rgba(0, 0, 0, .70);
+  --elev-0: 0 1px 2px rgba(0, 0, 0, .35);
+  --elev-1: 0 1px 2px rgba(0, 0, 0, .40), 0 4px 12px -2px rgba(0, 0, 0, .45);
+  --elev-2: 0 2px 4px rgba(0, 0, 0, .45), 0 12px 28px -6px rgba(0, 0, 0, .55);
+  --elev-3: 0 4px 8px rgba(0, 0, 0, .50), 0 24px 48px -12px rgba(0, 0, 0, .65);
+
+  --anel-foco: 0 0 0 3px rgba(52, 211, 153, .30);
+}
+
+/* ── HeroUI ────────────────────────────────────────────────────────────
+   O mesmo mapeamento do tema claro, com os valores desta paleta. Sem isto
+   um <Button> do HeroUI continuaria pintando com o tema claro dele por
+   baixo do nosso escuro. */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --background: oklch(0.1553 0.0215 264.4);
+  --foreground: oklch(0.9339 0.0143 256.5);
+
+  --surface-foreground: var(--foreground);
+  --surface-secondary: oklch(0.2231 0.0221 259.1);
+  --surface-secondary-foreground: var(--foreground);
+  --surface-tertiary: oklch(0.2545 0.0231 258.3);
+  --surface-tertiary-foreground: var(--foreground);
+
+  --overlay: oklch(0.2016 0.0224 261.2);
+  --overlay-foreground: var(--foreground);
+
+  --muted: oklch(0.6607 0.0355 254.1);
+
+  --default: oklch(0.2231 0.0221 259.1);
+  --default-foreground: var(--foreground);
+
+  --accent: oklch(0.7451 0.1443 163.2);
+  --accent-foreground: oklch(0.1553 0.0215 264.4);
+
+  --success: oklch(0.7451 0.1443 163.2);
+  --success-foreground: oklch(0.1553 0.0215 264.4);
+  --danger: oklch(0.7714 0.1112 5.36);
+  --danger-foreground: oklch(0.1553 0.0215 264.4);
+  --warning: oklch(0.8697 0.1396 89.1);
+  --warning-foreground: oklch(0.1553 0.0215 264.4);
+
+  --border: oklch(0.2969 0.0264 256.8);
+  --separator: oklch(0.2969 0.0264 256.8);
+  --focus: oklch(0.7451 0.1443 163.2);
+  --link: oklch(0.7451 0.1443 163.2);
+
+  --field-background: oklch(0.2016 0.0224 261.2);
+  --field-foreground: var(--foreground);
+  --field-placeholder: oklch(0.6607 0.0355 254.1);
+  --field-border: oklch(0.2969 0.0264 256.8);
+
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, .40), 0 4px 12px -2px rgba(0, 0, 0, .45);
+  --overlay-shadow: 0 18px 40px -10px rgba(0, 0, 0, .70);
+  --backdrop: rgba(0, 0, 0, .70);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   As cores fixas do legado, devolvidas ao token.
+
+   Cada regra abaixo existe porque a mesma regra no legado.css escreveu o
+   hexadecimal na mão em vez de usar a variável. Nenhuma delas muda o tema
+   claro: o seletor inteiro está sob [data-theme='dark'].
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Os quatro grupos abaixo NÃO foram escritos de memória. Saíram de uma
+   varredura do legado.css agrupando cada `.badge.x` / `.tag.x` pela cor que
+   a regra escreve na mão — são 35 classes de selo, e a primeira tentativa
+   feita de cabeça esqueceu `.badge.aberta` (com A, de "ocorrência aberta") e
+   as três de gravidade. As duas escaparam para a tela e foram pegas medindo:
+   2,57:1 no escuro.
+
+   As classes que o legado já escreve com `var(--…)` não aparecem aqui de
+   propósito: elas seguem o tema sozinhas. É a prova de que o conserto certo,
+   no fim, é tokenizar o legado — e não empilhar exceção. */
+
+/* Verde — era #047857 */
+[data-theme='dark'] .badge.aprovado,
+[data-theme='dark'] .badge.entregue,
+[data-theme='dark'] .badge.resolvido,
+[data-theme='dark'] .badge.atingida,
+[data-theme='dark'] .badge.pago,
+[data-theme='dark'] .badge.elogio,
+[data-theme='dark'] .tag.lima,
+[data-theme='dark'] .alerta.ok,
+[data-theme='dark'] .bloco-titulo span,
+[data-theme='dark'] .modal-h h3 span,
+[data-theme='dark'] .sub-titulo {
+  color: var(--verde-txt) !important;
+}
+
+/* Âmbar — era #93690A. O maior grupo, e o que mais escapou. */
+[data-theme='dark'] .badge.pendente,
+[data-theme='dark'] .badge.agendada,
+[data-theme='dark'] .badge.em_andamento,
+[data-theme='dark'] .badge.pendente-b,
+[data-theme='dark'] .badge.aberto,
+[data-theme='dark'] .badge.aberta,
+[data-theme='dark'] .badge.ocorrencia,
+[data-theme='dark'] .badge.media,
+[data-theme='dark'] .badge.contestado,
+[data-theme='dark'] .badge.ativo,
+[data-theme='dark'] .tag.lar,
+[data-theme='dark'] .alerta.aviso,
+[data-theme='dark'] .laranja {
+  color: var(--laranja-txt) !important;
+}
+
+/* Rosa — era #C23A5C */
+[data-theme='dark'] .badge.suspenso,
+[data-theme='dark'] .badge.cancelada,
+[data-theme='dark'] .badge.reprovado,
+[data-theme='dark'] .badge.recusado,
+[data-theme='dark'] .badge.reclamacao,
+[data-theme='dark'] .badge.alta,
+[data-theme='dark'] .tag.verm,
+[data-theme='dark'] .alerta.erro,
+/* `.vermelho` sozinho NÃO entra aqui, e a razão é uma armadilha: a classe
+   tem dois significados no sistema. Em `.card-valor-v.vermelho` e
+   `.fech-total-v.vermelho` ela é TEXTO vermelho — um valor negativo. Em
+   `.btn.vermelho` ela é PREENCHIMENTO vermelho com texto branco por cima,
+   o botão de ação destrutiva.
+
+   A primeira versão pegou as duas de uma vez. O botão "✕ Cancelar" ficou
+   com letra rosa-clara sobre o preenchimento rosa e caiu para 2,64:1 —
+   pego na varredura de 373 elementos, não a olho. Só as de texto: */
+[data-theme='dark'] .card-valor-v.vermelho,
+[data-theme='dark'] .fech-total-v.vermelho {
+  color: var(--verm-txt) !important;
+}
+
+/* Azul — era #2E6FC2, e #2563EB no selo de operação First */
+[data-theme='dark'] .badge.em_transito,
+[data-theme='dark'] .badge.em_analise,
+[data-theme='dark'] .badge.enviado,
+[data-theme='dark'] .badge.sugestao,
+[data-theme='dark'] .tag.op-first {
+  color: var(--azul-txt) !important;
+}
+
+/* As bordas dos alertas acompanham a cor do texto, em opacidade baixa. */
+[data-theme='dark'] .alerta.ok    { border-color: rgba(52, 211, 153, .32); }
+[data-theme='dark'] .alerta.aviso { border-color: rgba(252, 211, 77, .32); }
+[data-theme='dark'] .alerta.erro  { border-color: rgba(253, 164, 180, .32); }
+
+/* ── Superfícies que o legado pintou de branco na mão ─────────────────
+   O cartão de login e o modal nascem `background:var(--card)`, que já
+   segue o token. Estes aqui não seguiam. */
+[data-theme='dark'] .modal,
+[data-theme='dark'] .login-card {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+/* A faixa degradê do topo do modal e do card de login vai do azul da marca
+   ao verde. No escuro o azul da marca É o fundo, e a faixa some pela
+   metade — passa a ir do verde ao verde claro. */
+[data-theme='dark'] .modal::before,
+[data-theme='dark'] .login-card::before {
+  background: linear-gradient(90deg, var(--verde-fundo), var(--verde-txt));
+}
+
+/* ── Navegação ─────────────────────────────────────────────────────────
+   Sidebar e topbar já eram o azul escuro da marca. No tema escuro o azul
+   da marca é quase o fundo da página, e as duas superfícies passariam a
+   se confundir com o conteúdo. Um degrau acima resolve. */
+[data-theme='dark'] .sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .03), transparent 220px), #0A121D;
+  border-right-color: var(--border);
+}
+
+[data-theme='dark'] .topbar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .04), transparent), #0A121D;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Campos ────────────────────────────────────────────────────────────
+   `-webkit-autofill` pinta o campo de amarelo claro e ignora o
+   background: só o inset shadow o cobre. Sem isto, autocompletar o e-mail
+   no login acende um retângulo branco no meio da tela escura. */
+[data-theme='dark'] input:-webkit-autofill,
+[data-theme='dark'] input:-webkit-autofill:hover,
+[data-theme='dark'] input:-webkit-autofill:focus,
+[data-theme='dark'] textarea:-webkit-autofill,
+[data-theme='dark'] select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface) inset;
+  -webkit-text-fill-color: var(--txt);
+  caret-color: var(--txt);
+}
+
+/* ── Esqueleto ─────────────────────────────────────────────────────────
+   O brilho que atravessa era branco a 85%: no escuro vira um clarão. */
+[data-theme='dark'] .esqueleto {
+  background: rgba(255, 255, 255, .07);
+}
+
+[data-theme='dark'] .esqueleto::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .09), transparent);
+}
+
+/* ── Imagens ───────────────────────────────────────────────────────────
+   O logo tem duas versões no repositório; a clara é a que serve aqui, e
+   já é a usada na sidebar e na topbar. As fotos do sistema (empresa,
+   slides, comprovantes) recebem um leve rebaixamento de brilho para não
+   furarem a tela escura — o conteúdo continua visível, só não ofusca. */
+[data-theme='dark'] .valor-card-img,
+[data-theme='dark'] .slide-img,
+[data-theme='dark'] .comprovante-img {
+  filter: brightness(.88);
+}
