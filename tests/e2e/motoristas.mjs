@@ -24,9 +24,7 @@ async function api(caminho, opts = {}) {
 
 // Estado limpo entre execuções, com toda a cadeia de dependências — ver
 // limparMotoristasDeTeste em _lib.mjs.
-limparMotoristasDeTeste(
-  "DELETE FROM convites_motorista WHERE observacao = 'Convite de teste automatizado';"
-);
+limparMotoristasDeTeste();
 
 const { browser, page, erros, respostasRuins } = await abrirNavegador();
 

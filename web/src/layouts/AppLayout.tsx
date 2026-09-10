@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { BotaoFlutuante } from '@/components/layout/BotaoFlutuante';
@@ -7,6 +7,7 @@ import { Topbar } from '@/components/layout/Topbar';
 import { Modal } from '@/components/ui/Modal';
 import { useAuth } from '@/contexts/AuthContext';
 import { itemPorCaminho } from '@/navegacao';
+import { Tutorial } from '@/pages/tutorial/Tutorial';
 
 /**
  * A moldura de tudo que está logado: topbar, menu lateral, área de conteúdo e
@@ -26,6 +27,15 @@ export function AppLayout() {
 
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
+  const [tutorialAberto, setTutorialAberto] = useState(false);
+
+  // O tutorial abre sozinho no primeiro acesso; depois, só pelo menu. Os 900ms
+  // são do original: dão tempo de a tela montar antes de a janela cobrir tudo.
+  useEffect(() => {
+    if (usuario?.tutorial_visto !== false) return;
+    const t = setTimeout(() => setTutorialAberto(true), 900);
+    return () => clearTimeout(t);
+  }, [usuario?.tutorial_visto]);
 
   const titulo = itemPorCaminho(pathname)?.titulo ?? '';
 
@@ -43,9 +53,7 @@ export function AppLayout() {
       <Sidebar
         aberto={menuAberto}
         aoFechar={() => setMenuAberto(false)}
-        aoAbrirTutorial={() => {
-          /* o tutorial guiado entra na fase das telas de conteúdo */
-        }}
+        aoAbrirTutorial={() => setTutorialAberto(true)}
       />
 
       <main className="main">
@@ -63,6 +71,8 @@ export function AppLayout() {
       </main>
 
       <BotaoFlutuante />
+
+      <Tutorial aberto={tutorialAberto} aoFechar={() => setTutorialAberto(false)} />
 
       {/* Era o modal `m-sair`, escrito no index.html. */}
       <Modal

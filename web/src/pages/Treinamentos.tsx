@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Comprovante } from '@/components/Comprovante';
 import { Icone } from '@/components/layout/Icone';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
+import { SlideStory } from '@/components/ui/SlideStory';
 import { VisualizadorSlides } from '@/components/ui/VisualizadorSlides';
+import { ConteudoTimeline } from '@/components/ConteudoTimeline';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useAnimacaoModulos, useParalaxeDecorativa } from '@/hooks/useAnimacaoScroll';
 import { useDebounce } from '@/hooks/useDebounce';
 import * as cartoesApi from '@/services/cartoes';
 import type { MeuProgresso, ProgressoTreinamento } from '@/services/cartoes';
@@ -41,6 +44,11 @@ export function Treinamentos() {
 function TreinamentosDoMotorista() {
   const { usuario } = useAuth();
   const toast = useToast();
+
+  const secao = useRef<HTMLElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  useParalaxeDecorativa(secao);
+  useAnimacaoModulos(grid);
 
   const [progresso, setProgresso] = useState<MeuProgresso | null>(null);
   const [ficha, setFicha] = useState<Motorista | null>(null);
@@ -110,7 +118,10 @@ function TreinamentosDoMotorista() {
   const urlComprovante = urlSegura(ficha?.foto_treinamento_logistic);
 
   return (
-    <section className="sec ativa">
+    <section className="sec ativa secao-decorada" ref={secao}>
+      <div className="decor-blob decor-blob-a" />
+      <div className="decor-blob decor-blob-b" />
+
       <h2 className="titulo">
         <Icone nome="graduation-cap" /> Treinamentos
       </h2>
@@ -202,8 +213,21 @@ function TreinamentosDoMotorista() {
         </div>
       </div>
 
+      {/* O mesmo material dos módulos, passando sozinho — é o que dá vontade
+          de abrir o primeiro. */}
+      <SlideStory
+        id="story-treinamentos"
+        modo="slide"
+        cenas={MODULOS.map((m, i) => ({
+          imagem: `/img/slides/${m.id}-2.jpg`,
+          numero: `Módulo ${i + 1} de ${MODULOS.length}`,
+          titulo: m.titulo,
+          texto: m.desc,
+        }))}
+      />
+
       {/* Módulos */}
-      <div className="grid-modulos">
+      <div className="grid-modulos" ref={grid}>
         {MODULOS.map((m, i) => (
           <div
             className="modulo-card"
@@ -233,6 +257,12 @@ function TreinamentosDoMotorista() {
             </div>
           </div>
         ))}
+      </div>
+
+      <hr className="sep" />
+      <div className="bloco-titulo">Resumo em texto</div>
+      <div className="bloco">
+        <ConteudoTimeline chave="treinamentos" vazio="Nenhum treinamento publicado ainda." />
       </div>
 
       <VisualizadorSlides

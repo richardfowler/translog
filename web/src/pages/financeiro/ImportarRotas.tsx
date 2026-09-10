@@ -103,7 +103,7 @@ export function ImportarRotas({
   }
 
   return (
-    <div className="bloco bloco-importacao">
+    <div className="bloco bloco-destacado">
       <div className="bloco-titulo">📥 Importar as rotas da quinzena</div>
       <p className="texto-secundario texto-menor margem-baixo-menor">
         Aceita <strong>.csv</strong> e <strong>.xlsx</strong>. A primeira linha precisa ser o

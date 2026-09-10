@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 
 import { RotaProtegida } from '@/components/RotaProtegida';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -23,6 +23,12 @@ import { Operacoes } from '@/pages/operacoes/Operacoes';
 import { TabelaValores } from '@/pages/operacoes/TabelaValores';
 import { Financeiro } from '@/pages/financeiro/Financeiro';
 import { MeuFaturamento } from '@/pages/financeiro/MeuFaturamento';
+import { Prospeccao } from '@/pages/Prospeccao';
+import { Duvidas } from '@/pages/Duvidas';
+import { PoliticaValores } from '@/pages/conteudo/PoliticaValores';
+import { SobreEmpresa } from '@/pages/conteudo/SobreEmpresa';
+import { CadastroMotorista } from '@/pages/publicas/CadastroMotorista';
+import { Registro } from '@/pages/publicas/Registro';
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -53,6 +59,10 @@ const TELAS: Record<string, () => React.ReactNode> = {
   '/tabela-valores': TabelaValores,
   '/financeiro': Financeiro,
   '/faturamento': MeuFaturamento,
+  '/prospeccao': Prospeccao,
+  '/duvidas': Duvidas,
+  '/politica-valores': PoliticaValores,
+  '/sobre-empresa': SobreEmpresa,
 };
 
 function Roteador() {
@@ -62,10 +72,17 @@ function Roteador() {
   // "pisca" da tela de login para quem já estava logado.
   if (carregando) return null;
 
+  // As duas telas de cadastro por link são públicas: quem chega nelas ainda
+  // não tem conta. No app.js o mesmo `?token=` servia às duas e quem separava
+  // era o caminho — `/cadastro-motorista` é o link que o motorista recebe no
+  // WhatsApp, qualquer outro é convite de usuário interno. As URLs continuam
+  // as mesmas.
   if (!usuario) {
     return (
       <Routes>
-        <Route path="*" element={<Login />} />
+        <Route path="/cadastro-motorista" element={<CadastroMotorista />} />
+        <Route path="/registro" element={<Registro />} />
+        <Route path="*" element={<LoginOuConvite />} />
       </Routes>
     );
   }
@@ -93,6 +110,16 @@ function Roteador() {
       </Route>
     </Routes>
   );
+}
+
+/**
+ * O convite de usuário interno chega como `/registro?token=…`, mas o app.js
+ * aceitava o `?token=` em QUALQUER caminho que não fosse `/cadastro-motorista`.
+ * Links antigos continuam funcionando por causa disto.
+ */
+function LoginOuConvite() {
+  const [params] = useSearchParams();
+  return params.get('token') ? <Registro /> : <Login />;
 }
 
 export function App() {

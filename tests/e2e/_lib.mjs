@@ -71,7 +71,14 @@ export function encerrar() {
   console.log(falhou ? '\nFALHOU\n' : '\nTUDO OK\n');
 }
 
-/** Faz o login e espera o app montar. */
+/**
+ * Faz o login e espera o app montar.
+ *
+ * No primeiro acesso o tutorial abre sozinho 900ms depois e cobre a tela — é o
+ * comportamento certo, e quem testa isso é a suíte publicas-tutorial. Nas
+ * demais ele só atrapalharia o clique seguinte, então sai daqui; fechar já o
+ * marca como visto, e ele não volta.
+ */
 export async function entrar(page, email = 'admin@local.test', senha = 'SenhaLocal@2025') {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForSelector('.login-card', { timeout: ESPERA_RELOAD });
@@ -79,6 +86,17 @@ export async function entrar(page, email = 'admin@local.test', senha = 'SenhaLoc
   await page.fill('#l-senha', senha);
   await page.click('.btn.primario');
   await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
+  await fecharTutorialSeAbrir(page);
+}
+
+export async function fecharTutorialSeAbrir(page, espera = 1400) {
+  try {
+    await page.waitForSelector('#tutorial-overlay.aberto', { timeout: espera });
+    await page.locator('.tut-pular').click();
+    await page.waitForFunction(() => !document.querySelector('#tutorial-overlay'), { timeout: 5000 });
+  } catch {
+    /* não abriu — quem já viu o tutorial não vê de novo */
+  }
 }
 
 // ── Limpeza do banco entre execuções ───────────────────────────────────────
@@ -137,6 +155,11 @@ export function limparMotoristasDeTeste(extras = '') {
     DELETE FROM rotas       WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
     DELETE FROM documentos  WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
     DELETE FROM veiculos    WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %');
+    -- O convite usado continua na lista de "Convites" acima dos cards de
+    -- motorista: deixá-lo para trás faz a suíte seguinte ler o card errado.
+    DELETE FROM convites_motorista
+      WHERE id_motorista IN (SELECT id FROM motoristas WHERE nome LIKE 'Teste %')
+         OR observacao ILIKE '%teste%';
     ${extras}
     -- motoristas aponta para si mesma em indicado_por: um motorista de teste
     -- indicado por outro segura a exclusão do indicador.

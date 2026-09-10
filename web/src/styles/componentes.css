@@ -1024,8 +1024,9 @@
   font-size: 13px;
 }
 
-/* era: o cabeçalho do bloco de importação, com a borda verde à esquerda */
-.bloco-importacao {
+/* era: style="border-left:3px solid var(--brand-green)" — o bloco que precisa
+   puxar o olho: a importação da planilha e o "recebi só uma parte" do FAQ */
+.bloco-destacado {
   border-left: 3px solid var(--brand-green);
 }
 
@@ -1065,4 +1066,200 @@
    seção, para não competir com o título da tela */
 .titulo.titulo-bloco {
   font-size: 16px;
+}
+
+/* ── Prospecção ────────────────────────────────────────────────────────── */
+
+/* era: <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.6;
+         margin-bottom:20px;max-width:760px"> — o parágrafo de abertura da
+   seção, com a medida de linha limitada para continuar legível na tela larga */
+.texto-intro-secao {
+  font-size: 13.5px;
+  color: var(--txt-sec);
+  line-height: 1.6;
+  margin-bottom: 20px;
+  max-width: 760px;
+}
+
+/* era: <div class="stat-v" style="color:var(--txt-muted)">—</div> — o traço
+   no lugar do número enquanto a integração não existe */
+.stat-v.sem-numero {
+  color: var(--txt-muted);
+}
+
+/* ── Dúvidas Frequentes ────────────────────────────────────────────────── */
+
+/* era: <div style="display:grid;gap:10px"> em volta de cada grupo de perguntas */
+.faq-lista {
+  display: grid;
+  gap: 10px;
+}
+
+/* ── Conteúdo editável (timeline) ──────────────────────────────────────── */
+
+/* era: <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.7;
+         margin-bottom:20px"> antes da timeline */
+.conteudo-intro {
+  font-size: 13.5px;
+  color: var(--txt-sec);
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+/* era: <p style="font-size:12px;color:var(--txt-muted);margin-top:18px;
+         font-style:italic"> depois da timeline */
+.conteudo-rodape {
+  font-size: 12px;
+  color: var(--txt-muted);
+  margin-top: 18px;
+  font-style: italic;
+}
+/* era: o texto que não coube na convenção, mostrado como veio */
+.conteudo-corrido {
+  white-space: pre-line;
+  font-size: 13.5px;
+  color: var(--txt-sec);
+  line-height: 1.7;
+}
+
+/* O ponto do carrossel virou <button> para poder receber o foco do teclado —
+   era um <div> com onclick. O reset devolve a aparência original. */
+button.slide-story-dot {
+  border: none;
+  padding: 0;
+  appearance: none;
+}
+
+/* ── Política de Valores ───────────────────────────────────────────────── */
+
+/* A troca entre "escolher a política" e "a política escolhida" era um
+   trocarTelaHorizontal() com GSAP mexendo no display. Aqui é estado do React,
+   e a entrada ficou como transição CSS: não depende de biblioteca e, se ela
+   não carregar, a tela aparece igual em vez de ficar invisível. */
+.troca-tela {
+  animation: entrada-lateral 0.4s ease-out;
+}
+@keyframes entrada-lateral {
+  from { opacity: 0; transform: translateX(32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .troca-tela { animation: none; }
+}
+
+/* eram dois <div class="decor-blob" style="…"> com o gradiente inteiro no
+   atributo. Mesmos tamanhos, cores e posições. */
+.decor-blob-a {
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(5, 150, 105, 0.18), transparent 70%);
+  top: -40px;
+  right: -60px;
+}
+.decor-blob-b {
+  width: 160px;
+  height: 160px;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.1), transparent 70%);
+  top: 280px;
+  left: -50px;
+}
+
+/* era: <span class="card-chev">›</span> — a classe é usada no card da política
+   e nunca teve regra de CSS (só .nav-card-chev existe). Escrita agora, igual à
+   irmã que existe. */
+.card-chev {
+  font-size: 20px;
+  color: var(--txt-muted);
+  flex-shrink: 0;
+  transition: all var(--tr);
+}
+.card:hover .card-chev {
+  transform: translateX(3px);
+  color: var(--verde-txt);
+}
+
+/* era: <table class="tabela-frete" style="min-width:0"> — a tabela pequena que
+   cabe na coluna, sem a largura mínima da tabela de frete */
+.tabela-frete.tabela-estreita {
+  min-width: 0;
+}
+
+/* era: <div style="font-size:13px;color:var(--txt-sec);line-height:1.7"> e a
+   variante de 13.5px/1.75 nos textos corridos da política */
+.pol-texto {
+  font-size: 13px;
+  color: var(--txt-sec);
+  line-height: 1.7;
+}
+.pol-texto-maior {
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+/* era: <strong style="color:var(--verde-txt);font-size:19px">80%</strong> */
+.pol-percentual {
+  color: var(--verde-txt);
+  font-size: 19px;
+}
+/* era: <strong style="color:var(--txt)"> dentro dos textos secundários */
+.texto-forte {
+  color: var(--txt);
+}
+/* era: <strong style="color:#C23A5C"> no aviso do adiantamento opcional */
+.texto-alerta {
+  color: #c23a5c;
+}
+
+/* era: <div class="bloco" style="border-left:3px solid #E05878"> no aviso ANTT */
+.bloco-antt {
+  border-left: 3px solid #e05878;
+}
+/* era: <p style="font-size:13.5px;color:var(--txt);font-weight:700;margin-bottom:10px"> */
+.pol-aviso-forte {
+  font-size: 13.5px;
+  color: var(--txt);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+/* eram <div class="sub-titulo" style="color:…"> nas duas colunas dos EPIs */
+.sub-titulo-verde {
+  color: var(--verde-txt);
+}
+.sub-titulo-vermelho {
+  color: #c23a5c;
+}
+
+/* era: <a class="btn outline sm" style="text-decoration:none"> — o link que
+   se veste de botão */
+.botao-link {
+  text-decoration: none;
+}
+
+.margem-baixo-grande { margin-bottom: 18px; }
+.margem-topo-grande { margin-top: 16px; }
+
+/* ── Sobre a Empresa ───────────────────────────────────────────────────── */
+
+/* era: <div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px">
+   nos dois selos que usam ícone no lugar da foto */
+.valor-card-ic.selo-ic {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+
+/* era: <p style="font-size:12.5px;color:var(--txt-sec);margin-top:-6px"> — a
+   legenda logo abaixo da citação, encostada nela de propósito */
+.premio-legenda {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  margin-top: -6px;
+}
+
+.margem-topo-minima { margin-top: 8px; }
+
+/* era: <div style="text-align:center;margin-top:6px"> em volta do "Pular o
+   tutorial" */
+.tut-pular-linha {
+  text-align: center;
+  margin-top: 6px;
 }

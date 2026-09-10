@@ -31,7 +31,7 @@ const LOGO = '/img/logo-nexway.png';
 
 // ── Moldura: fundo, card e a paralaxe do mouse ─────────────────────────────
 
-function Moldura({ children, tremor }: { children: ReactNode; tremor: number }) {
+export function Moldura({ children, tremor = 0 }: { children: ReactNode; tremor?: number }) {
   const fundo = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
 
@@ -83,7 +83,7 @@ function Moldura({ children, tremor }: { children: ReactNode; tremor: number }) 
   );
 }
 
-function Cabecalho({ titulo, subtitulo }: { titulo: string; subtitulo: string }) {
+export function Cabecalho({ titulo, subtitulo }: { titulo: string; subtitulo: string }) {
   return (
     <div className="login-logo">
       <img src={LOGO} alt="imediato nexway" className="logo-img" />
@@ -93,7 +93,7 @@ function Cabecalho({ titulo, subtitulo }: { titulo: string; subtitulo: string })
   );
 }
 
-function Alerta({ tipo, children }: { tipo: 'erro' | 'ok'; children: ReactNode }) {
+export function Alerta({ tipo, children }: { tipo: 'erro' | 'ok'; children: ReactNode }) {
   if (!children) return null;
   return <div className={`alerta ${tipo}`}>{children}</div>;
 }

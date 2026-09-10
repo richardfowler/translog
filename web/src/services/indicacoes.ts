@@ -68,6 +68,6 @@ export const salvarValorPadrao = (valor: number) =>
 
 /** Conferência do código no cadastro. Aberta, mas com limite de tentativas. */
 export const validarCodigo = (codigo: string) =>
-  get<{ valido: boolean; primeiro_nome?: string }>(
+  get<{ valido: boolean; indicador?: string }>(
     `/indicacoes/validar/${encodeURIComponent(codigo)}`
   );
