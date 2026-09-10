@@ -19,3 +19,7 @@
 @import "./theme.css";
 @import "./legado.css";
 @import "./componentes.css";
+
+/* 4. painel.css — o único CSS que não veio do Vanilla. Vem por último para
+      vencer o legado onde as duas regras disputam o mesmo elemento. */
+@import "./painel.css";
