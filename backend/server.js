@@ -181,7 +181,12 @@ const PORT = process.env.PORT || 3000;
     app.listen(PORT, () => {
       console.log(`\n🚚 TransLog – imediato nexway`);
       console.log(`   http://localhost:${PORT}`);
-      console.log(`   PostgreSQL: ${process.env.DATABASE_URL ? 'conectado' : '⚠️ DATABASE_URL não definida!'}\n`);
+      console.log(`   PostgreSQL: ${process.env.DATABASE_URL ? 'conectado' : '⚠️ DATABASE_URL não definida!'}`);
+      // Diz qual frontend subiu. Sem isto, um deploy que esquece o
+      // `npm run build` serve o Vanilla calado e parece que nada mudou.
+      console.log(temBuildReact
+        ? '   Frontend: React (frontend/dist)\n'
+        : '   Frontend: ⚠️  Vanilla — frontend/dist não existe. Rode `npm run build` no deploy.\n');
     });
   } catch (e) {
     console.error('❌ Falha ao inicializar:', e.message);
