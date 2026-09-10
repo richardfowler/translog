@@ -30,10 +30,10 @@ const ATALHOS_INTERNO: Atalho[] = [
 ];
 
 const ATALHOS_MOTORISTA: Atalho[] = [
-  { icone: 'wallet', rotulo: 'Meu Faturamento', destino: '/faturamento' },
+  { icone: 'wallet-cards', rotulo: 'Meu Faturamento', destino: '/faturamento' },
   { icone: 'message-square-plus', rotulo: 'Novo feedback', destino: '/feedbacks' },
-  { icone: 'route', rotulo: 'Minha operação', destino: '/minha-operacao' },
-  { icone: 'map', rotulo: 'Minhas rotas', destino: '/rotas' },
+  { icone: 'share-2', rotulo: 'Minha operação', destino: '/minha-operacao' },
+  { icone: 'waypoints', rotulo: 'Minhas rotas', destino: '/rotas' },
 ];
 
 export function BotaoFlutuante() {

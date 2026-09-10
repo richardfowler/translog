@@ -28,6 +28,8 @@ import { mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
  */
 
 const LOGO = '/img/logo-nexway.png';
+/** A versão clara, para o lado escuro da tela. */
+const LOGO_CLARO = '/img/logo-nexway-claro.png';
 
 // ── Moldura: fundo, card e a paralaxe do mouse ─────────────────────────────
 
@@ -35,31 +37,49 @@ export function Moldura({ children, tremor = 0 }: { children: ReactNode; tremor?
   const fundo = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
 
-  // Paralaxe sutil do fundo + leve inclinação do card, seguindo o mouse.
-  // Pula em touch/mobile, como no original. Aqui os listeners são removidos na
-  // desmontagem — no Vanilla eles ficavam presos ao elemento para sempre.
+  /**
+   * Paralaxe da foto, seguindo o mouse pela tela inteira.
+   *
+   * Três diferenças em relação à versão anterior, e cada uma tem motivo:
+   *
+   * 1. Escuta no `window`, não no elemento da foto. A foto agora ocupa metade
+   *    da tela; escutando nela, a paralaxe morria assim que o cursor entrava
+   *    no formulário — que é justamente onde o cursor fica.
+   * 2. Só a foto se mexe. A versão anterior também inclinava o cartão em
+   *    `rotateX/rotateY`; inclinar o formulário enquanto alguém digita a senha
+   *    é efeito bonito e uso ruim.
+   * 3. O trabalho acontece dentro de um `requestAnimationFrame`. `mousemove`
+   *    dispara mais vezes por segundo do que a tela desenha, e escrever estilo
+   *    a cada evento é pintar quadro que ninguém vê.
+   *
+   * Continua pulando em touch, e agora também para quem pediu menos movimento
+   * ao sistema — paralaxe é das primeiras coisas que incomodam quem tem
+   * sensibilidade vestibular.
+   */
   useEffect(() => {
-    if (window.matchMedia('(hover: none)').matches) return;
+    const semHover = window.matchMedia('(hover: none)').matches;
+    const menosMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (semHover || menosMovimento) return;
+
     const bg = fundo.current;
-    const alvo = card.current;
-    if (!bg || !alvo) return;
+    if (!bg) return;
 
+    let pedido = 0;
     const aoMover = (e: MouseEvent) => {
-      const { innerWidth: w, innerHeight: h } = window;
-      const px = e.clientX / w - 0.5;
-      const py = e.clientY / h - 0.5;
-      bg.style.backgroundPosition = `${50 + px * 6}% ${45 + py * 6}%`;
-      alvo.style.transform = `rotateY(${px * 3}deg) rotateX(${-py * 3}deg)`;
-    };
-    const aoSair = () => {
-      alvo.style.transform = 'none';
+      if (pedido) return;
+      pedido = requestAnimationFrame(() => {
+        pedido = 0;
+        const px = e.clientX / window.innerWidth - 0.5;
+        const py = e.clientY / window.innerHeight - 0.5;
+        bg.style.setProperty('--desloca-x', `${px * 14}px`);
+        bg.style.setProperty('--desloca-y', `${py * 14}px`);
+      });
     };
 
-    bg.addEventListener('mousemove', aoMover);
-    bg.addEventListener('mouseleave', aoSair);
+    window.addEventListener('mousemove', aoMover);
     return () => {
-      bg.removeEventListener('mousemove', aoMover);
-      bg.removeEventListener('mouseleave', aoSair);
+      window.removeEventListener('mousemove', aoMover);
+      if (pedido) cancelAnimationFrame(pedido);
     };
   }, []);
 
@@ -75,9 +95,37 @@ export function Moldura({ children, tremor = 0 }: { children: ReactNode; tremor?
   }, [tremor]);
 
   return (
-    <div className="login-bg" ref={fundo}>
-      <div className="login-card" ref={card}>
-        {children}
+    <div className="login-palco">
+      {/* ── Lado da foto ────────────────────────────────────────────────
+          No desktop a imagem ocupa metade da tela em vez de ficar atrás de
+          um cartão de 420px. É o que faz a diferença entre "tem uma foto
+          no fundo" e a tela ser a foto.
+
+          A paralaxe move ESTA camada, não o cartão: mover o fundo dá
+          profundidade; mover o formulário atrapalha quem está digitando. */}
+      <div className="login-foto" ref={fundo} aria-hidden="true">
+        <div className="login-foto-veu" />
+        {/* A malha é desenhada em CSS, não é imagem: dois gradientes
+            repetidos. Custa zero byte e dá o ar de painel de operação que
+            uma foto sozinha não dá. */}
+        <div className="login-malha" />
+
+        <div className="login-marca">
+          <img src={LOGO_CLARO} alt="" />
+          <p className="login-frase">
+            Compartilhando o caminho
+            <br />
+            para o futuro.
+          </p>
+          <div className="login-fio" />
+        </div>
+      </div>
+
+      {/* ── Lado do formulário ─────────────────────────────────────────── */}
+      <div className="login-painel">
+        <div className="login-card" ref={card}>
+          {children}
+        </div>
       </div>
     </div>
   );

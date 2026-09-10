@@ -34,6 +34,7 @@
       mesmas superfícies (sidebar, topbar, cartão) num nível acima. */
 @import "./casca.css";
 @import "./dashboard.css";
+@import "./login.css";
 
 /* 6. tema-escuro.css — a segunda paleta, com os pares de contraste medidos
       de novo (contraste não se herda ao inverter o fundo). Vale só quando o

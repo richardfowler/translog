@@ -104,7 +104,7 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
                 }
               }}
             >
-              <Icone nome="help-circle" />
+              <Icone nome="circle-help" />
               Como usar o sistema
             </a>
           </li>
@@ -116,7 +116,7 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
         <div className="sidebar-suporte">
           <div className="suporte-topo">
             <span className="suporte-ic" aria-hidden="true">
-              <Icone nome="help-circle" tamanho={17} />
+              <Icone nome="circle-help" tamanho={17} />
             </span>
             <span>
               <span className="suporte-titulo">Precisa de ajuda?</span>

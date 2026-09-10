@@ -34,6 +34,13 @@ export interface PropsMetrica {
   selo?: { texto: string; tom: 'ok' | 'atencao' };
   /** Tique redondo do canto, para um estado binário resolvido. */
   tique?: boolean;
+  /**
+   * Ícone discreto no canto, quando o cartão tem um segundo sentido a dar
+   * sem ocupar espaço — o calendário na próxima rota, por exemplo. É
+   * decorativo: não é botão e não recebe foco, porque o cartão inteiro já
+   * é o alvo do clique.
+   */
+  marca?: string;
   aoClicar?: () => void;
 }
 
@@ -49,6 +56,7 @@ export function CartaoMetrica({
   carregando,
   selo,
   tique,
+  marca,
   aoClicar,
 }: PropsMetrica) {
   const vazio = valor === null || valor === undefined;
@@ -79,6 +87,11 @@ export function CartaoMetrica({
         {!selo && tique && (
           <span className="metrica-selo-redondo" aria-hidden="true">
             <Icone nome="check" tamanho={16} />
+          </span>
+        )}
+        {!selo && !tique && marca && (
+          <span className="metrica-marca" aria-hidden="true">
+            <Icone nome={marca} tamanho={17} />
           </span>
         )}
       </div>

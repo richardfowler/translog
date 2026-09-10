@@ -84,6 +84,36 @@
      rótulo continuam na Inter. */
   --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
 
+  /* ── Escala tipográfica ───────────────────────────────────────────────
+     Uma razão só, ~1.22, do rótulo ao título de tela. Antes cada tela
+     escolhia o próprio tamanho na mão e o sistema tinha 11, 11.5, 12,
+     12.5, 13, 13.5, 14, 15, 16, 17, 18… — degraus tão próximos que não se
+     lêem como hierarquia, só como inconsistência.
+
+     O corpo sobe de 14 para 15px. O sistema é lido em celular, no pátio,
+     e 14px era pequeno para o público que ele atende. */
+  --t-micro:  11px;   /* eyebrow em caixa alta, contador */
+  --t-menor:  12.5px; /* apoio, legenda, metadado */
+  --t-base:   15px;   /* corpo, campo, item de menu */
+  --t-medio:  17px;   /* título de bloco */
+  --t-maior:  21px;   /* título de painel */
+  --t-titulo: 27px;   /* título de tela */
+  --t-heroi:  42px;   /* o nome no hero */
+
+  /* Entrelinha por papel, não por tamanho: texto corrido respira, título
+     fecha. */
+  --lh-texto:  1.6;
+  --lh-curto:  1.35;
+  --lh-titulo: 1.1;
+
+  /* Tracking. Quanto maior o corpo, mais negativo — é o que faz um título
+     grande parecer desenhado em vez de esticado. Caixa alta vai para o
+     outro lado, porque maiúscula sem espaço vira bloco. */
+  --tr-heroi:  -.03em;
+  --tr-titulo: -.02em;
+  --tr-base:   -.006em;
+  --tr-caps:   .09em;
+
   /* Curvas de movimento. `--ease-saida` é a de desaceleração rápida usada
      em quase tudo que entra na tela; `--ease-mola` passa levemente do
      ponto final e volta, e fica reservada para o que responde a um toque
@@ -106,6 +136,21 @@
   /* O anel de foco, num lugar só. Era repetido em quatro regras do legado
      com valores ligeiramente diferentes. */
   --anel-foco: 0 0 0 3px rgba(5, 150, 105, .18);
+
+  /* ── O degradê da marca ───────────────────────────────────────────────
+     Item ativo do menu, botão de suporte e botão de entrar. Existe como
+     token porque estava copiado em três lugares — e porque as três cópias
+     tinham o MESMO defeito.
+
+     A primeira versão ia de #047857 a #0A8F63. Branco sobre a parada mais
+     clara dava 4,10:1: reprova o AA. E não foi pego por varredura nenhuma,
+     porque gradiente é `background-image` e não `background-color` — a
+     função que compõe o fundo real subia a árvore e passava direto por
+     ele, medindo o texto contra a superfície de trás.
+
+     Estas duas paradas dão 7,29:1 e 4,71:1 com branco por cima. O degradê
+     continua visível; o que sai é a parada que não sustentava a letra. */
+  --grad-verde: linear-gradient(96deg, #036349, #06845C);
   --shadow-sm: 0 2px 6px -1px rgba(15,23,42,.09), 0 1px 3px -1px rgba(15,23,42,.06);
   --shadow-md: 0 10px 24px -4px rgba(15,23,42,.14), 0 4px 8px -4px rgba(15,23,42,.08);
   --shadow-float: 0 16px 36px -8px rgba(15,23,42,.22), 0 6px 12px -6px rgba(15,23,42,.12);
