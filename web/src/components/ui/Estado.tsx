@@ -15,6 +15,23 @@ export function Carregando() {
   );
 }
 
+/**
+ * Esqueleto de carga: a forma do que está chegando, no lugar de um disco
+ * girando no vazio. A espera passa a ter tamanho, e a tela não salta quando
+ * o dado chega — o bloco cinza já ocupava a altura certa.
+ *
+ * É `aria-hidden` porque não há o que ler num retângulo. Quem usa leitor de
+ * tela precisa que o contêiner marque `aria-busy` enquanto carrega; o
+ * esqueleto sozinho não comunica nada.
+ */
+export function Esqueleto({
+  variante = 'linha',
+}: {
+  variante?: 'linha' | 'valor' | 'texto' | 'apoio';
+}) {
+  return <div className={`esqueleto esqueleto-${variante}`} aria-hidden="true" />;
+}
+
 export function Vazio({ icone, children }: { icone: string; children: ReactNode }) {
   return (
     <div className="vazio">

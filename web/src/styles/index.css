@@ -20,6 +20,11 @@
 @import "./legado.css";
 @import "./componentes.css";
 
-/* 4. painel.css — o único CSS que não veio do Vanilla. Vem por último para
-      vencer o legado onde as duas regras disputam o mesmo elemento. */
+/* 4. painel.css  — o Dashboard do motorista.
+   5. restyle.css — a camada compartilhada do restyle visual: tipografia,
+      profundidade, movimento e estados. É a camada de SOBREPOSIÇÃO e por
+      isso vem por último: sobrepõe o legado (que assim segue sendo a
+      referência fiel do Vanilla, sem ser editado) e também o painel, onde
+      as duas regras disputam o mesmo elemento. */
 @import "./painel.css";
+@import "./restyle.css";

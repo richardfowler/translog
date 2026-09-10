@@ -31,12 +31,14 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
   return (
     <>
       <nav className={`sidebar${aberto ? ' aberto' : ''}`}>
+        {/* O arquivo do logo já É o lockup completo, com a palavra "imediato
+            nexway" desenhada dentro dele. O <div class="sidebar-nome"> que
+            ficava ao lado repetia a marca em texto e disputava os 182px que
+            sobravam da coluna: as duas linhas viravam quatro, espremidas.
+            Ficou só o descritor, embaixo e na largura inteira. */}
         <div className="sidebar-logo">
-          <img src={LOGO} alt="Logo" className="sidebar-logo-img" />
-          <div>
-            <div className="sidebar-nome">imediato nexway</div>
-            <div className="sidebar-sub">Sistema de Logística</div>
-          </div>
+          <img src={LOGO} alt="imediato nexway" className="sidebar-logo-img" />
+          <div className="sidebar-sub">Sistema de Logística</div>
         </div>
 
         <ul className="menu">

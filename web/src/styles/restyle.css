@@ -1,0 +1,433 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Restyle visual — a camada compartilhada.
+
+   Entra DEPOIS do legado.css de propósito. O legado é o CSS do Vanilla na
+   íntegra e continua sendo a referência de fidelidade do sistema antigo:
+   ele não é editado, é sobreposto. O que está aqui vence onde as duas
+   regras disputam o mesmo elemento.
+
+   Alcance: as superfícies que TODA tela usa — tipografia, cartão, bloco,
+   botão, campo, aba, selo, modal, sidebar, topbar, estados de carga. Uma
+   passada aqui atravessa as 71 telas sem tocar em 71 arquivos.
+
+   REGRA QUE NÃO SE QUEBRA: nenhuma cor nova. Todos os valores saem dos
+   tokens do theme.css, inclusive a separação entre verde de preencher e
+   verde de escrever. Os pares de contraste são decisão de acessibilidade
+   medida, não escolha estética — o restyle mexe em tipografia,
+   profundidade e movimento, e passa longe da paleta.
+
+   Para reverter: remover o import em index.css. O legado volta a valer
+   inteiro e o sistema fica exatamente como estava.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ══ 1. TIPOGRAFIA ═════════════════════════════════════════════════════
+   A Space Grotesk entra só onde o texto é grande: título de tela, número,
+   valor em dinheiro, cabeçalho de modal. Em corpo pequeno ela perde para
+   a Inter, e corpo pequeno é a maior parte deste sistema — rótulo, campo,
+   célula de tabela e legenda continuam todos na Inter. */
+
+.titulo,
+.painel-saudacao,
+.modal-h h3,
+.login-logo h1,
+.sec-titulo {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* O título de tela ganha corpo. Estava em 22px dividindo a página com
+   rótulos de 11px: a distância entre o maior e o menor texto da tela era
+   pequena demais para a hierarquia se ler de relance. */
+.titulo,
+.painel-saudacao {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (min-width: 1024px) {
+  .titulo,
+  .painel-saudacao { font-size: 30px; }
+}
+
+/* Números em algarismo tabular. Não é enfeite: numa coluna de valores, a
+   figura proporcional desalinha a vírgula e o olho perde a casa decimal.
+   `slashed-zero` separa o zero da letra O na placa do veículo. */
+.stat-v,
+.resumo-valor,
+.card-valor-v,
+.fech-total-v,
+.resumo-apoio,
+.tabela td,
+.pag-info {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.stat-v,
+.resumo-valor {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* O valor do .stat cresce junto com o título, senão o número — que é a
+   razão do cartão existir — fica menor que o cabeçalho da seção. */
+.stat-v { font-size: 32px; line-height: 1.1; }
+.resumo-valor { font-size: 26px; }
+
+/* Estes dois voltam ao corpo menor: não são número, são frase curta
+   ("Guarulhos → Campinas", "Sem fechamento") e em 26px estouram a linha
+   no celular. */
+.resumo-valor.texto,
+.resumo-valor.apagado {
+  font-family: var(--font);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Os eyebrows em caixa alta ficam na Inter e ganham um pouco mais de
+   espaço entre letras: em caixa alta o texto precisa dele para não virar
+   um bloco cinza. */
+.bloco-titulo,
+.stat-l,
+.resumo-rotulo,
+.sub-titulo,
+.campo label {
+  letter-spacing: 0.07em;
+}
+
+/* ══ 2. SUPERFÍCIES ════════════════════════════════════════════════════
+   O sistema inteiro era card branco com borda de 1px e sombra fraca, tudo
+   no mesmo plano. Aqui a profundidade passa a distinguir o que é
+   navegável do que é só leitura: o que responde ao cursor sobe. */
+
+.card,
+.bloco,
+.stat,
+.nav-card,
+.resumo-card {
+  box-shadow: var(--elev-1);
+  transition:
+    transform var(--tr-media),
+    box-shadow var(--tr-media),
+    border-color var(--tr-media);
+}
+
+/* Levantar 3px e cair de novo a cada passada do mouse numa lista longa
+   vira ruído. Quem sobe é só o que leva a algum lugar. */
+.nav-card:hover,
+.stat:hover,
+button.resumo-card:hover,
+.card-clicavel:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--elev-3);
+}
+
+/* O toque/clique afunda. É a metade que faltava do hover: sem ela o
+   elemento sobe e nunca reconhece a pressão. */
+.nav-card:active,
+.stat:active,
+button.resumo-card:active,
+.card-clicavel:active {
+  transform: translateY(-1px);
+  box-shadow: var(--elev-1);
+  transition-duration: 0.06s;
+}
+
+/* O bloco é contêiner, não é clicável — recebe profundidade de repouso e
+   nada mais. */
+.bloco { box-shadow: var(--elev-1); }
+
+/* ══ 3. NAVEGAÇÃO ══════════════════════════════════════════════════════
+   Sidebar e topbar são o azul da marca chapado. Ganham um gradiente muito
+   curto que dá volume sem mudar a cor: o topo continua sendo #0F172A. */
+
+.sidebar {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .04), transparent 220px),
+    var(--brand-blue);
+  transition: transform var(--tr-media);
+}
+
+.topbar {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .05), transparent),
+    var(--brand-blue);
+  box-shadow: var(--elev-2);
+}
+
+/* O cabeçalho da sidebar deixa de ser linha e vira coluna: o lockup ocupa a
+   largura toda em vez de dividir 264px com um texto que repetia a marca. */
+.sidebar-logo {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 22px 18px 18px;
+}
+
+.sidebar-logo-img { height: 30px; }
+
+.sidebar-sub {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .5);
+}
+
+/* O item ativo do menu já tinha faixa e cor certas (verde CLARO, porque o
+   verde de texto some no fundo escuro — isso vem do legado e continua).
+   O que faltava era o item dizer que está sendo apontado antes do clique:
+   o ícone desliza um fio. */
+.mi {
+  transition:
+    background var(--tr-rapida),
+    color var(--tr-rapida),
+    border-left-color var(--tr-media),
+    padding-left var(--tr-media);
+}
+
+.mi:hover { padding-left: 22px; }
+
+.mi.ativo {
+  /* Um brilho curto à esquerda, na cor que o item já usa. Reforça a
+     posição sem acrescentar cor nova. */
+  box-shadow: inset 3px 0 12px -6px var(--brand-green-light);
+}
+
+.avatar { transition: transform var(--tr-media), box-shadow var(--tr-media); }
+.perfil-trigger:hover .avatar { transform: scale(1.06); }
+
+/* ══ 4. CONTROLES ══════════════════════════════════════════════════════ */
+
+.btn {
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  transition:
+    transform var(--tr-rapida),
+    box-shadow var(--tr-media),
+    background var(--tr-rapida),
+    border-color var(--tr-rapida),
+    color var(--tr-rapida);
+}
+
+.btn:hover  { transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(.985); transition-duration: .06s; }
+
+/* O disabled precisa parecer desligado antes de a pessoa tentar clicar. */
+.btn:disabled,
+.btn[disabled] {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Foco visível e consistente em tudo que recebe teclado. O legado tinha
+   quatro variações de anel; agora é um token. */
+.btn:focus-visible,
+.mi:focus-visible,
+.tab:focus-visible,
+.login-tab:focus-visible,
+.pag button:focus-visible {
+  outline: 2px solid var(--verde-txt);
+  outline-offset: 2px;
+}
+
+.campo input:focus,
+.campo select:focus,
+.campo textarea:focus,
+.busca:focus,
+.select-f:focus {
+  border-color: var(--verde-txt);
+  box-shadow: var(--anel-foco);
+}
+
+/* O campo diz que está sob o cursor antes de receber o foco. */
+.campo input:hover:not(:focus),
+.campo select:hover:not(:focus),
+.campo textarea:hover:not(:focus),
+.busca:hover:not(:focus) {
+  border-color: var(--txt-muted);
+}
+
+.tab,
+.login-tab { transition: all var(--tr-rapida); }
+
+/* O selo de status deixa de ser um retângulo achatado. */
+.badge {
+  padding: 4px 10px;
+  letter-spacing: .06em;
+}
+
+/* ══ 5. MODAL ══════════════════════════════════════════════════════════ */
+
+.modal-overlay { animation: sobreporFade var(--tr-media) both; }
+
+.modal {
+  box-shadow: var(--elev-3);
+  animation: modalSobe .34s var(--ease-saida) both;
+}
+
+@keyframes sobreporFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes modalSobe {
+  from { transform: translateY(34px); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+
+/* ══ 6. MOVIMENTO ══════════════════════════════════════════════════════
+   Duas regras guiam o que está aqui: o movimento serve para explicar de
+   onde a coisa veio, e nada que a pessoa precise esperar dura mais que
+   meio segundo. */
+
+/* A troca de tela. O legado subia 6px em .22s — perto demais e rápido
+   demais para se perceber de onde a página veio. */
+.sec.ativa { animation: telaEntra .34s var(--ease-saida) both; }
+
+@keyframes telaEntra {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* O estado inicial da entrada sai do @keyframes, não da regra base.
+
+   O legado escrevia `opacity:0` na regra base e devolvia a opacidade pela
+   animação (`forwards`). Aqui o `opacity:0` da base cai e o `both` faz o
+   mesmo desenho pelo keyframe: o estado inicial vale durante o atraso, o
+   final persiste depois.
+
+   Vale registrar o limite honesto disto, porque é fácil achar que resolve
+   mais do que resolve: `both` inclui `backwards`, então uma animação que
+   nunca sai de pendente continua exibindo o quadro inicial, ou seja,
+   invisível. Isso apareceu na verificação desta tela — dez animações em
+   `playState: running` com `startTime: null`, esperando um primeiro
+   quadro que o renderizador não pintava. Só que um renderizador que não
+   pinta não mostra nada de qualquer forma; em navegador real a animação
+   parte no primeiro quadro. O ganho concreto do `both` é outro: tira a
+   opacidade zero do CSS estático, de modo que qualquer caminho que
+   desligue a animação (a regra de movimento reduzido logo abaixo,
+   extensão do usuário, folha que não carregou) mostra o conteúdo em vez
+   de escondê-lo. */
+.acesso-rapido .nav-card,
+.stats .stat,
+.resumo .resumo-card,
+.cards .card {
+  opacity: 1;
+  animation-fill-mode: both;
+}
+
+.resumo .resumo-card {
+  animation-name: cardPop;
+  animation-duration: .5s;
+  animation-timing-function: var(--ease-saida);
+}
+
+.resumo .resumo-card:nth-child(1) { animation-delay: .04s; }
+.resumo .resumo-card:nth-child(2) { animation-delay: .10s; }
+.resumo .resumo-card:nth-child(3) { animation-delay: .16s; }
+
+.painel-chamada {
+  animation: cardPop .5s var(--ease-saida) both;
+  transition: background var(--tr-rapida), transform var(--tr-rapida);
+}
+
+.painel-chamada:active { transform: scale(.995); }
+
+/* Os cards de lista entram escalonados também, mas só os seis primeiros:
+   numa lista de 300 motoristas, atrasar o item 200 é fazer a pessoa
+   esperar por enfeite. */
+.cards .card {
+  animation-name: cardPop;
+  animation-duration: .45s;
+  animation-timing-function: var(--ease-saida);
+}
+
+.cards .card:nth-child(1) { animation-delay: .03s; }
+.cards .card:nth-child(2) { animation-delay: .06s; }
+.cards .card:nth-child(3) { animation-delay: .09s; }
+.cards .card:nth-child(4) { animation-delay: .12s; }
+.cards .card:nth-child(5) { animation-delay: .15s; }
+.cards .card:nth-child(6) { animation-delay: .18s; }
+.cards .card:nth-child(n + 7) { animation-delay: .2s; }
+
+/* ══ 7. ESTADOS DE CARGA ═══════════════════════════════════════════════
+   O esqueleto no lugar do spinner: em vez de um disco girando no vazio, a
+   tela mostra a forma do que está chegando. A espera passa a ter tamanho.
+
+   O brilho atravessa da esquerda para a direita usando só o cinza que o
+   sistema já tem — nenhuma cor nova. */
+
+.esqueleto {
+  position: relative;
+  overflow: hidden;
+  /* `--hover` (#F1F5F9) dava 1,1:1 contra o cartão branco: o esqueleto
+     existia no DOM e não se via na tela. Este é o mesmo cinza neutro que o
+     legado já usa em `.badge.inativo` e `.tag`, rgba do --txt-muted — não
+     é cor nova, é o cinza do sistema numa opacidade que se enxerga. */
+  background: rgba(90, 107, 128, .16);
+  border-radius: var(--rx);
+}
+
+.esqueleto::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent);
+  animation: esqueletoBrilho 1.4s infinite;
+}
+
+@keyframes esqueletoBrilho {
+  to { transform: translateX(100%); }
+}
+
+.esqueleto-linha { height: 12px; }
+.esqueleto-valor { height: 28px; width: 62%; }
+.esqueleto-texto { height: 17px; width: 78%; }
+.esqueleto-apoio { height: 12px; width: 52%; }
+
+/* O spinner que sobra (ações dentro de botão, onde o esqueleto não cabe)
+   fica menos pesado. */
+.loading-spin {
+  border-width: 2.5px;
+  animation-duration: .65s;
+}
+
+/* ══ 8. MOVIMENTO REDUZIDO ═════════════════════════════════════════════
+   Quem pediu menos movimento ao sistema operacional recebe o restyle
+   inteiro — tipografia, profundidade, cor — sem nada que se mexa sozinho.
+   O hover continua respondendo, porque é resposta a uma ação e não
+   movimento autônomo; só perde o deslocamento. */
+
+@media (prefers-reduced-motion: reduce) {
+  .sec.ativa,
+  .resumo .resumo-card,
+  .painel-chamada,
+  .cards .card,
+  .modal,
+  .modal-overlay,
+  .acesso-rapido .nav-card,
+  .stats .stat {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .esqueleto::after { animation: none; }
+
+  .nav-card:hover,
+  .stat:hover,
+  button.resumo-card:hover,
+  .card-clicavel:hover,
+  .btn:hover,
+  .btn:active,
+  .mi:hover {
+    transform: none;
+    padding-left: 18px;
+  }
+}
