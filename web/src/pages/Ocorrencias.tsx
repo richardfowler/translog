@@ -205,7 +205,7 @@ export function Ocorrencias() {
           type="text"
           id="busca-ocor"
           className="busca"
-          placeholder="🔍 Motorista, local ou descrição…"
+          placeholder="Motorista, local ou descrição…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -217,7 +217,7 @@ export function Ocorrencias() {
         ) : visiveis === null ? (
           <Carregando />
         ) : visiveis.length === 0 ? (
-          <Vazio icone="✅">
+          <Vazio icone="check-circle-2">
             {buscaAtrasada ? 'Nada encontrado com esse termo.' : 'Nenhuma ocorrência registrada.'}
           </Vazio>
         ) : (

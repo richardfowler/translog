@@ -37,30 +37,44 @@ function TagsPendencias({ m }: { m: Motorista }) {
 
   return (
     <>
-      {cnh && <Tag cor={cnh.cor}>{cnh.texto}</Tag>}
+      {cnh && (
+        <Tag cor={cnh.cor}>
+          <Icone nome="id-card" tamanho={12} />
+          {cnh.texto}
+        </Tag>
+      )}
 
       {m.tipo_motorista === 'esporadico' && (
-        <Tag cor="lar">📅 Esporádico{m.dias_esporadico ? `: ${m.dias_esporadico}` : ''}</Tag>
+        <Tag cor="lar">
+          <Icone nome="calendar-days" tamanho={12} />
+          Esporádico{m.dias_esporadico ? `: ${m.dias_esporadico}` : ''}
+        </Tag>
       )}
 
       {vistos !== null &&
         (vistos === 0 ? (
-          <Tag cor="verm">🎓 Treinamento não iniciado</Tag>
+          <Tag cor="verm">
+            <Icone nome="graduation-cap" tamanho={12} />
+            Treinamento não iniciado
+          </Tag>
         ) : vistos < total ? (
           <Tag cor="lar">
-            🎓 Treinamento {vistos}/{total}
+            <Icone nome="graduation-cap" tamanho={12} />
+            Treinamento {vistos}/{total}
           </Tag>
         ) : null)}
 
       {!!m.pagamentos_pendentes && m.pagamentos_pendentes > 0 && (
         <Tag cor="lar">
-          💰 {m.pagamentos_pendentes} pagamento{m.pagamentos_pendentes > 1 ? 's' : ''} p/ aprovar
+          <Icone nome="banknote" tamanho={12} />
+          {m.pagamentos_pendentes} pagamento{m.pagamentos_pendentes > 1 ? 's' : ''} p/ aprovar
         </Tag>
       )}
 
       {!!m.feedbacks_abertos && m.feedbacks_abertos > 0 && (
         <Tag cor="verm">
-          💬 {m.feedbacks_abertos} ocorrência{m.feedbacks_abertos > 1 ? 's' : ''} aberta
+          <Icone nome="message-square" tamanho={12} />
+          {m.feedbacks_abertos} ocorrência{m.feedbacks_abertos > 1 ? 's' : ''} aberta
           {m.feedbacks_abertos > 1 ? 's' : ''}
         </Tag>
       )}

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { Icone } from '@/components/layout/Icone';
+
 /**
  * Os três estados que quase toda lista do TransLog tem. No app.js eram as
  * funções `loading()` e `vazio(icone, mensagem)` devolvendo string de HTML;
@@ -32,10 +34,22 @@ export function Esqueleto({
   return <div className={`esqueleto esqueleto-${variante}`} aria-hidden="true" />;
 }
 
+/**
+ * O estado vazio de uma lista.
+ *
+ * `icone` aceita duas coisas, e a distinção é proposital: um nome do
+ * registro do Lucide (`"users"`, `"truck"`) desenha o ícone de traço, que é
+ * o que o sistema usa hoje; qualquer outra string continua sendo impressa
+ * como está, para as telas que ainda passam emoji não quebrarem enquanto vão
+ * sendo migradas uma a uma.
+ */
 export function Vazio({ icone, children }: { icone: string; children: ReactNode }) {
+  const ehNomeDeIcone = /^[a-z][a-z0-9-]*$/.test(icone);
   return (
     <div className="vazio">
-      <div className="vazio-ic">{icone}</div>
+      <div className="vazio-ic" aria-hidden="true">
+        {ehNomeDeIcone ? <Icone nome={icone} tamanho={30} /> : icone}
+      </div>
       <p>{children}</p>
     </div>
   );

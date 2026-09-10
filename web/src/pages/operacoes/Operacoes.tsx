@@ -9,6 +9,7 @@ import { useToast } from '@/contexts/ToastContext';
 import * as operacoesApi from '@/services/operacoes';
 import type { ChaveConteudo, HubFirst, Operacao, ValorOperacao } from '@/services/operacoes';
 import { ListaHubs } from './HubsFirst';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Operações (escritório): Last, First e XD, mais o conteúdo que o motorista lê.
@@ -94,7 +95,7 @@ export function Operacoes() {
   return (
     <section className="sec ativa">
       <div className="sec-header">
-        <h2 className="titulo">🗂️ Operações</h2>
+        <h2 className="titulo"><Icone nome="workflow" /> Operações</h2>
       </div>
 
       {erro ? (
@@ -268,7 +269,7 @@ function MalhaFirst({
           type="text"
           id="busca-hub"
           className="busca"
-          placeholder="🔍 Buscar região, cidade, código ou estado (ex: SMG1, Contagem, MG)…"
+          placeholder="Buscar região, cidade, código ou estado (ex: SMG1, Contagem, MG)…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />

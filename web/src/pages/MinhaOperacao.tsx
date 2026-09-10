@@ -5,6 +5,7 @@ import * as operacoesApi from '@/services/operacoes';
 import { ModalRegioes, ModalTabelaFrete } from './operacoes/TabelaValores';
 import type { LinhaFrete, OperacaoDoMotorista } from '@/services/operacoes';
 import { moeda } from '@/utils/mascaras';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Minha Operação — a tela do motorista.
@@ -47,7 +48,7 @@ export function MinhaOperacao() {
   if (erro) {
     return (
       <section className="sec ativa">
-        <h2 className="titulo">🚛 Minha Operação</h2>
+        <h2 className="titulo"><Icone nome="share-2" /> Minha Operação</h2>
         <div className="alerta erro">{erro}</div>
       </section>
     );
@@ -56,7 +57,7 @@ export function MinhaOperacao() {
   if (op === undefined) {
     return (
       <section className="sec ativa">
-        <h2 className="titulo">🚛 Minha Operação</h2>
+        <h2 className="titulo"><Icone nome="share-2" /> Minha Operação</h2>
         <p className="texto-secundario">Carregando…</p>
       </section>
     );
@@ -65,7 +66,7 @@ export function MinhaOperacao() {
   if (!op) {
     return (
       <section className="sec ativa">
-        <h2 className="titulo">🚛 Minha Operação</h2>
+        <h2 className="titulo"><Icone nome="share-2" /> Minha Operação</h2>
         <div className="alerta erro">
           Você ainda não foi vinculado a uma operação. Fale com o administrador.
         </div>

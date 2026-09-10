@@ -178,7 +178,7 @@ export function Indicacoes() {
           type="text"
           id="busca-indic"
           className="busca"
-          placeholder="🔍 Quem indicou, quem foi indicado ou o código…"
+          placeholder="Quem indicou, quem foi indicado ou o código…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -190,7 +190,7 @@ export function Indicacoes() {
         ) : dados === null ? (
           <Carregando />
         ) : dados.indicacoes.length === 0 ? (
-          <Vazio icone="🎁">
+          <Vazio icone="gift">
             {busca || filtro
               ? 'Nenhuma indicação com esse filtro.'
               : 'Nenhuma indicação registrada ainda.'}

@@ -68,7 +68,7 @@ export function MeuFaturamento() {
           ) : fechamentos === null ? (
             <p className="texto-secundario">Carregando…</p>
           ) : fechamentos.length === 0 ? (
-            <Vazio icone="🧾">
+            <Vazio icone="receipt">
               Nenhum fechamento recebido ainda.
               <br />
               Quando o financeiro enviar, aparece aqui.

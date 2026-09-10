@@ -12,6 +12,7 @@ import type { Motorista } from '@/types/motorista';
 import type { Feedback } from '@/types/operacional';
 import { fDataHora } from '@/utils/formato';
 import { lStatus } from '@/utils/rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Feedbacks: elogio, reclamação e sugestão, endereçados a um setor.
@@ -79,7 +80,7 @@ export function Feedbacks() {
   return (
     <section className="sec ativa">
       <div className="sec-header">
-        <h2 className="titulo">💬 Feedbacks</h2>
+        <h2 className="titulo"><Icone nome="message-square" /> Feedbacks</h2>
         <button type="button" className="btn primario sm" onClick={() => setModalNovo(true)}>
           + Novo
         </button>
@@ -93,7 +94,7 @@ export function Feedbacks() {
         ) : lista === null ? (
           <Carregando />
         ) : lista.length === 0 ? (
-          <Vazio icone="💬">Nenhum feedback.</Vazio>
+          <Vazio icone="message-square">Nenhum feedback.</Vazio>
         ) : (
           lista.map((f) => (
             <div className="card" key={f.id}>

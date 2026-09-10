@@ -109,7 +109,7 @@ export function Rotas() {
         ) : lista === null ? (
           <Carregando />
         ) : lista.length === 0 ? (
-          <Vazio icone="🗺️">Nenhuma rota.</Vazio>
+          <Vazio icone="map">Nenhuma rota.</Vazio>
         ) : (
           lista.map((r) => (
             <div className={`card ${r.status}`} key={r.id}>

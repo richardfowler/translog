@@ -11,6 +11,7 @@ import { mascaraCep, mascaraTelefone } from '@/utils/mascaras';
 import { lVeiculo } from '@/utils/rotulos';
 import { validarCampo } from '@/utils/validadores';
 import { Bloco2fa, BlocoDispositivos } from './Seguranca';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Configurações do motorista: os próprios dados.
@@ -204,7 +205,7 @@ export function ConfigMotorista() {
 
   return (
     <section className="sec ativa">
-      <h2 className="titulo">⚙️ Configurações</h2>
+      <h2 className="titulo"><Icone nome="settings" /> Configurações</h2>
 
       <div className="bloco">
         <div className="bloco-titulo">🔐 Segurança da minha conta</div>

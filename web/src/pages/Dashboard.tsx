@@ -250,9 +250,9 @@ function DashboardEscritorio() {
                 <Carregando />
               ) : visiveis.length === 0 ? (
                 busca ? (
-                  <Vazio icone="🔍">Nenhum motorista com esse nome.</Vazio>
+                  <Vazio icone="search">Nenhum motorista com esse nome.</Vazio>
                 ) : (
-                  <Vazio icone="👤">Nenhum motorista nessa operação ainda.</Vazio>
+                  <Vazio icone="users">Nenhum motorista nessa operação ainda.</Vazio>
                 )
               ) : (
                 visiveis.map((m) => (
