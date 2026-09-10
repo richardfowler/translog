@@ -50,7 +50,10 @@
 }
 
 :root {
-  --hero-img: url('/img/login-bg-1280.jpg');
+  /* A mesma foto do login, na versão leve: no hero ela aparece atrás de um
+     véu forte e nunca em tamanho real, então os 327 kB da grande não se
+     enxergam. */
+  --hero-img: url('/img/hero-nexway-1100.jpg');
   --hero-veu-forte: rgba(248, 250, 252, .97);
   --hero-veu-medio: rgba(248, 250, 252, .82);
   --hero-veu-fraco: rgba(248, 250, 252, .38);
@@ -803,4 +806,20 @@
   }
 
   .hero-sub { max-width: none; }
+}
+
+/* A marca discreta no canto do cartão de métrica — o calendário da próxima
+   rota. Fica no mesmo lugar do selo e do tique, e por isso os três são
+   mutuamente exclusivos no componente: dois no mesmo canto brigariam. */
+.metrica-marca {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--txt-sec);
 }

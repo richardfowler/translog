@@ -483,6 +483,7 @@ function DashboardMotorista() {
           }
           apoioErro={falhou.rota}
           carregando={carregando}
+          marca="calendar-days"
           aoClicar={() => navigate('/rotas')}
         />
 

@@ -9,11 +9,16 @@
    formulário embaixo, em vez de a pessoa digitar a senha por cima dela.
    ══════════════════════════════════════════════════════════════════════ */
 
-/* A imagem num token só: quando a foto nova entrar no repositório, muda
-   aqui e muda nos dois lugares que a usam. */
+/* A imagem num token só — o login e o hero do dashboard apontam para cá.
+
+   A foto chegou como PNG de 2.183 kB. Numa tela que todo motorista abre no
+   celular, muitas vezes em 4G no pátio, isso é caro e não compra nada: é
+   fotografia, e fotografia comprime melhor em JPEG. Reexportada em 1672px a
+   86% dá 327 kB, e a versão de 1100px a 82% dá 140 kB. O PNG saiu do
+   repositório. */
 :root {
-  --login-img: url('/img/login-bg.jpg');
-  --login-img-leve: url('/img/login-bg-1280.jpg');
+  --login-img: url('/img/hero-nexway.jpg');
+  --login-img-leve: url('/img/hero-nexway-1100.jpg');
 }
 
 .login-palco {
