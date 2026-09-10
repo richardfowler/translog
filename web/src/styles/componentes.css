@@ -1,0 +1,1265 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Estilos que no HTML antigo eram atributos `style=""` soltos.
+
+   O index.html original carregava dezenas de estilos inline. Em React eles
+   viram classes, uma por vez, conforme cada tela é migrada. Os valores são
+   copiados literalmente do atributo que existia — nada foi arredondado,
+   unificado ou "melhorado". Se um dia alguém comparar as duas telas lado a
+   lado, elas têm que bater.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── Tela de login ─────────────────────────────────────────────────────── */
+
+/* era: style="display:flex;align-items:center;justify-content:space-between;
+         gap:8px;margin:4px 0 16px;flex-wrap:wrap" */
+.login-linha-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 16px;
+  flex-wrap: wrap;
+}
+
+/* era: style="display:flex;align-items:center;gap:8px;font-size:13px;
+         color:var(--txt-sec);cursor:pointer;margin:0" */
+.login-lembrar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--txt-sec);
+  cursor: pointer;
+  margin: 0;
+}
+
+/* era: style="width:16px;height:16px;accent-color:var(--verde-txt);cursor:pointer" */
+.login-lembrar input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--verde-txt);
+  cursor: pointer;
+}
+
+/* era: style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;margin:2px 0 14px"
+   com o texto em font-size:13px;color:var(--txt-sec);line-height:1.45 */
+.login-lembrar-2fa {
+  align-items: flex-start;
+  gap: 9px;
+  margin: 2px 0 14px;
+  line-height: 1.45;
+}
+
+.login-lembrar-2fa input[type='checkbox'] {
+  margin-top: 2px;
+}
+
+/* era: style="text-align:center;font-size:26px;letter-spacing:.35em;font-weight:700" */
+.campo input.campo-codigo-2fa {
+  text-align: center;
+  font-size: 26px;
+  letter-spacing: 0.35em;
+  font-weight: 700;
+}
+
+/* era: <p style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--txt-sec)"> */
+.login-nota {
+  text-align: center;
+  margin-top: 14px;
+  font-size: 12.5px;
+  color: var(--txt-sec);
+}
+
+/* era: <p style="text-align:center;margin-top:16px"> */
+.login-voltar {
+  text-align: center;
+  margin-top: 16px;
+}
+
+/* o "‹ Voltar" do 2FA vinha logo depois da nota, com margem menor */
+.login-nota + .login-voltar {
+  margin-top: 10px;
+}
+
+/* ── Links que viraram <button> ────────────────────────────────────────── */
+/* No HTML antigo eram <a href="#" onclick="...;return false">. Como não
+   levam a lugar nenhum, em React são <button type="button"> — que é o
+   elemento correto para uma ação e já vem com teclado e leitor de tela
+   funcionando. O reset abaixo devolve a aparência de link. */
+
+.link-verde,
+.link-cinza {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+/* era: style="font-size:13px;color:var(--verde-txt);font-weight:600" */
+.link-verde {
+  color: var(--verde-txt);
+  font-weight: 600;
+}
+
+/* era: style="font-size:13px;color:var(--txt-sec)" */
+.link-cinza {
+  color: var(--txt-sec);
+}
+
+/* ── Utilitários de texto vistos em vários style="" ────────────────────── */
+
+.txt-muted {
+  color: var(--txt-muted);
+}
+
+/* ── Modais ────────────────────────────────────────────────────────────── */
+/* Os modais de confirmação do HTML antigo traziam estes valores como
+   style="" em cada um. Como todos usavam os mesmos números, viraram classe. */
+
+/* era: <div style="font-size:40px;margin-bottom:12px"> no m-sair
+   e     <div style="font-size:36px;margin-bottom:10px"> no m-confirmar.
+   Ficou com os 36px do genérico, que é o modal reutilizável. */
+.modal-emoji {
+  font-size: 36px;
+  margin-bottom: 10px;
+}
+
+/* era: <h3 style="font-size:17px;font-weight:800;margin-bottom:8px"> */
+.modal-confirma-titulo {
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+/* era: <p style="color:var(--txt-sec);font-size:13.5px;margin-bottom:20px;line-height:1.5"> */
+.modal-confirma-texto {
+  color: var(--txt-sec);
+  font-size: 13.5px;
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+/* ── Área de conteúdo ──────────────────────────────────────────────────── */
+/* No Vanilla todas as telas eram <section class="sec"> dentro do <main>, e a
+   que estava visível ganhava `.ativa`. Com rotas só existe uma tela por vez,
+   então `.sec.ativa` continua sendo a classe usada — o CSS não muda — mas
+   quem decide qual aparece é o React Router. */
+
+/* ── Dashboard e listas ────────────────────────────────────────────────── */
+
+/* era: <div class="sec-header" style="margin-bottom:10px"> */
+.sec-header-compacto {
+  margin-bottom: 10px;
+}
+
+/* era: <div class="bloco-titulo" style="margin:0"> */
+.bloco-titulo-inline {
+  margin: 0;
+}
+
+/* era: <div class="bloco-titulo" style="margin-bottom:10px"> */
+.bloco-titulo-atalhos {
+  margin-bottom: 10px;
+}
+
+/* era: <input class="busca" style="max-width:260px"> */
+.busca-estreita {
+  max-width: 260px;
+}
+
+/* era: <div class="card ..." style="cursor:pointer"> */
+.card-clicavel {
+  cursor: pointer;
+}
+
+/* era: <div id="banner-pendente" class="alerta aviso" style="margin-bottom:18px"> */
+.banner-pendente {
+  margin-bottom: 18px;
+}
+
+/* ── Modal de motorista ────────────────────────────────────────────────── */
+
+/* era: <div style="display:grid;grid-template-columns:1fr 70px;gap:10px">
+   O número da CNH ocupa a linha; a categoria é uma coluna estreita ao lado. */
+.grid-cnh {
+  display: grid;
+  grid-template-columns: 1fr 70px;
+  gap: 10px;
+}
+
+/* era: <div id="mm-esp-bloco" style="background:var(--lar-dim);
+         border-radius:var(--rs);padding:12px 14px;margin-bottom:14px"> */
+.bloco-esporadico {
+  background: var(--lar-dim);
+  border-radius: var(--rs);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+/* era: <div style="font-size:12.5px;color:var(--txt)"> */
+.esporadico-dias {
+  font-size: 12.5px;
+  color: var(--txt);
+}
+
+/* era: <div id="mm-esp-obs-mot" style="font-size:12.5px;color:var(--txt-sec);margin-top:4px"> */
+.esporadico-obs {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  margin-top: 4px;
+}
+
+/* era: <div class="campo" style="margin-top:10px;margin-bottom:0"> */
+.campo.campo-sem-margem {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+/* ── Tela de motoristas ────────────────────────────────────────────────── */
+
+/* era: <div class="bloco" id="bloco-convite-mot" style="border-left:3px solid var(--brand-green)"> */
+.bloco-convite {
+  border-left: 3px solid var(--brand-green);
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);line-height:1.6;margin-bottom:12px"> */
+.texto-explicativo {
+  font-size: 13px;
+  color: var(--txt-sec);
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec)"> e <div style="font-size:13px;color:var(--txt-sec)"> */
+.texto-secundario {
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+
+/* era: <div class="bloco-titulo" style="font-size:13px"> */
+.bloco-titulo-menor {
+  font-size: 13px;
+}
+
+/* era: <div id="cvm-link" style="margin-top:12px"> */
+.convite-resultado {
+  margin-top: 12px;
+}
+
+/* era: <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+   e     <div style="display:flex;gap:8px"> no cabeçalho da seção */
+.linha-botoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.convite-resultado .linha-botoes {
+  margin-top: 8px;
+}
+
+/* era: <div class="alerta ok" id="cvm-res" style="word-break:break-all"> */
+.quebra-palavra {
+  word-break: break-all;
+}
+
+/* era: <span class="tag" style="cursor:pointer;color:var(--verm-txt)" onclick="..."> —
+   virou <button> porque é uma ação, não um rótulo. */
+.tag-acao-perigo {
+  cursor: pointer;
+  color: var(--verm-txt);
+  font-family: var(--font);
+}
+
+/* era: <button class="btn sm" style="background:var(--verde-fundo);color:#fff"> */
+.btn.btn-aprovar {
+  background: var(--verde-fundo);
+  color: #fff;
+}
+
+/* ── Feedbacks e Ocorrências ───────────────────────────────────────────── */
+
+/* era: <div class="card-sub" style="margin-top:6px"> */
+.card-sub-abaixo {
+  margin-top: 6px;
+}
+
+/* era: <div class="card-body" style="margin-top:8px;padding:10px;
+         background:var(--surface);border-radius:8px"> */
+.caixa-mensagem {
+  margin-top: 8px;
+  padding: 10px;
+  background: var(--surface);
+  border-radius: 8px;
+}
+
+/* era: <div style="margin-top:10px;padding:10px 12px;background:var(--verde-dim);
+         border-left:3px solid var(--brand-green);border-radius:0 8px 8px 0"> */
+.bloco-resposta {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--verde-dim);
+  border-left: 3px solid var(--brand-green);
+  border-radius: 0 8px 8px 0;
+}
+
+/* era: <div style="font-size:11px;font-weight:700;color:var(--verde-txt);
+         text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px"> */
+.bloco-resposta-tit {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--verde-txt);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+/* era: <div style="font-size:13px;color:var(--txt)"> */
+.bloco-resposta-txt {
+  font-size: 13px;
+  color: var(--txt);
+}
+
+/* era: <div style="text-align:right;display:flex;flex-direction:column;
+         gap:5px;align-items:flex-end"> */
+.coluna-badges {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-end;
+}
+
+/* era: <div style="display:flex;gap:10px;margin-top:10px;align-items:flex-start"> */
+.linha-descricao {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  align-items: flex-start;
+}
+
+/* era: <div class="ocor-desc" style="flex:1;margin-top:0"> */
+.ocor-desc-inline {
+  flex: 1;
+  margin-top: 0;
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);margin-bottom:14px"> */
+.texto-abaixo {
+  margin-bottom: 14px;
+}
+
+/* era: <p style="font-size:12.5px;color:var(--txt-sec);margin-bottom:12px"> */
+.texto-modal-nota {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  margin-bottom: 12px;
+}
+
+/* era: <a class="btn primario sm" style="text-decoration:none"> */
+.link-sem-sublinhado {
+  text-decoration: none;
+}
+
+/* O texto dentro da caixa de upload usava a classe .upload-drop-txt. */
+.upload-drop span {
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+
+/* ── Lightbox ──────────────────────────────────────────────────────────── */
+/* O `.lightbox-overlay` de legado.css nasce com display:none e o app.js
+   trocava para "flex" por style inline. Como em React o elemento só existe
+   quando há imagem, a classe abaixo faz o mesmo sem style inline. */
+.lightbox-overlay.visivel {
+  display: flex;
+}
+
+/* ── Cartões ───────────────────────────────────────────────────────────── */
+/* A trilha de 4 etapas era montada com style inline dentro de um template
+   string. Os valores abaixo são os mesmos; o que muda é estarem aqui. */
+
+.trilha-cartao {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 18px;
+}
+
+.trilha-item {
+  flex: 1;
+  text-align: center;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* era: width:30px;height:30px;border-radius:50%;margin:0 auto 6px;… */
+.trilha-bola {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  margin: 0 auto 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--txt-muted);
+  border: 1px solid var(--border);
+}
+.trilha-bola.feita {
+  background: var(--brand-green);
+  color: #fff;
+  border-color: var(--brand-green);
+}
+
+/* era: font-size:10.5px;color:…;font-weight:… */
+.trilha-rotulo {
+  font-size: 10.5px;
+  color: var(--txt-sec);
+  font-weight: 400;
+}
+.trilha-rotulo.feita {
+  color: var(--txt);
+}
+.trilha-rotulo.atual {
+  font-weight: 700;
+}
+
+/* era: flex:0 0 20px;height:2px;background:…;margin-bottom:20px */
+.trilha-linha {
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 19px);
+  right: calc(-50% + 19px);
+  height: 2px;
+  background: var(--border);
+}
+.trilha-linha.feita {
+  background: var(--brand-green);
+}
+
+/* era: display:flex;gap:10px;align-items:flex-start;background:var(--verde-dim);
+         border-left:3px solid var(--brand-green);
+         border-radius:0 var(--rs) var(--rs) 0;padding:12px 14px;margin-bottom:4px */
+.aviso-prazo {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--verde-dim);
+  border-left: 3px solid var(--brand-green);
+  border-radius: 0 var(--rs) var(--rs) 0;
+  padding: 12px 14px;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--txt);
+  line-height: 1.5;
+}
+.aviso-prazo svg {
+  color: var(--verde-txt);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* era: <div class="alerta …" style="display:flex;gap:12px;align-items:center;margin-top:10px"> */
+.linha-confirmacao {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+/* era: style="width:56px;height:36px;object-fit:cover;border-radius:6px;
+         margin-left:auto;cursor:pointer" */
+.miniatura-cartao {
+  width: 56px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+/* era: <select style="font-size:12px;padding:6px 8px;border-radius:var(--rx);
+         border:1px solid var(--border);background:var(--surface)"> */
+.select-status-cartao {
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: var(--rx);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: var(--font);
+  color: var(--txt);
+}
+
+/* era: <span class="tag" style="cursor:pointer" onclick="…"> — virou botão. */
+.tag-acao {
+  cursor: pointer;
+  font-family: var(--font);
+}
+
+/* era: <p style="font-size:12px;color:var(--txt-sec);margin-top:14px"> */
+.texto-rodape-bloco {
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-top: 14px;
+}
+
+/* ── Utilitários de espaçamento vistos em vários style="" ──────────────── */
+.margem-topo { margin-top: 10px; }
+.margem-topo-menor { margin-top: 8px; }
+.margem-baixo { margin-bottom: 10px; }
+.negrito { font-weight: 700; }
+.texto-menor { font-size: 12px; }
+
+/* ── Visualizador de slides ────────────────────────────────────────────── */
+/* Como o `.slide-viewer-overlay` de legado.css nasce com display:none e o
+   app.js trocava para "flex" por style inline, a classe abaixo faz o mesmo. */
+.slide-viewer-overlay.visivel {
+  display: flex;
+}
+
+/* A troca de slide era animada com GSAP. Aqui é CSS: mesma ideia (fade curto
+   com deslocamento lateral), sem precisar da biblioteca só para isso. */
+@keyframes slideEntraNext {
+  from { opacity: 0; transform: translateX(6%); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes slideEntraPrev {
+  from { opacity: 0; transform: translateX(-6%); }
+  to   { opacity: 1; transform: none; }
+}
+.slide-anima.next { animation: slideEntraNext 0.32s ease-out; }
+.slide-anima.prev { animation: slideEntraPrev 0.32s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-anima.next,
+  .slide-anima.prev { animation: none; }
+}
+
+/* ── Treinamentos ──────────────────────────────────────────────────────── */
+
+/* era: <div class="bloco" style="border-left:3px solid var(--verm);
+         background:var(--verm-dim);margin:14px 0"> */
+.bloco-alerta {
+  border-left: 3px solid var(--verm);
+  background: var(--verm-dim);
+  margin: 14px 0;
+}
+
+/* era: <div style="display:flex;gap:12px;align-items:flex-start"> */
+.linha-alerta {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.linha-alerta > svg {
+  color: var(--verm-txt);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+/* era: <div style="flex:1"> */
+.linha-alerta-corpo {
+  flex: 1;
+}
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);margin-bottom:4px"> */
+.texto-abaixo-curto {
+  margin-bottom: 4px;
+}
+
+/* era: <div style="display:flex;gap:10px;align-items:center"> no status do comprovante */
+.linha-comprovante-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* era: style="width:44px;height:44px;object-fit:cover;border-radius:6px;
+         margin-left:auto;cursor:pointer" */
+.miniatura-comprovante {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
+/* era: <div style="display:flex;justify-content:space-between;font-size:12px;
+         color:var(--txt-sec);margin-bottom:4px"> */
+.linha-progresso-rotulo {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-bottom: 4px;
+}
+/* era: <span style="font-weight:700;color:var(--verde-txt)"> */
+.pct-verde {
+  font-weight: 700;
+  color: var(--verde-txt);
+}
+
+/* era: <button class="btn sm" style="background:var(--verm-fundo);color:#fff"> */
+.btn.btn-alerta {
+  background: var(--verm-fundo);
+  color: #fff;
+}
+
+/* ── Mais utilitários de espaçamento e tipografia ──────────────────────── */
+.texto-14 { font-size: 14px; }
+.cor-secundaria { color: var(--txt-sec); }
+.sem-margem { margin: 0; }
+.margem-topo-pequena { margin-top: 6px; }
+.margem-baixo-curta { margin-bottom: 4px; }
+
+/* ── Indicações ────────────────────────────────────────────────────────── */
+
+/* era: <div class="indic-passo" style="border-left-color:#E05878"> —
+   o passo vira vermelho quando o texto é o motivo da recusa. */
+.indic-passo-recusa {
+  border-left-color: #e05878;
+}
+
+/* era: <span style="color:var(--txt-sec);font-weight:500"> no "indicou" */
+.peso-normal {
+  color: var(--txt-sec);
+  font-weight: 500;
+}
+
+/* era: <div class="campo" style="margin:0;max-width:200px"> */
+.campo.campo-estreito {
+  max-width: 200px;
+}
+
+.linha-valor-padrao {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+/* ── Correção declarada: .stat-r nunca existiu no CSS ──────────────────── */
+/* O app.js usa `<div class="stat-r">` em 8 lugares (Indicações, Indique e
+   Ganhe), mas o app.css não tem NENHUMA regra para `.stat-r` — só para
+   `.stat-l`, a irmã usada no Dashboard. O resultado hoje é que esses rótulos
+   saem com a fonte do corpo, sem o versalete cinza dos demais cartões de
+   número, quebrando a consistência dentro da própria tela.
+   Aqui `.stat-r` recebe exatamente as regras de `.stat-l`. É uma correção de
+   um esquecimento, não uma mudança de identidade — mas está anotada porque
+   muda o que aparece na tela em relação ao sistema atual. */
+.stat-r {
+  font-size: 11px;
+  color: var(--txt-sec);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 500;
+}
+
+/* ── Configurações ─────────────────────────────────────────────────────── */
+
+/* era: <p style="font-size:13px;color:var(--txt-sec);margin:-4px 0 12px"> */
+.texto-logo-abaixo {
+  margin: -4px 0 12px;
+}
+
+/* era: <div style="max-height:280px;overflow-y:auto;display:flex;
+         flex-direction:column;gap:6px"> */
+.lista-auditoria {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* era: <div style="font-size:12.5px;color:var(--txt-sec);
+         border-left:2px solid var(--border);padding:4px 0 4px 10px"> */
+.linha-auditoria {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  border-left: 2px solid var(--border);
+  padding: 4px 0 4px 10px;
+}
+.linha-auditoria strong {
+  color: var(--txt);
+}
+
+/* era: <div id="pref-pgto-explicacao" style="font-size:12.5px;
+         color:var(--txt-sec);line-height:1.6;background:var(--surface);
+         border-radius:var(--rs);padding:12px 14px"> */
+.explicacao-pagamento {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  line-height: 1.6;
+  background: var(--surface);
+  border-radius: var(--rs);
+  padding: 12px 14px;
+}
+
+/* era: <input id="cf-placa" style="text-transform:uppercase"> */
+.campo.campo-maiusculas input {
+  text-transform: uppercase;
+}
+
+/* era: <div class="campo" style="grid-column:span 2"> */
+.campo.ocupa-duas-colunas {
+  grid-column: span 2;
+}
+
+/* era: <div class="card" style="margin-bottom:10px"> */
+.card-espacado {
+  margin-bottom: 10px;
+}
+
+/* era: <span style="font-size:13.5px;font-weight:600"> */
+.negrito-13 {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* Bloco interno de um modal (o de 2FA dentro da edição de usuário). */
+.bloco-interno {
+  background: var(--surface);
+  border-radius: var(--rs);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+/* O resultado do cadastro de usuário preserva as quebras de linha. */
+.texto-multilinha {
+  white-space: pre-line;
+}
+
+/* era: <div class="alerta ..." style="margin:0 0 12px"> */
+.alerta-sem-margem {
+  margin: 0 0 12px;
+}
+
+.margem-baixo-media { margin-bottom: 14px; }
+.margem-baixo-menor { margin-bottom: 8px; }
+
+/* ── Minha Operação ────────────────────────────────────────────────────── */
+
+/* era: <div class="bloco" style="border-left:3px solid var(--lima)"> */
+.bloco-borda-lima {
+  border-left: 3px solid var(--lima);
+}
+
+/* era: <div style="display:grid;gap:10px;font-size:14px;color:var(--txt-sec)">
+   com <strong style="color:var(--txt)"> em cada rótulo */
+.lista-como-funciona {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--txt-sec);
+}
+.lista-como-funciona strong {
+  color: var(--txt);
+}
+
+/* era: <div style="font-size:13px;color:var(--txt-sec);white-space:pre-line"> */
+.texto-regras {
+  font-size: 13px;
+  color: var(--txt-sec);
+  white-space: pre-line;
+}
+
+/* As três caixas de resultado das calculadoras.
+   era: <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px"> */
+.caixas-resultado {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 6px;
+}
+.caixa-resultado {
+  background: var(--surface);
+  border-radius: var(--rs);
+  padding: 12px;
+  text-align: center;
+}
+.caixa-resultado.destaque {
+  background: var(--verde-dim);
+}
+.caixa-resultado-r {
+  font-size: 11px;
+  color: var(--txt-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.caixa-resultado.destaque .caixa-resultado-r {
+  color: var(--verde-txt);
+  font-weight: 700;
+}
+.caixa-resultado-v {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--txt);
+}
+.caixa-resultado-v.cor-vermelha {
+  color: var(--verm-txt);
+}
+.caixa-resultado.destaque .caixa-resultado-v {
+  color: var(--verde-txt);
+}
+.caixa-resultado-v.grande {
+  font-size: 19px;
+}
+
+/* era: <div style="overflow-x:auto"> em volta das tabelas.
+   Tabela larga rola dentro da própria caixa, sem empurrar a página. */
+.tabela-rolavel {
+  overflow-x: auto;
+}
+
+.tabela-valores-op,
+.tabela-frete {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tabela-valores-op th,
+.tabela-frete th {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--verde-txt);
+}
+.tabela-valores-op td,
+.tabela-frete td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.tabela-valores-op th.dir,
+.tabela-valores-op td.dir,
+.tabela-frete th.dir,
+.tabela-frete td.dir {
+  text-align: right;
+}
+.tabela-valores-op td.verde-forte {
+  color: var(--verde-txt);
+  font-weight: 700;
+}
+.celula-vazia {
+  padding: 14px;
+  text-align: center;
+  color: var(--txt-sec);
+}
+
+/* Regiões do First, agrupadas por UF. */
+.grupo-uf {
+  margin-bottom: 14px;
+}
+.grupo-uf-titulo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--verde-txt);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+.grupo-uf-itens {
+  display: grid;
+  gap: 4px;
+}
+.hub-linha {
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+.hub-linha strong {
+  color: var(--txt);
+  margin-right: 6px;
+}
+
+.margem-topo-media { margin-top: 12px; }
+
+/* ── Operações (escritório) ────────────────────────────────────────────── */
+
+/* era: <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr 32px;
+         gap:6px;align-items:center"> dentro de um card por linha */
+.linha-valor-op {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 32px;
+  gap: 6px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 10px;
+  margin-bottom: 8px;
+}
+.linha-valor-op input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--rs);
+  font-size: 13px;
+  font-family: var(--font);
+  color: var(--txt);
+}
+/* era: <button class="btn ghost sm" style="padding:6px;min-width:0"> */
+.btn.botao-remover-linha {
+  padding: 6px;
+  min-width: 0;
+}
+
+/* era: <h2 class="titulo" style="font-size:16px"> */
+.titulo.titulo-menor {
+  font-size: 16px;
+}
+
+/* A tabela dentro do card da Tabela de Valores é um pouco menor. */
+.tabela-valores-op.compacta {
+  font-size: 12.5px;
+}
+.tabela-valores-op.compacta th,
+.tabela-valores-op.compacta td {
+  padding: 8px 10px;
+}
+
+/* era: <div class="hub-card" style="cursor:default"> */
+.hub-card.sem-clique {
+  cursor: default;
+}
+
+.texto-centralizado {
+  text-align: center;
+  padding: 14px;
+}
+
+/* Referência da operação aberta, discreta ao pé da malha. */
+.texto-oculto-referencia {
+  margin-top: 14px;
+  font-size: 12px;
+}
+
+/* ── Financeiro / Fechamentos ──────────────────────────────────────────── */
+
+/* era: <div style="text-align:right"> à direita do card, com o valor grande
+   por cima do badge de status */
+.card-valor {
+  text-align: right;
+}
+/* era: <div style="font-size:17px;font-weight:800;color:var(--verde-txt)"> */
+.card-valor-v {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--verde-txt);
+}
+/* era: <div style="font-weight:800;color:var(--verm-txt)"> nos descontos */
+.card-valor-v.vermelho {
+  font-size: inherit;
+  color: var(--verm-txt);
+}
+
+/* era: <div style="display:flex;justify-content:space-between;
+         align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+   no topo do fechamento do motorista */
+.fech-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.fech-total {
+  text-align: right;
+}
+/* era: <div style="font-size:11px;color:var(--txt-sec);
+         text-transform:uppercase;letter-spacing:.05em">Total</div> */
+.fech-total-r {
+  font-size: 11px;
+  color: var(--txt-sec);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+/* era: font-size:22px no modal do financeiro (mef-total). Os outros dois usos
+   tinham tamanhos próprios no original e continuam tendo. */
+.fech-total-v {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--verde-txt);
+}
+/* era: font-size:24px no modal do motorista */
+.fech-total-v.grande {
+  font-size: 24px;
+}
+/* era: font-size:20px;color:var(--verm-txt) no total dos descontos */
+.fech-total-v.vermelho {
+  font-size: 20px;
+  color: var(--verm-txt);
+}
+
+/* era: <div style="display:grid;gap:8px"> nas duas listas de ajuste */
+.lista-ajustes {
+  display: grid;
+  gap: 8px;
+}
+
+/* era: <div style="display:flex;align-items:center;justify-content:space-between;
+         flex-wrap:wrap;gap:10px"> — título do bloco com um valor à direita */
+.bloco-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* era: <div style="font-size:13px"> na resposta do financeiro */
+.texto-13 {
+  font-size: 13px;
+}
+
+/* era: style="border-left:3px solid var(--brand-green)" — o bloco que precisa
+   puxar o olho: a importação da planilha e o "recebi só uma parte" do FAQ */
+.bloco-destacado {
+  border-left: 3px solid var(--brand-green);
+}
+
+/* era: <div style="margin-top:6px;font-family:monospace;font-size:11.5px;
+         word-break:break-all"> — a prévia da primeira linha da planilha */
+.previa-linha {
+  margin-top: 6px;
+  font-family: monospace;
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+/* era: <div style="display:flex;justify-content:space-between;align-items:center;
+         flex-wrap:wrap;gap:10px;margin:14px 0 8px"> — "Rotas (n)" + total */
+.fech-rotas-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 8px;
+}
+
+/* era: <div style="display:flex;gap:6px;flex-wrap:wrap"> nos botões do ajuste */
+.ajuste-botoes {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* era: style="background:var(--verde-fundo);color:#fff" no botão de aceitar */
+.btn.aceitar {
+  background: var(--verde-fundo);
+  color: #fff;
+}
+
+/* era: <h2 class="titulo" style="font-size:16px"> — o subtítulo dentro da
+   seção, para não competir com o título da tela */
+.titulo.titulo-bloco {
+  font-size: 16px;
+}
+
+/* ── Prospecção ────────────────────────────────────────────────────────── */
+
+/* era: <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.6;
+         margin-bottom:20px;max-width:760px"> — o parágrafo de abertura da
+   seção, com a medida de linha limitada para continuar legível na tela larga */
+.texto-intro-secao {
+  font-size: 13.5px;
+  color: var(--txt-sec);
+  line-height: 1.6;
+  margin-bottom: 20px;
+  max-width: 760px;
+}
+
+/* era: <div class="stat-v" style="color:var(--txt-muted)">—</div> — o traço
+   no lugar do número enquanto a integração não existe */
+.stat-v.sem-numero {
+  color: var(--txt-muted);
+}
+
+/* ── Dúvidas Frequentes ────────────────────────────────────────────────── */
+
+/* era: <div style="display:grid;gap:10px"> em volta de cada grupo de perguntas */
+.faq-lista {
+  display: grid;
+  gap: 10px;
+}
+
+/* ── Conteúdo editável (timeline) ──────────────────────────────────────── */
+
+/* era: <p style="font-size:13.5px;color:var(--txt-sec);line-height:1.7;
+         margin-bottom:20px"> antes da timeline */
+.conteudo-intro {
+  font-size: 13.5px;
+  color: var(--txt-sec);
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+/* era: <p style="font-size:12px;color:var(--txt-muted);margin-top:18px;
+         font-style:italic"> depois da timeline */
+.conteudo-rodape {
+  font-size: 12px;
+  color: var(--txt-muted);
+  margin-top: 18px;
+  font-style: italic;
+}
+/* era: o texto que não coube na convenção, mostrado como veio */
+.conteudo-corrido {
+  white-space: pre-line;
+  font-size: 13.5px;
+  color: var(--txt-sec);
+  line-height: 1.7;
+}
+
+/* O ponto do carrossel virou <button> para poder receber o foco do teclado —
+   era um <div> com onclick. O reset devolve a aparência original. */
+button.slide-story-dot {
+  border: none;
+  padding: 0;
+  appearance: none;
+}
+
+/* ── Política de Valores ───────────────────────────────────────────────── */
+
+/* A troca entre "escolher a política" e "a política escolhida" era um
+   trocarTelaHorizontal() com GSAP mexendo no display. Aqui é estado do React,
+   e a entrada ficou como transição CSS: não depende de biblioteca e, se ela
+   não carregar, a tela aparece igual em vez de ficar invisível. */
+.troca-tela {
+  animation: entrada-lateral 0.4s ease-out;
+}
+@keyframes entrada-lateral {
+  from { opacity: 0; transform: translateX(32px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .troca-tela { animation: none; }
+}
+
+/* eram dois <div class="decor-blob" style="…"> com o gradiente inteiro no
+   atributo. Mesmos tamanhos, cores e posições. */
+.decor-blob-a {
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(5, 150, 105, 0.18), transparent 70%);
+  top: -40px;
+  right: -60px;
+}
+.decor-blob-b {
+  width: 160px;
+  height: 160px;
+  background: radial-gradient(circle, rgba(15, 23, 42, 0.1), transparent 70%);
+  top: 280px;
+  left: -50px;
+}
+
+/* era: <span class="card-chev">›</span> — a classe é usada no card da política
+   e nunca teve regra de CSS (só .nav-card-chev existe). Escrita agora, igual à
+   irmã que existe. */
+.card-chev {
+  font-size: 20px;
+  color: var(--txt-muted);
+  flex-shrink: 0;
+  transition: all var(--tr);
+}
+.card:hover .card-chev {
+  transform: translateX(3px);
+  color: var(--verde-txt);
+}
+
+/* era: <table class="tabela-frete" style="min-width:0"> — a tabela pequena que
+   cabe na coluna, sem a largura mínima da tabela de frete */
+.tabela-frete.tabela-estreita {
+  min-width: 0;
+}
+
+/* era: <div style="font-size:13px;color:var(--txt-sec);line-height:1.7"> e a
+   variante de 13.5px/1.75 nos textos corridos da política */
+.pol-texto {
+  font-size: 13px;
+  color: var(--txt-sec);
+  line-height: 1.7;
+}
+.pol-texto-maior {
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+/* era: <strong style="color:var(--verde-txt);font-size:19px">80%</strong> */
+.pol-percentual {
+  color: var(--verde-txt);
+  font-size: 19px;
+}
+/* era: <strong style="color:var(--txt)"> dentro dos textos secundários */
+.texto-forte {
+  color: var(--txt);
+}
+/* era: <strong style="color:#C23A5C"> no aviso do adiantamento opcional */
+.texto-alerta {
+  color: #c23a5c;
+}
+
+/* era: <div class="bloco" style="border-left:3px solid #E05878"> no aviso ANTT */
+.bloco-antt {
+  border-left: 3px solid #e05878;
+}
+/* era: <p style="font-size:13.5px;color:var(--txt);font-weight:700;margin-bottom:10px"> */
+.pol-aviso-forte {
+  font-size: 13.5px;
+  color: var(--txt);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+/* eram <div class="sub-titulo" style="color:…"> nas duas colunas dos EPIs */
+.sub-titulo-verde {
+  color: var(--verde-txt);
+}
+.sub-titulo-vermelho {
+  color: #c23a5c;
+}
+
+/* era: <a class="btn outline sm" style="text-decoration:none"> — o link que
+   se veste de botão */
+.botao-link {
+  text-decoration: none;
+}
+
+.margem-baixo-grande { margin-bottom: 18px; }
+.margem-topo-grande { margin-top: 16px; }
+
+/* ── Sobre a Empresa ───────────────────────────────────────────────────── */
+
+/* era: <div class="valor-card-ic" style="width:56px;height:56px;border-radius:14px">
+   nos dois selos que usam ícone no lugar da foto */
+.valor-card-ic.selo-ic {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+
+/* era: <p style="font-size:12.5px;color:var(--txt-sec);margin-top:-6px"> — a
+   legenda logo abaixo da citação, encostada nela de propósito */
+.premio-legenda {
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  margin-top: -6px;
+}
+
+.margem-topo-minima { margin-top: 8px; }
+
+/* era: <div style="text-align:center;margin-top:6px"> em volta do "Pular o
+   tutorial" */
+.tut-pular-linha {
+  text-align: center;
+  margin-top: 6px;
+}

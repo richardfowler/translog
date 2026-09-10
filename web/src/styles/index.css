@@ -1,0 +1,21 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Entrada única de CSS do app React.
+   A ORDEM importa e não deve ser mexida:
+
+   1. @heroui/styles  — já traz o `@import "tailwindcss"` dentro dele
+                        (ver node_modules/@heroui/styles/dist/index.css),
+                        por isso o Tailwind NÃO é importado de novo aqui:
+                        importar duas vezes duplicaria as camadas.
+   2. theme.css       — tokens da marca + o mapeamento que faz o HeroUI
+                        usar as cores do TransLog em vez das dele.
+   3. legado.css      — o CSS de componentes do frontend Vanilla, na
+                        íntegra. É a identidade visual do sistema; vem por
+                        último para vencer o tema do HeroUI onde as duas
+                        regras disputam o mesmo elemento.
+   ══════════════════════════════════════════════════════════════════════ */
+
+@import "@heroui/styles";
+
+@import "./theme.css";
+@import "./legado.css";
+@import "./componentes.css";

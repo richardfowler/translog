@@ -1,0 +1,101 @@
+/**
+ * Autenticação: login, validação, senha errada, sessão e logout.
+ */
+import { abrirNavegador, BASE, conferirErros, encerrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+
+const EMAIL = 'admin@local.test';
+const SENHA = 'SenhaLocal@2025';
+
+const { browser, page, erros, respostasRuins } = await abrirNavegador();
+
+secao('Tela de login');
+await page.goto(BASE, { waitUntil: 'networkidle' });
+
+await passo('card de login renderizou', async () => {
+  await page.waitForSelector('.login-card', { timeout: 5000 });
+});
+await passo('logo carregou (não é 404)', async () => {
+  const ok = await page.evaluate(() => {
+    const img = document.querySelector('.logo-img');
+    return img && img.complete && img.naturalWidth > 0;
+  });
+  if (!ok) throw new Error('logo não carregou');
+});
+await passo('cor do botão primário = #047857 (verde-fundo da marca)', async () => {
+  const cor = await page.evaluate(() => {
+    const b = document.querySelector('.btn.primario');
+    return b ? getComputedStyle(b).backgroundColor : null;
+  });
+  if (cor !== 'rgb(4, 120, 87)') throw new Error('cor = ' + cor);
+});
+await passo('fonte = Inter', async () => {
+  const f = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  if (!f.includes('Inter')) throw new Error('fonte = ' + f);
+});
+await passo('fundo da página = #F8FAFC', async () => {
+  const c = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  if (c !== 'rgb(248, 250, 252)') throw new Error('bg = ' + c);
+});
+
+secao('Validação local');
+await passo('login vazio mostra "Preencha e-mail e senha."', async () => {
+  await page.click('.btn.primario');
+  await page.waitForSelector('.alerta.erro', { timeout: 3000 });
+  const t = await page.textContent('.alerta.erro');
+  if (!t.includes('Preencha e-mail e senha')) throw new Error('texto = ' + t);
+});
+
+secao('Senha errada');
+await passo('mostra erro do servidor e não derruba a página', async () => {
+  await page.fill('#l-email', EMAIL);
+  await page.fill('#l-senha', 'senha-errada-mesmo');
+  await page.click('.btn.primario');
+  await page.waitForFunction(
+    () => document.querySelector('.alerta.erro')?.textContent?.includes('incorretos'),
+    { timeout: 8000 }
+  );
+  if (!(await page.$('.login-card'))) throw new Error('a tela de login sumiu');
+});
+
+secao('Login correto');
+await passo('entra e guarda tl_token + tl_user', async () => {
+  await page.fill('#l-senha', SENHA);
+  await page.click('.btn.primario');
+  await page.waitForFunction(() => !!localStorage.getItem('tl_token'), { timeout: 10000 });
+  const u = await page.evaluate(() => JSON.parse(localStorage.getItem('tl_user') || 'null'));
+  if (!u || u.perfil !== 'admin') throw new Error('usuario = ' + JSON.stringify(u));
+  if (!u.permissoes || u.permissoes.financeiro !== true) throw new Error('permissoes ausentes');
+});
+await passo('toast de boas-vindas apareceu', async () => {
+  const t = await page.textContent('.toast .titulo').catch(() => null);
+  if (!t || !t.includes('Bem-vindo')) throw new Error('toast = ' + t);
+});
+
+secao('Sessão persiste no reload');
+await passo('recarregar mantém logado (não volta para o login)', async () => {
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
+  if (await page.$('.login-card')) throw new Error('voltou para a tela de login');
+});
+
+secao('Logout');
+await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivo', async () => {
+  await page.evaluate(() => localStorage.setItem('tl_dispositivo', 'token-de-teste-do-aparelho'));
+  await page.click('.btn-sair');
+  await page.waitForSelector('.modal .btn.vermelho', { timeout: 5000 });
+  await page.click('.modal .btn.vermelho');
+  await page.waitForSelector('.login-card', { timeout: ESPERA_RELOAD });
+  const st = await page.evaluate(() => ({
+    token: localStorage.getItem('tl_token'),
+    user: localStorage.getItem('tl_user'),
+    disp: localStorage.getItem('tl_dispositivo'),
+    email: localStorage.getItem('tl_email'),
+  }));
+  if (st.token || st.user) throw new Error('sessão não foi limpa: ' + JSON.stringify(st));
+  if (st.disp !== 'token-de-teste-do-aparelho') throw new Error('tl_dispositivo foi apagado! ' + JSON.stringify(st));
+});
+
+// A única resposta com erro esperada é a 401 do teste de senha errada.
+conferirErros(erros, respostasRuins, ['401 /api/auth/login']);
+await browser.close();
+encerrar();

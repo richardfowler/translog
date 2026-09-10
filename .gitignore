@@ -4,3 +4,10 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Build do app React (gerado por `npm run build`; o Render reconstrói no deploy)
+frontend/dist/
+
+# Skills instaladas pelo agente ficam fora do repositório; skills-lock.json
+# preserva quais versões foram usadas.
+.claude/skills/

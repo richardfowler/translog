@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { useToast } from '@/contexts/ToastContext';
+import * as fin from '@/services/financeiro';
+import type { Espelho } from '@/services/financeiro';
+import { fData } from '@/utils/formato';
+
+/**
+ * Espelhos de pagamento: o PDF que o escritório envia e o motorista baixa.
+ *
+ * O arquivo NÃO vem na listagem — a lista traz só título, tamanho e data. O
+ * PDF em base64 é buscado no clique, como no `baixarEspelho()` do app.js.
+ */
+export function Espelhos() {
+  const toast = useToast();
+  const [lista, setLista] = useState<Espelho[] | null>(null);
+  const [erro, setErro] = useState('');
+
+  const carregar = useCallback(async () => {
+    setErro('');
+    try {
+      setLista(await fin.espelhos());
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui carregar os espelhos.');
+      setLista([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  async function baixar(id: string, titulo: string) {
+    try {
+      const { arquivo_pdf } = await fin.espelhoArquivo(id);
+      const a = document.createElement('a');
+      a.href = arquivo_pdf;
+      a.download = `${titulo}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {
+      toast('erro', e instanceof Error ? e.message : 'Não consegui baixar o espelho.');
+    }
+  }
+
+  if (erro) return <div className="alerta erro">{erro}</div>;
+  if (lista === null) return <p className="texto-secundario">Carregando…</p>;
+  if (lista.length === 0)
+    return <p className="texto-secundario">Nenhum espelho de pagamento enviado ainda.</p>;
+
+  return (
+    <div className="cards">
+      {lista.map((e) => (
+        <div key={e.id} className="card">
+          <div className="card-h">
+            <div>
+              <div className="card-nome">📄 {e.titulo}</div>
+              <div className="card-sub">
+                {fData(e.criado_em)} · {e.tamanho_kb || 0} KB
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => void baixar(e.id, e.titulo)}
+            >
+              ⬇️ Baixar
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
