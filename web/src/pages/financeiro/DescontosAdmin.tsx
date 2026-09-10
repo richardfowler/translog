@@ -14,6 +14,7 @@ import type { ArquivoPreparado } from '@/utils/arquivos';
 import { fData, normalizar } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { ICONE_DESCONTO, lStatusDesconto, rotuloDesconto, TIPOS_DESCONTO } from './rotulos';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Descontos lançados, do lado do escritório.
@@ -84,7 +85,7 @@ export function DescontosAdmin({
     <>
       <hr className="sep" />
       <div className="sec-header">
-        <h2 className="titulo titulo-bloco">💸 Descontos lançados</h2>
+        <h2 className="titulo titulo-bloco"><Icone nome="banknote" /> Descontos lançados</h2>
       </div>
 
       <div className="filtros">
@@ -92,7 +93,7 @@ export function DescontosAdmin({
           type="text"
           id="busca-desc"
           className="busca"
-          placeholder="🔍 Motorista ou motivo…"
+          placeholder="Motorista ou motivo…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />

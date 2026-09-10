@@ -186,7 +186,7 @@ export function Motoristas() {
           type="text"
           id="busca-mot"
           className="busca"
-          placeholder="🔍 Nome, CPF, telefone…"
+          placeholder="Nome, CPF, telefone…"
           value={busca}
           onChange={(e) => {
             setBusca(e.target.value);
@@ -201,7 +201,7 @@ export function Motoristas() {
         ) : lista === null ? (
           <Carregando />
         ) : lista.length === 0 ? (
-          <Vazio icone="👤">Nenhum motorista encontrado.</Vazio>
+          <Vazio icone="users">Nenhum motorista encontrado.</Vazio>
         ) : (
           lista.map((m) => {
             const cnh = alertaCnh(m.validade_cnh);

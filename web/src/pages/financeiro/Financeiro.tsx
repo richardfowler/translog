@@ -28,10 +28,14 @@ import { lFechStatusCurto } from './rotulos';
  * não se misturam); o de nome é local, sobre a lista que veio.
  */
 
+/** Sentinela da aba "Todas". Precisa ser um valor, não string vazia — veja
+ *  o comentário em `operacao`, dentro do componente. */
+const TODAS = 'todas';
+
 const ABAS_OPERACAO = [
-  { valor: 'last', rotulo: '🚚 Last' },
-  { valor: 'first', rotulo: '📦 First' },
-  { valor: '', rotulo: 'Todas' },
+  { valor: 'last', rotulo: 'Last' },
+  { valor: 'first', rotulo: 'First' },
+  { valor: TODAS, rotulo: 'Todas' },
 ];
 
 const ABAS_STATUS = [
@@ -47,9 +51,23 @@ const ABAS_STATUS = [
 export function Financeiro() {
   const [params, setParams] = useSearchParams();
 
-  // O padrão é Last, como a aba que já vinha marcada no HTML.
+  /**
+   * O padrão é Last, como a aba que já vinha marcada no HTML.
+   *
+   * `TODAS` é um valor de verdade e não string vazia, e isso conserta um bug:
+   * a aba "Todas" tinha `valor: ''`, o `trocarParam` trata vazio como "apagar
+   * o parâmetro", e no render seguinte a ausência caía de volta no `?? 'last'`.
+   * Clicar em "Todas" voltava para Last, e a aba era inalcançável.
+   *
+   * Para `status` a mesma escrita funciona por acaso — ali o padrão JÁ é
+   * vazio, então apagar e não ter dão no mesmo. Só a operação tinha padrão
+   * diferente de vazio, e por isso só ela quebrava.
+   */
   const operacao = params.get('operacao') ?? 'last';
   const status = params.get('status') ?? '';
+
+  /** O que vai para a API: "todas" é ausência de filtro, não um valor. */
+  const operacaoNaConsulta = operacao === TODAS ? '' : operacao;
 
   const [lista, setLista] = useState<FechamentoLista[] | null>(null);
   const [erro, setErro] = useState('');
@@ -71,14 +89,14 @@ export function Financeiro() {
       setLista(
         await fin.listar({
           ...(status ? { status } : {}),
-          ...(operacao ? { operacao } : {}),
+          ...(operacaoNaConsulta ? { operacao: operacaoNaConsulta } : {}),
         })
       );
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não consegui carregar os fechamentos.');
       setLista([]);
     }
-  }, [status, operacao]);
+  }, [status, operacaoNaConsulta]);
 
   useEffect(() => {
     void carregar();
@@ -149,7 +167,7 @@ export function Financeiro() {
           type="text"
           id="busca-fech"
           className="busca"
-          placeholder="🔍 Buscar motorista…"
+          placeholder="Buscar motorista…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -161,7 +179,7 @@ export function Financeiro() {
         ) : visiveis === null ? (
           <p className="texto-secundario">Carregando…</p>
         ) : visiveis.length === 0 ? (
-          <Vazio icone="🧾">Nenhum fechamento.</Vazio>
+          <Vazio icone="receipt">Nenhum fechamento.</Vazio>
         ) : (
           visiveis.map((f) => (
             <CardFechamento key={f.id} f={f} aoAbrir={() => setAberto(f.id)} />
@@ -170,7 +188,7 @@ export function Financeiro() {
       </div>
 
       <DescontosAdmin
-        operacao={operacao}
+        operacao={operacaoNaConsulta}
         recarregar={versao}
         aoRecarregar={() => setVersao((v) => v + 1)}
       />
@@ -183,7 +201,7 @@ export function Financeiro() {
 
       <ModalNovoFaturamento
         aberto={criando}
-        operacao={operacao}
+        operacao={operacaoNaConsulta}
         aoFechar={() => setCriando(false)}
         aoCriar={(id) => {
           setVersao((v) => v + 1);

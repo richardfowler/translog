@@ -69,7 +69,7 @@ export function TabelaValores() {
           type="text"
           id="busca-val"
           className="busca"
-          placeholder="🔍 Buscar por região ou operação (ex: Cascavel, First, XD)…"
+          placeholder="Buscar por região ou operação (ex: Cascavel, First, XD)…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -81,7 +81,7 @@ export function TabelaValores() {
         ) : visiveis === null ? (
           <Carregando />
         ) : visiveis.length === 0 ? (
-          <Vazio icone="📋">Nenhuma operação encontrada com esse nome.</Vazio>
+          <Vazio icone="clipboard-list">Nenhuma operação encontrada com esse nome.</Vazio>
         ) : (
           visiveis.map((op) =>
             (op.tipo || 'last') === 'first' ? (
@@ -325,7 +325,7 @@ export function ModalRegioes({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
         <input
           type="text"
           className="busca"
-          placeholder="🔍 Código, cidade ou UF…"
+          placeholder="Código, cidade ou UF…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />

@@ -311,7 +311,7 @@ function BlocoUsuarios() {
             type="text"
             id="busca-usuarios"
             className="busca"
-            placeholder="🔍 Nome, e-mail ou função…"
+            placeholder="Nome, e-mail ou função…"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
           />
@@ -323,7 +323,7 @@ function BlocoUsuarios() {
           ) : visiveis === null ? (
             <p className="texto-secundario">Carregando…</p>
           ) : visiveis.length === 0 ? (
-            <Vazio icone="👤">Nenhum usuário encontrado.</Vazio>
+            <Vazio icone="users">Nenhum usuário encontrado.</Vazio>
           ) : (
             visiveis.map((u) => (
               <div

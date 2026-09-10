@@ -330,7 +330,7 @@ function TreinamentosDoEscritorio() {
           type="text"
           id="busca-treino-admin"
           className="busca"
-          placeholder="🔍 Buscar por nome ou CPF…"
+          placeholder="Buscar por nome ou CPF…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />

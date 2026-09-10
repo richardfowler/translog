@@ -75,7 +75,7 @@ export function Veiculos() {
           type="text"
           id="busca-vei"
           className="busca"
-          placeholder="🔍 Placa, modelo…"
+          placeholder="Placa, modelo…"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -87,7 +87,7 @@ export function Veiculos() {
         ) : visiveis === null ? (
           <Carregando />
         ) : visiveis.length === 0 ? (
-          <Vazio icone="🚛">Nenhum veículo.</Vazio>
+          <Vazio icone="truck">Nenhum veículo.</Vazio>
         ) : (
           visiveis.map((v) => (
             <div className="card" key={v.id}>

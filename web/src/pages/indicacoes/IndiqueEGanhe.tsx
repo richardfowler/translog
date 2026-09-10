@@ -130,7 +130,7 @@ export function IndiqueEGanhe() {
       <div className="bloco">
         <div className="bloco-titulo">👥 Quem você indicou</div>
         {dados.indicacoes.length === 0 ? (
-          <Vazio icone="👥">
+          <Vazio icone="users">
             Você ainda não indicou ninguém. Mande o seu código para quem dirige bem!
           </Vazio>
         ) : (

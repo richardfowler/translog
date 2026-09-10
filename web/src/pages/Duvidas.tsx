@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { CampoArea } from '@/components/ui/Campo';
 import { useAuth } from '@/contexts/AuthContext';
 import * as operacionalApi from '@/services/operacional';
+import { Icone } from '@/components/layout/Icone';
 
 /**
  * Dúvidas Frequentes.
@@ -147,7 +148,7 @@ const FAQ: BlocoFaq[] = [
 export function Duvidas() {
   return (
     <section className="sec ativa">
-      <h2 className="titulo">❓ Dúvidas Frequentes</h2>
+      <h2 className="titulo"><Icone nome="circle-help" /> Dúvidas Frequentes</h2>
 
       {FAQ.map((bloco) => (
         <div key={bloco.titulo} className={`bloco${bloco.destaque ? ' bloco-destacado' : ''}`}>

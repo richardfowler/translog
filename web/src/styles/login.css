@@ -25,27 +25,35 @@
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: minmax(180px, 30vh) 1fr;
+  grid-template-rows: 1fr;
   background: var(--brand-blue);
+  position: relative;
+  isolation: isolate;
 }
 
-@media (min-width: 900px) {
-  .login-palco {
-    grid-template-rows: none;
-    grid-template-columns: 1.05fr 1fr;
-  }
-}
-
-/* ══ O lado da foto ═══════════════════════════════════════════════════ */
+/* ══ A foto ═══════════════════════════════════════════════════════════
+   Cobre a tela inteira e fica atrás de tudo. O formulário continua onde
+   estava — à direita — mas agora flutua sobre a imagem em vez de dividir
+   a tela com ela. */
 
 .login-foto {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   overflow: hidden;
-  isolation: isolate;
   display: flex;
   align-items: flex-end;
   --desloca-x: 0px;
   --desloca-y: 0px;
+}
+
+@media (min-width: 900px) {
+  .login-palco {
+    /* Uma coluna vazia à esquerda para a foto respirar, e a do painel à
+       direita. A largura do painel é fixa: formulário que estica com a
+       tela fica com campo de 900px, que ninguém quer preencher. */
+    grid-template-columns: 1fr minmax(0, 520px);
+  }
 }
 
 /* A foto vive num ::before maior que o contêiner, para poder se deslocar
@@ -72,13 +80,15 @@
   .login-foto::before { background-image: var(--login-img-leve); }
 }
 
+/* O véu agora só escurece o suficiente para a marca do canto se ler — o
+   painel do formulário tem o próprio fundo e não depende dele. */
 .login-foto-veu {
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgba(7, 12, 20, .30) 0%, rgba(7, 12, 20, .72) 62%, rgba(7, 12, 20, .94) 100%),
-    linear-gradient(90deg, rgba(4, 120, 87, .16) 0%, transparent 55%);
+    linear-gradient(180deg, rgba(6, 11, 20, .28) 0%, rgba(6, 11, 20, .58) 58%, rgba(6, 11, 20, .90) 100%),
+    linear-gradient(90deg, rgba(4, 120, 87, .14) 0%, transparent 50%);
 }
 
 /* ── A malha ───────────────────────────────────────────────────────────
@@ -153,18 +163,55 @@
 
 /* ══ O lado do formulário ═════════════════════════════════════════════ */
 
+/* O painel flutua sobre a foto. O fundo é quase opaco de propósito: o
+   formulário é a única coisa que a pessoa faz aqui, e vidro bonito demais
+   custa legibilidade justo no campo da senha. O desfoque atrás resolve o
+   resto — a foto vira textura sob o painel, não concorrente do texto. */
 .login-painel {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 32px 24px 44px;
-  background: var(--bg);
+  /* Opaco, e não vidro. A primeira versão usava 93% + `backdrop-filter`, e
+     duas coisas deram errado: o desfoque não aplica em todo lugar (aqui
+     mesmo o computed devolveu `none`), e sem ele os 7% restantes deixam o
+     logo branco da lona atravessar o formulário. Medido continuava passando
+     no contraste, mas ler número de CPF com uma marca fantasma atrás é
+     desconfortável de um jeito que a métrica não captura.
+
+     A profundidade vem da borda e da sombra: o painel fica SOBRE a foto,
+     não misturado com ela. */
+  background: #070D18;
+  box-shadow: -24px 0 60px -20px rgba(0, 0, 0, .75);
   overflow-y: auto;
+
+  /* O painel é uma superfície ESCURA nos dois temas — ele fica sobre uma
+     foto noturna, e claro sobre foto não existe. Redefinir os tokens aqui
+     dentro faz tudo o que está no formulário herdar os valores escuros
+     (que são os já medidos), em vez de cada regra ter de pintar a própria
+     cor à mão e o tema claro deixar texto escuro sobre painel escuro. */
+  --bg:      #060B14;
+  --card:    #0C1626;
+  --surface: #122032;
+  --border:  #1B2A3D;
+  --hover:   #16253A;
+  --txt:       #F5F7FA;
+  --txt-sec:   #8FA0B5;
+  --txt-muted: #74869B;
+  --verde-txt: #10B981;
+  --verm-txt:  #FDA4B4;
+  color: var(--txt);
 }
 
 @media (min-width: 900px) {
-  .login-painel { padding: 40px; }
+  .login-painel {
+    grid-column: 2;
+    padding: 40px 48px;
+    border-left: 1px solid rgba(255, 255, 255, .08);
+  }
 }
+
 
 /* O cartão perde a moldura: dentro do próprio painel ele não precisa de
    borda nem sombra para se separar de nada. O que ele mantém é a largura
@@ -299,4 +346,28 @@
   .login-foto::before { transition: none; }
   .login-card { animation: none; }
   .login-card .btn.primario:hover::after { animation: none; }
+}
+
+/* ── O painel no celular ───────────────────────────────────────────────
+   Sem isto o painel cobre a tela inteira e a foto, que agora está atrás de
+   tudo, não aparece em lugar nenhum. Vira uma folha que sobe do rodapé e
+   deixa a imagem respirar acima dela — e o formulário fica na parte da
+   tela que o polegar alcança. */
+
+@media (max-width: 899px) {
+  .login-palco { align-items: end; }
+
+  .login-painel {
+    margin-top: 26vh;
+    border-radius: 22px 22px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: 0 -24px 60px -20px rgba(0, 0, 0, .8);
+    align-items: flex-start;
+    padding-top: 30px;
+    min-height: 74vh;
+  }
+
+  /* A marca sai do rodapé — ali é onde a folha começa — e vai para o topo,
+     sobre a faixa de foto que sobrou. */
+  .login-foto { align-items: flex-start; }
 }

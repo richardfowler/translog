@@ -286,7 +286,7 @@ function CartoesDoEscritorio() {
         ) : lista === null ? (
           <Carregando />
         ) : lista.length === 0 ? (
-          <Vazio icone="💳">Nenhum motorista encontrado.</Vazio>
+          <Vazio icone="credit-card">Nenhum motorista encontrado.</Vazio>
         ) : (
           lista.map((m) => (
             <div className="card" key={m.id}>
