@@ -4,10 +4,33 @@ const crypto = require('crypto');
 const { one, run } = require('../db/index');
 const { podeVerCompleto } = require('../lib/acesso');
 
-const SECRET  = process.env.JWT_SECRET || 'dev_secret_troque_em_producao';
 const EXPIRES = process.env.JWT_EXPIRES_IN || '7d';
 const ISS = 'translog.nexway';
 const AUD = 'translog.app';
+
+// ── O segredo de sessão ───────────────────────────────────
+// Em desenvolvimento continua havendo um valor padrão, para ninguém precisar
+// configurar nada só para rodar o projeto na própria máquina.
+//
+// Em PRODUÇÃO o app se recusa a subir sem `JWT_SECRET`. Antes ele apenas
+// avisava no console e seguia com o segredo de desenvolvimento — que está
+// escrito aqui, em texto, num repositório. Quem lesse este arquivo assinaria
+// um token de admin e entraria como qualquer pessoa.
+//
+// Um aviso no log não protege de nada: ninguém lê log de boot de um serviço
+// que subiu com sucesso. Ou a chave está definida, ou não há o que servir.
+const PADRAO_DEV = 'dev_secret_troque_em_producao';
+const EM_PRODUCAO = process.env.NODE_ENV === 'production';
+
+if (EM_PRODUCAO && !process.env.JWT_SECRET) {
+  throw new Error(
+    'JWT_SECRET não definida. Em produção o segredo de sessão precisa vir do ' +
+    'ambiente — sem ele, qualquer pessoa que leia o código assina um token ' +
+    'válido de administrador. Defina JWT_SECRET e suba de novo.'
+  );
+}
+
+const SECRET = process.env.JWT_SECRET || PADRAO_DEV;
 
 if (!process.env.JWT_SECRET) {
   console.warn('⚠️  JWT_SECRET não definida — usando segredo de desenvolvimento. Defina no ambiente antes de publicar.');

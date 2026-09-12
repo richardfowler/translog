@@ -84,8 +84,15 @@ const limite = (min, max, msg) => rateLimit({
   message: { erro: msg || 'Muitas tentativas. Aguarde alguns minutos.' },
 });
 // RATE_LIMIT_FATOR só existe para a bateria de testes automatizados poder
-// rodar centenas de logins seguidos. Em produção fica em 1.
-const F = Math.max(1, Number(process.env.RATE_LIMIT_FATOR) || 1);
+// rodar centenas de logins seguidos.
+//
+// "Em produção fica em 1" era uma intenção, não uma regra: bastava a variável
+// existir no ambiente — por descuido ou por cópia de configuração de teste —
+// para os limites de login afrouxarem sem ninguém notar. Agora produção
+// ignora a variável em vez de confiar em quem configura.
+const F = process.env.NODE_ENV === 'production'
+  ? 1
+  : Math.max(1, Number(process.env.RATE_LIMIT_FATOR) || 1);
 app.use('/api/', limite(15, 300 * F));
 app.use('/api/auth/login',          limite(15, 20 * F));
 app.use('/api/auth/login/2fa',      limite(15, 20 * F, 'Muitas tentativas de código. Aguarde.'));
