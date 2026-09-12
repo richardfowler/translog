@@ -59,6 +59,14 @@ export interface SituacaoDoisFatores {
   prazo_em?: string | null;
 }
 
+/** Ciência da Política de Privacidade: o aceite é por VERSÃO do texto. */
+export interface SituacaoPolitica {
+  aceita: boolean;
+  versao_atual: string;
+  versao_aceita?: string | null;
+  aceita_em?: string | null;
+}
+
 export interface UsuarioLogado {
   id: string;
   nome: string;
@@ -72,6 +80,7 @@ export interface UsuarioLogado {
    * Quem decide é o servidor; isto é o que a tela usa para avisar ou trancar.
    */
   dois_fatores?: SituacaoDoisFatores;
+  politica?: SituacaoPolitica;
   permissoes?: Permissoes;
   /** Só existe quando o perfil é `motorista`. */
   status?: StatusMotorista;

@@ -10,6 +10,7 @@ const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
 const { permissoesDe, exigir } = require('../lib/permissoes');
 const dois = require('../lib/doisFatores');
+const politica = require('../lib/politica');
 const indicacoes = require('../lib/indicacoes');
 
 // Microsoft Azure AD config (opcional — só ativa se as env vars existirem)
@@ -158,6 +159,7 @@ router.post('/login', async (req, res) => {
       // a cada tentativa de login, sem que nada disso fosse usado.
       dono = await one(
         `SELECT id, nome, email, senha_hash, status, totp_ativo, totp_segredo, totp_exigido_em,
+                politica_aceita_em, politica_versao,
                 tutorial_visto, bloqueado_ate, tentativas_falhas, token_versao
            FROM motoristas
           WHERE (email = $1 OR cpf_hash = $2 OR cpf = $3) AND status <> 'inativo'`,
@@ -237,6 +239,7 @@ async function concluirLogin(req, dono, tabela) {
     totp_ativo: !!dono.totp_ativo,
     tutorial_visto: !!dono.tutorial_visto,
     dois_fatores: dois.situacao({ totp_ativo: dono.totp_ativo, totp_exigido_em: exigidoEm }),
+    politica: politica.situacao(dono),
     permissoes: permissoesDe(perfil),
   };
   if (tipo === 'motorista') usuario.status = dono.status;
@@ -502,7 +505,7 @@ router.get('/me', autenticar, async (req, res) => {
       // `req.doisFatores` vem do middleware, que já leu o estado do banco
       // nesta mesma requisição — não vale a pena consultar de novo.
       return res.json({
-        usuario: { ...req.user, ...m, dois_fatores: req.doisFatores, permissoes: permissoesDe('motorista') },
+        usuario: { ...req.user, ...m, dois_fatores: req.doisFatores, politica: req.politica, permissoes: permissoesDe('motorista') },
       });
     }
     const u = await one(
@@ -510,8 +513,42 @@ router.get('/me', autenticar, async (req, res) => {
               criado_em::text, ultimo_login::text
          FROM usuarios WHERE id = $1`, [req.user.id]);
     if (!u) return res.json({ usuario: req.user });
-    res.json({ usuario: { ...u, dois_fatores: req.doisFatores, permissoes: permissoesDe(u.perfil) } });
+    res.json({ usuario: { ...u, dois_fatores: req.doisFatores, politica: req.politica, permissoes: permissoesDe(u.perfil) } });
   } catch { res.status(500).json({ erro: 'Erro interno.' }); }
+});
+
+// ── Ciência da Política de Privacidade ────────────────────
+// POST /api/auth/politica/aceitar
+//
+// Grava data + versão e deixa rastro na auditoria. O rastro não é enfeite:
+// quem trata dado pessoal precisa conseguir DEMONSTRAR o que informou e
+// quando (LGPD, art. 6º, VI — transparência, e art. 37 — registro das
+// operações). Data sem versão não demonstra nada, porque não diz qual texto
+// a pessoa leu.
+router.post('/politica/aceitar', autenticar, async (req, res) => {
+  try {
+    const t = tabelaDe(req.user.perfil);
+    // `politica_versao` sempre recebe a versão ATUAL do servidor, nunca o
+    // que vier do corpo da requisição: senão bastaria mandar uma versão
+    // futura para nunca mais ver a tela.
+    const r = await one(
+      `UPDATE ${t} SET politica_aceita_em = NOW(), politica_versao = $1
+        WHERE id = $2 RETURNING politica_aceita_em::text, politica_versao`,
+      [politica.VERSAO, req.user.id]
+    );
+    if (!r) return res.status(404).json({ erro: 'Conta não encontrada.' });
+
+    await auditar(req, 'politica_privacidade_ciencia', {
+      alvo_tipo: req.user.perfil === 'motorista' ? 'motorista' : 'usuario',
+      alvo_id: req.user.id,
+      detalhe: `versão ${politica.VERSAO}`,
+    });
+
+    res.json({ aceita: true, versao_atual: politica.VERSAO, aceita_em: r.politica_aceita_em });
+  } catch (e) {
+    console.error('POST /auth/politica/aceitar:', e.message);
+    res.status(500).json({ erro: 'Não consegui registrar a ciência.' });
+  }
 });
 
 // ── Tutorial de primeiro acesso ───────────────────────────

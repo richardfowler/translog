@@ -10,6 +10,7 @@ import { ProvedorNotificacoes } from '@/contexts/NotificacoesContext';
 import { itemPorCaminho } from '@/navegacao';
 import { Tutorial } from '@/pages/tutorial/Tutorial';
 import { Exigir2fa } from '@/pages/Exigir2fa';
+import { AceitePrivacidade } from '@/pages/politica/AceitePrivacidade';
 import { Icone } from '@/components/layout/Icone';
 
 /**
@@ -42,6 +43,16 @@ export function AppLayout() {
   }, [usuario?.tutorial_visto]);
 
   const titulo = itemPorCaminho(pathname)?.titulo ?? '';
+
+  // ── Portão da Política de Privacidade ───────────────────────────────
+  // Vem ANTES do 2FA, na mesma ordem que o servidor usa: dar ciência é um
+  // clique, ativar 2FA leva minutos. Na ordem inversa a pessoa terminaria
+  // o autenticador inteiro só para descobrir mais uma tela pela frente.
+  //
+  // `politica` ausente é uma resposta de servidor ANTIGO (antes desta
+  // versão). Nesse caso não trava nada — melhor não bloquear do que
+  // bloquear por engano numa janela de deploy.
+  if (usuario?.politica && !usuario.politica.aceita) return <AceitePrivacidade />;
 
   // ── Portão da verificação em duas etapas ────────────────────────────
   // Passado o prazo, não há sistema para mostrar: o servidor responde 403
@@ -98,7 +109,8 @@ export function AppLayout() {
             qualquer tela enquanto o cadastro não é aprovado, fica na moldura. */}
         {usuario?.perfil === 'motorista' && usuario.status === 'pendente' && (
           <div className="alerta aviso banner-pendente">
-            ⏳ Seu cadastro está <strong>pendente de aprovação</strong>. Você já pode completar
+            <Icone nome="hourglass" tamanho={16} /> Seu cadastro está{' '}
+            <strong>pendente de aprovação</strong>. Você já pode completar
             seus dados, mas algumas ações ficam liberadas após a aprovação do administrador.
           </div>
         )}

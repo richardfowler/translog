@@ -62,6 +62,9 @@ export const ativar2fa = (codigo: string) =>
 export const desativar2fa = (senha: string, codigo: string) =>
   post<{ mensagem?: string }>('/auth/2fa/desativar', { senha, codigo });
 
+export const aceitarPolitica = () =>
+  post<{ aceita: boolean; versao_atual: string; aceita_em: string }>('/auth/politica/aceitar');
+
 export const reset2fa = (tipo: 'usuario' | 'motorista', id: string) =>
   post<{ mensagem?: string }>(`/auth/2fa/reset/${tipo}/${id}`);
 

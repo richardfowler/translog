@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { one, run } = require('../db/index');
 const { podeVerCompleto } = require('../lib/acesso');
 const dois = require('../lib/doisFatores');
+const politica = require('../lib/politica');
 
 const EXPIRES = process.env.JWT_EXPIRES_IN || '7d';
 const ISS = 'translog.nexway';
@@ -95,8 +96,11 @@ async function autenticar(req, res, next) {
   try {
     const tabela = payload.perfil === 'motorista' ? 'motoristas' : 'usuarios';
     const dono = tabela === 'usuarios'
-      ? await one('SELECT token_versao, ativo, totp_ativo, totp_exigido_em FROM usuarios WHERE id = $1', [payload.id])
-      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo, totp_ativo, totp_exigido_em
+      ? await one(`SELECT token_versao, ativo, totp_ativo, totp_exigido_em,
+                          politica_aceita_em, politica_versao
+                     FROM usuarios WHERE id = $1`, [payload.id])
+      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo, totp_ativo, totp_exigido_em,
+                          politica_aceita_em, politica_versao
                      FROM motoristas WHERE id = $1`, [payload.id]);
 
     if (!dono)                                   return res.status(401).json({ erro: 'Conta não encontrada.', sessao_invalida: true });
@@ -113,6 +117,20 @@ async function autenticar(req, res, next) {
     //
     // As rotas de 2FA e o /auth/me ficam abertas — são justamente as que a
     // pessoa precisa para sair do bloqueio.
+    // ── Ciência da Política de Privacidade ──────────────────────────
+    // Vem ANTES do 2FA de propósito: é um clique, contra vários minutos de
+    // instalar autenticador. Empilhar os dois na ordem inversa faria a
+    // pessoa concluir o 2FA inteiro e só então descobrir que ainda há uma
+    // tela pela frente.
+    const pol = politica.situacao(dono);
+    req.politica = pol;
+    if (!pol.aceita && !politica.caminhoLiberado(req.originalUrl)) {
+      return res.status(403).json({
+        erro: 'É preciso dar ciência da Política de Privacidade para continuar.',
+        exige_politica: true,
+      });
+    }
+
     const doisF = dois.situacao(dono);
     req.doisFatores = doisF;
     if (doisF.bloqueado && !dois.caminhoLiberado(req.originalUrl)) {
