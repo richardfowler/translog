@@ -199,9 +199,20 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     const veiculos = await all('SELECT * FROM veiculos WHERE id_motorista = $1', [id]);
-    // Abrir a ficha completa de alguém é justamente o acesso que precisa ficar
+    // Abrir a ficha de alguém é justamente o acesso que precisa ficar
     // registrado — é por aqui que CPF e CNH aparecem inteiros na tela.
-    if (req.user.id !== id) await auditar(req, 'consultou_ficha_motorista', { alvo_tipo: 'motorista', alvo_id: id });
+    //
+    // O detalhe diz SE o documento saiu inteiro. Agora que operador e
+    // colaborador também enxergam o número completo, "quem abriu a ficha" e
+    // "quem viu o CPF" deixaram de ser a mesma pergunta: sem essa marca, a
+    // trilha não distingue a consulta corriqueira do acesso ao documento.
+    if (req.user.id !== id) {
+      await auditar(req, 'consultou_ficha_motorista', {
+        alvo_tipo: 'motorista',
+        alvo_id: id,
+        detalhe: podeVerCompleto(req.user, id) ? 'documento completo' : 'documento mascarado',
+      });
+    }
     res.json({ ...prepararMotorista(m, req.user), veiculos });
   } catch (e) {
     console.error('GET /motoristas/:id error:', e.message);
