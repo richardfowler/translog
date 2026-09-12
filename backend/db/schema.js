@@ -664,6 +664,21 @@ async function initSchema() {
     // ── Feedback: setor de destino ──
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS setor TEXT NOT NULL DEFAULT 'operacao'`);
 
+    // ── Feedback: quem abriu e quem fechou ──
+    // `feedbacks` era a única tabela de fluxo do sistema sem coluna de autor:
+    // `id_motorista` diz sobre QUEM é o feedback, não quem digitou. Quando o
+    // escritório abre um em nome do motorista, o usuário real sumia — e por
+    // isso não havia como impedir que a mesma pessoa abrisse e resolvesse.
+    // `ocorrencias`, `fechamentos`, `descontos` e `indicacoes` já têm o
+    // equivalente; aqui é a mesma coluna, com o mesmo nome.
+    //
+    // Nulo em tudo que já existe: registro antigo não trava ninguém, e
+    // feedback aberto pelo motorista segue resolvível por qualquer um do
+    // escritório.
+    await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS criado_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
+
     // ── Motorista esporádico (dias avulsos, com observação e resposta do admin) ──
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS tipo_motorista TEXT NOT NULL DEFAULT 'regular'`);
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS dias_esporadico TEXT`);

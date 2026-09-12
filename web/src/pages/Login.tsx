@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { Icone } from '@/components/layout/Icone';
 import { Button } from '@/components/ui/Button';
 import { CampoSenha } from '@/components/ui/CampoSenha';
 import { Spinner } from '@/components/ui/Spinner';
@@ -30,6 +31,13 @@ import { mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
 const LOGO = '/img/logo-nexway.png';
 /** A versão clara, para o lado escuro da tela. */
 const LOGO_CLARO = '/img/logo-nexway-claro.png';
+
+/** Os três selos que acompanham a marca no lado da foto. Conteúdo fixo. */
+const SELOS = [
+  { icone: 'shield-check', titulo: 'Mais segurança', linha2: 'na estrada' },
+  { icone: 'truck', titulo: 'Parceria que', linha2: 'gera resultados' },
+  { icone: 'target', titulo: 'Tecnologia para', linha2: 'ir mais longe' },
+] as const;
 
 // ── Moldura: fundo, card e a paralaxe do mouse ─────────────────────────────
 
@@ -115,9 +123,25 @@ export function Moldura({ children, tremor = 0 }: { children: ReactNode; tremor?
           <p className="login-frase">
             Compartilhando o caminho
             <br />
-            para o futuro.
+            para o <span>futuro.</span>
           </p>
           <div className="login-fio" />
+
+          {/* Os três selos são a promessa da operação, não indicador de dado:
+              texto fixo da marca, como a frase acima. Nada aqui vem da API —
+              número inventado numa tela de entrada seria pior que nenhum. */}
+          <ul className="login-selos">
+            {SELOS.map((s) => (
+              <li key={s.titulo}>
+                <Icone nome={s.icone} tamanho={22} />
+                <span>
+                  {s.titulo}
+                  <br />
+                  {s.linha2}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
@@ -131,12 +155,46 @@ export function Moldura({ children, tremor = 0 }: { children: ReactNode; tremor?
   );
 }
 
-export function Cabecalho({ titulo, subtitulo }: { titulo: string; subtitulo: string }) {
+/**
+ * `titulo` é ReactNode e não string porque o nome do produto tem duas cores —
+ * "Trans" em branco e "Log" em verde. As outras etapas (2FA, redefinir senha)
+ * continuam passando texto simples.
+ */
+export function Cabecalho({ titulo, subtitulo }: { titulo: ReactNode; subtitulo: string }) {
   return (
     <div className="login-logo">
       <img src={LOGO} alt="imediato nexway" className="logo-img" />
       <h1>{titulo}</h1>
       <p>{subtitulo}</p>
+      <div className="login-fio-titulo" />
+    </div>
+  );
+}
+
+/**
+ * Campo com o ícone num compartimento à esquerda, separado por uma divisória.
+ * A borda sai do contêiner e não do input — por isso o input fica sem moldura
+ * aqui dentro; se os dois tivessem borda, apareceria uma linha dupla. */
+function CampoComIcone({
+  id,
+  rotulo,
+  icone,
+  children,
+}: {
+  id: string;
+  rotulo: string;
+  icone: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="campo campo-ic">
+      <label htmlFor={id}>{rotulo}</label>
+      <div className="campo-ic-caixa">
+        <span className="campo-ic-marca" aria-hidden="true">
+          <Icone nome={icone} tamanho={18} />
+        </span>
+        {children}
+      </div>
     </div>
   );
 }
@@ -258,10 +316,16 @@ export function Login() {
 
   return (
     <Moldura tremor={tremor}>
-      <Cabecalho titulo="TransLog" subtitulo="Gestão de Motoristas Agregados" />
+      <Cabecalho
+        titulo={
+          <>
+            Trans<span className="login-titulo-acento">Log</span>
+          </>
+        }
+        subtitulo="Gestão de Motoristas Agregados"
+      />
 
-      <div className="campo">
-        <label htmlFor="l-email">E-mail ou CPF</label>
+      <CampoComIcone id="l-email" rotulo="E-mail ou CPF" icone="mail">
         <input
           id="l-email"
           ref={refEmail}
@@ -274,10 +338,9 @@ export function Login() {
             if (e.key === 'Enter') refSenha.current?.focus();
           }}
         />
-      </div>
+      </CampoComIcone>
 
-      <div className="campo">
-        <label htmlFor="l-senha">Senha</label>
+      <CampoComIcone id="l-senha" rotulo="Senha" icone="lock">
         <CampoSenha
           id="l-senha"
           ref={refSenha}
@@ -289,7 +352,7 @@ export function Login() {
             if (e.key === 'Enter') void fazerLogin();
           }}
         />
-      </div>
+      </CampoComIcone>
 
       <div className="login-linha-acoes">
         <label className="login-lembrar">
@@ -308,7 +371,13 @@ export function Login() {
       <Alerta tipo="erro">{erro}</Alerta>
 
       <Button bloco onPress={() => void fazerLogin()} isDisabled={enviando}>
-        {enviando ? <Spinner /> : 'Entrar'}
+        {enviando ? (
+          <Spinner />
+        ) : (
+          <>
+            Entrar <Icone nome="arrow-right" tamanho={17} />
+          </>
+        )}
       </Button>
 
       {msDisponivel && (
@@ -335,9 +404,9 @@ export function Login() {
       )}
 
       <p className="login-footer">
-        Compartilhando o caminho para o futuro
+        Compartilhando o caminho para o futuro.
         <br />
-        imediato nexway © 2025
+        Imediato Nexway © 2025
       </p>
     </Moldura>
   );

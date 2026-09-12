@@ -262,7 +262,7 @@ function CartoesDoEscritorio() {
     }
   }
 
-  async function avaliarFoto(id: string, status: 'aprovado' | 'reprovado', motivo?: string) {
+  async function avaliarFoto(id: string, status: 'aprovado' | 'reprovado' | 'em_analise', motivo?: string) {
     try {
       const r = await cartoesApi.avaliarFotoCartao(id, status, motivo);
       toast('ok', r.mensagem);

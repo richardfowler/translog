@@ -45,7 +45,18 @@ const MATRIZ = {
   // permissões `usuarios`, `seguranca` e `integracoes`.
   configuracoes:     ['admin', 'colaborador', 'operador'],
   integracoes:       ['admin'],
-  documentos_completos: ['admin'],   // ver CPF/CNH sem máscara
+  // Ver CPF, telefone e CNH sem máscara.
+  //
+  // ATENÇÃO: até agora esta chave era configuração MORTA. Ela existia aqui,
+  // era tipada no frontend e ia para o navegador, mas nenhum código a lia —
+  // quem decidia era um `'admin'` cravado em lib/acesso.js. Quem tentasse
+  // liberar o documento mexendo nesta linha não veria efeito nenhum.
+  // Agora `podeVerCompleto` consulta esta lista, e ela passa a valer.
+  //
+  // Operador e colaborador entraram por decisão do cliente: os dois fazem
+  // cadastro e conferência documental e precisam do número inteiro. O acesso
+  // fica registrado na auditoria (ação `viu_ficha_completa`).
+  documentos_completos: ['admin', 'colaborador', 'operador'],
 };
 
 function pode(perfil, recurso) {

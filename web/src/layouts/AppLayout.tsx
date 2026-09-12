@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { BotaoFlutuante } from '@/components/layout/BotaoFlutuante';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -26,6 +26,7 @@ import { Icone } from '@/components/layout/Icone';
 export function AppLayout() {
   const { usuario, sair } = useAuth();
   const { pathname } = useLocation();
+  const navegar = useNavigate();
 
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
@@ -46,9 +47,14 @@ export function AppLayout() {
       <Topbar
         titulo={titulo}
         aoAlternarMenu={() => setMenuAberto((v) => !v)}
-        aoAbrirPerfil={() => {
-          /* o modal de perfil entra junto com a tela de Configurações */
-        }}
+        /* O bloco do perfil na topbar tem `role="button"`, recebe foco e
+           mostra uma seta — ou seja, promete uma ação. Até aqui a função
+           estava vazia (sobrou como pendência da migração de Configurações),
+           e clicar no próprio nome não fazia nada.
+
+           O destino é Configurações: é lá que estão os dados da conta, a
+           segurança e os aparelhos lembrados, que é o que a seta promete. */
+        aoAbrirPerfil={() => navegar('/configuracoes')}
         aoSair={() => setConfirmarSaida(true)}
       />
 

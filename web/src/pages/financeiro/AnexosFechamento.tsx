@@ -241,9 +241,13 @@ function ModalAnexo({
         value={tipo}
         onChange={(e) => setTipo(e.target.value as TipoAnexo)}
       >
+        {/* Sem o ícone aqui: `ICONE_ANEXO` guarda o NOME do ícone do Lucide
+            desde que os emoji saíram, e `<option>` não aceita componente —
+            interpolar o mapa imprimia o nome cru ("route Pedágio"). O
+            rótulo sozinho já diz. */}
         {TIPOS_ANEXO.map((t) => (
           <option key={t} value={t}>
-            {ICONE_ANEXO[t]} {ROTULO_ANEXO[t]}
+            {ROTULO_ANEXO[t]}
           </option>
         ))}
       </CampoSelect>

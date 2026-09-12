@@ -54,6 +54,19 @@ export interface Feedback {
   setor: string;
   criado_em: string;
   motorista_nome?: string | null;
+  /**
+   * Quem DIGITOU o feedback, quando foi o escritório que abriu em nome do
+   * motorista. Nulo quando quem abriu foi o próprio motorista — aí quem
+   * identifica é `id_motorista`.
+   *
+   * Os dois nomes abaixo só vêm para perfis internos: o motorista não
+   * precisa saber qual pessoa do escritório mexeu no registro dele.
+   */
+  criado_por?: string | null;
+  criado_por_nome?: string | null;
+  resolvido_por?: string | null;
+  resolvido_por_nome?: string | null;
+  resolvido_em?: string | null;
 }
 
 // ── Ocorrências de rota ────────────────────────────────────────────────────

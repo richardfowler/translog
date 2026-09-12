@@ -5,6 +5,7 @@ import * as operacoesApi from '@/services/operacoes';
 import { ModalRegioes, ModalTabelaFrete } from './operacoes/TabelaValores';
 import type { LinhaFrete, OperacaoDoMotorista } from '@/services/operacoes';
 import { moeda } from '@/utils/mascaras';
+import { lPerfilFrete } from '@/utils/rotulos';
 import { Icone } from '@/components/layout/Icone';
 
 /**
@@ -427,7 +428,7 @@ function OperacaoFirst({ op }: { op: OperacaoDoMotorista }) {
             ) : (
               perfis.map((p) => (
                 <option key={p} value={p}>
-                  {p}
+                  {lPerfilFrete(p)}
                 </option>
               ))
             )}

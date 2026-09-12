@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Icone } from '@/components/layout/Icone';
 import { Tag, type CorTag } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
-import { Modal } from '@/components/ui/Modal';
+import { Confirmacao, Modal } from '@/components/ui/Modal';
 import { MotivoRecusa } from '@/components/ui/MotivoRecusa';
 import type { StatusComprovante } from '@/services/cartoes';
 import { fDataHora, urlSegura } from '@/utils/formato';
@@ -39,7 +39,8 @@ export interface ComprovanteProps {
   nome: string;
   /** O que está sendo avaliado, para os textos ("foto do cartão"). */
   oQue: string;
-  aoAvaliar: (status: 'aprovado' | 'reprovado', motivo?: string) => void | Promise<void>;
+  /** 'em_analise' é o DESFAZER: devolve o comprovante para avaliação. */
+  aoAvaliar: (status: 'aprovado' | 'reprovado' | 'em_analise', motivo?: string) => void | Promise<void>;
 }
 
 export function Comprovante({
@@ -55,6 +56,7 @@ export function Comprovante({
   const [ampliada, setAmpliada] = useState<string | null>(null);
   const [confirmandoAprovacao, setConfirmandoAprovacao] = useState(false);
   const [reprovando, setReprovando] = useState(false);
+  const [reabrindo, setReabrindo] = useState(false);
 
   const url = urlSegura(foto);
   const st = ROTULOS[status] ?? ROTULOS.nao_enviado;
@@ -73,7 +75,12 @@ export function Comprovante({
     );
   }
 
+  // Depois de aprovado o bloco de ações sumia inteiro, e aprovar a foto
+  // errada não tinha conserto pela tela — só por chamada direta à API. O
+  // servidor sempre aceitou devolver para `em_analise` e já registra na
+  // auditoria; o que faltava era o caminho de volta.
   const podeAvaliar = status !== 'aprovado';
+  const podeReabrir = status === 'aprovado';
 
   return (
     <>
@@ -123,6 +130,19 @@ export function Comprovante({
               </button>
             </>
           )}
+
+          {podeReabrir && (
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReabrindo(true);
+              }}
+            >
+              <Icone nome="refresh-cw" tamanho={15} /> Reabrir avaliação
+            </button>
+          )}
         </div>
       </div>
 
@@ -153,6 +173,16 @@ export function Comprovante({
           </button>
         </div>
       </Modal>
+
+      <Confirmacao
+        aberto={reabrindo}
+        aoFechar={() => setReabrindo(false)}
+        aoConfirmar={() => void aoAvaliar('em_analise')}
+        titulo={`Reabrir o ${oQue}?`}
+        texto={`O ${oQue} de ${nome} volta para "aguardando validação" e pode ser avaliado de novo. Fica registrado na auditoria quem reabriu.`}
+        icone="refresh-cw"
+        textoOk="Reabrir"
+      />
 
       <MotivoRecusa
         aberto={reprovando}

@@ -42,13 +42,33 @@ function dobrarIda(kmIda) {
   return Math.round(n * 2 * 100) / 100;
 }
 
+/**
+ * Os perfis da tabela, NA ORDEM DA PLANILHA.
+ *
+ * Antes era `ORDER BY perfil`, que é alfabético: a ordem crescente de porte
+ * virava ordem de dicionário e a tabela saía "3/4 - Médio, Fiorino, HR, Toco,
+ * Truck, Van, VUC" em vez de "Fiorino, Van, HR, VUC, 3/4 - Médio, Toco,
+ * Truck". Pior, o fallback logo abaixo devolvia a ordem CERTA — então tabela
+ * vazia e tabela carregada apareciam em ordens diferentes.
+ *
+ * `PERFIS` já é a ordem oficial. Perfil que exista no banco e não esteja nela
+ * vai para o fim, em ordem alfabética: nada some da tela por não ter sido
+ * previsto aqui.
+ */
 async function perfisDisponiveis(tabela) {
   const linhas = await all(
-    'SELECT DISTINCT perfil FROM frete_first WHERE tabela = $1 ORDER BY perfil',
+    'SELECT DISTINCT perfil FROM frete_first WHERE tabela = $1',
     [tabela]
   );
+  const referencia = PERFIS[tabela] || [];
   // Se o banco ainda não tem a tabela carregada, cai na lista de referência.
-  return linhas.length ? linhas.map(l => l.perfil) : (PERFIS[tabela] || []);
+  if (!linhas.length) return referencia;
+
+  const doBanco = linhas.map(l => l.perfil);
+  return [
+    ...referencia.filter(p => doBanco.includes(p)),
+    ...doBanco.filter(p => !referencia.includes(p)).sort(),
+  ];
 }
 
 async function tabelaCompleta(tabela) {
