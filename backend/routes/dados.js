@@ -537,6 +537,15 @@ router.get('/ocorrencias', autenticar, async (req, res) => {
     if (TIPOS_OCOR.includes(tipo))       { params.push(tipo);        conds.push(`o.tipo = $${params.length}`); }
     if (GRAVIDADES.includes(gravidade))  { params.push(gravidade);   conds.push(`o.gravidade = $${params.length}`); }
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+    // Quem abriu e quem resolveu só interessa — e só pode aparecer — para o
+    // escritório. Nome de funcionário não desce para a tela do motorista.
+    const colsAutor = req.user.perfil === 'motorista'
+      ? ''
+      : ', o.criado_por, o.resolvido_em::text, ua.nome AS criado_por_nome, ur.nome AS resolvido_por_nome';
+    const joinAutor = req.user.perfil === 'motorista'
+      ? ''
+      : `LEFT JOIN usuarios ua ON ua.id = o.criado_por
+         LEFT JOIN usuarios ur ON ur.id = o.resolvido_por`;
     // A foto NÃO vem na listagem. Vinha, e cada ocorrência arrastava alguns MB
     // de base64: 300 ocorrências viravam uma resposta de centenas de MB para
     // desenhar uma lista onde a foto é uma miniatura. Agora a lista diz que
@@ -550,10 +559,12 @@ router.get('/ocorrencias', autenticar, async (req, res) => {
               m.nome AS motorista_nome,
               r.origem AS rota_origem, r.destino AS rota_destino, r.data_viagem::text AS rota_data,
               u.nome AS respondido_por_nome
+              ${colsAutor}
          FROM ocorrencias o
          LEFT JOIN motoristas m ON m.id = o.id_motorista
          LEFT JOIN rotas      r ON r.id = o.id_rota
          LEFT JOIN usuarios   u ON u.id = o.respondido_por
+         ${joinAutor}
          ${where}
         ORDER BY CASE o.status WHEN 'aberta' THEN 0 WHEN 'em_analise' THEN 1 ELSE 2 END,
                  CASE o.gravidade WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END,
@@ -610,13 +621,16 @@ router.post('/ocorrencias', autenticar, async (req, res) => {
     }
 
     const o = await one(
-      `INSERT INTO ocorrencias (id_motorista, id_rota, tipo, gravidade, data_ocorrencia, local, descricao, foto)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      `INSERT INTO ocorrencias (id_motorista, id_rota, tipo, gravidade, data_ocorrencia, local, descricao, foto, criado_por)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        RETURNING *, data_ocorrencia::text, criado_em::text`,
       [
         id_motorista, id_rota || null, tipo,
         GRAVIDADES.includes(gravidade) ? gravidade : 'media',
         data_ocorrencia, val.limpar(local || '', 160) || null, texto, foto || null,
+        // Nulo quando é o próprio motorista: ali `id_motorista` já diz quem
+        // abriu, e ele não resolve ocorrência de ninguém.
+        req.user.perfil === 'motorista' ? null : req.user.id,
       ]
     );
     res.status(201).json(o);
@@ -631,13 +645,27 @@ router.patch('/ocorrencias/:id/status', autenticar, exigir('ocorrencias'), async
     if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
     if (!STATUS_OCOR.includes(req.body.status)) return res.status(400).json({ erro: 'Status inválido.' });
 
-    const atual = await one('SELECT status FROM ocorrencias WHERE id = $1', [req.params.id]);
+    const atual = await one('SELECT status, criado_por FROM ocorrencias WHERE id = $1', [req.params.id]);
     if (!atual) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
 
+    // Mesma segregação do feedback: dar como resolvida encerra o assunto, e
+    // encerrar exige outra pessoa. Analisar, responder e reabrir continuam
+    // liberados para quem abriu — o que se evita é o fecho sem ninguém olhar.
+    if (req.body.status === 'resolvida' && atual.criado_por && atual.criado_por === req.user.id) {
+      return res.status(403).json({
+        erro: 'Quem abriu a ocorrência não pode marcá-la como resolvida. Peça a outra pessoa da equipe.',
+      });
+    }
+
     const o = await one(
-      `UPDATE ocorrencias SET status=$1, atualizado_em=NOW() WHERE id=$2
+      `UPDATE ocorrencias SET
+         status=$1,
+         resolvido_por=CASE WHEN $1='resolvida' THEN $2 ELSE NULL END,
+         resolvido_em =CASE WHEN $1='resolvida' THEN NOW() ELSE NULL END,
+         atualizado_em=NOW()
+       WHERE id=$3
        RETURNING *, data_ocorrencia::text, criado_em::text`,
-      [req.body.status, req.params.id]
+      [req.body.status, req.user.id, req.params.id]
     );
 
     // Reabrir é um caso à parte no aviso: dar como resolvida por engano

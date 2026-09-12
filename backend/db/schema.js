@@ -679,6 +679,14 @@ async function initSchema() {
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
 
+    // Ocorrência tem o mesmo problema, e ficou de fora da primeira passada:
+    // ela já guardava `respondido_por`, mas não QUEM ABRIU — e o escritório
+    // abre ocorrência em nome do motorista. Sem o autor não há como impedir
+    // que a mesma pessoa abra e feche o próprio chamado.
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS criado_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
+
     // ── Motorista esporádico (dias avulsos, com observação e resposta do admin) ──
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS tipo_motorista TEXT NOT NULL DEFAULT 'regular'`);
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS dias_esporadico TEXT`);
