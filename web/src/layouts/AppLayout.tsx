@@ -9,6 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ProvedorNotificacoes } from '@/contexts/NotificacoesContext';
 import { itemPorCaminho } from '@/navegacao';
 import { Tutorial } from '@/pages/tutorial/Tutorial';
+import { Exigir2fa } from '@/pages/Exigir2fa';
 import { Icone } from '@/components/layout/Icone';
 
 /**
@@ -42,6 +43,14 @@ export function AppLayout() {
 
   const titulo = itemPorCaminho(pathname)?.titulo ?? '';
 
+  // ── Portão da verificação em duas etapas ────────────────────────────
+  // Passado o prazo, não há sistema para mostrar: o servidor responde 403
+  // em tudo que não seja a própria ativação. A tela reflete isso em vez de
+  // deixar a pessoa clicando em menus que voltam erro.
+  //
+  // Quem tranca é o backend; isto aqui é só não desenhar uma casca vazia.
+  if (usuario?.dois_fatores?.bloqueado) return <Exigir2fa />;
+
   return (
     <ProvedorNotificacoes>
       <Topbar
@@ -65,6 +74,25 @@ export function AppLayout() {
       />
 
       <main className="main">
+        {/* Cobrança do 2FA antes do prazo vencer. Aparece em toda tela, e diz
+            QUANTOS DIAS faltam: aviso sem prazo não muda o comportamento de
+            ninguém — vira mais uma faixa que a pessoa aprende a ignorar. */}
+        {usuario?.dois_fatores?.pendente && !usuario.dois_fatores.bloqueado && (
+          <div className="alerta aviso aviso-2fa">
+            <Icone nome="shield-check" tamanho={18} />
+            <div>
+              <strong>Ative a verificação em duas etapas.</strong>{' '}
+              {usuario.dois_fatores.dias_restantes === 0
+                ? 'O prazo termina hoje.'
+                : `Faltam ${usuario.dois_fatores.dias_restantes} dia(s) para ela virar obrigatória.`}{' '}
+              É o que impede que alguém com a sua senha entre na sua conta.
+            </div>
+            <button type="button" className="btn sm primario" onClick={() => navegar('/configuracoes')}>
+              Ativar agora
+            </button>
+          </div>
+        )}
+
         {/* Banner de conta pendente. No Vanilla ele vivia dentro do dashboard
             e era mostrado por `mostrarApp()`; como vale para o motorista em
             qualquer tela enquanto o cadastro não é aprovado, fica na moldura. */}

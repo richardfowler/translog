@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { one, run } = require('../db/index');
 const { podeVerCompleto } = require('../lib/acesso');
+const dois = require('../lib/doisFatores');
 
 const EXPIRES = process.env.JWT_EXPIRES_IN || '7d';
 const ISS = 'translog.nexway';
@@ -94,13 +95,33 @@ async function autenticar(req, res, next) {
   try {
     const tabela = payload.perfil === 'motorista' ? 'motoristas' : 'usuarios';
     const dono = tabela === 'usuarios'
-      ? await one('SELECT token_versao, ativo FROM usuarios WHERE id = $1', [payload.id])
-      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo FROM motoristas WHERE id = $1`, [payload.id]);
+      ? await one('SELECT token_versao, ativo, totp_ativo, totp_exigido_em FROM usuarios WHERE id = $1', [payload.id])
+      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo, totp_ativo, totp_exigido_em
+                     FROM motoristas WHERE id = $1`, [payload.id]);
 
     if (!dono)                                   return res.status(401).json({ erro: 'Conta não encontrada.', sessao_invalida: true });
     if (dono.ativo === false)                    return res.status(403).json({ erro: 'Conta desativada. Fale com o administrador.', sessao_invalida: true });
     if ((dono.token_versao || 1) !== (payload.tv || 1)) {
       return res.status(401).json({ erro: 'Sessão encerrada. Entre novamente.', sessao_invalida: true });
+    }
+
+    // ── Prazo da verificação em duas etapas ──────────────────────────
+    // A obrigação tem de ser imposta AQUI, e não na tela: esconder o
+    // sistema atrás de um componente React não impede ninguém de chamar a
+    // API direto. Este middleware já faz uma consulta por requisição, então
+    // a checagem sai de carona, sem custo novo.
+    //
+    // As rotas de 2FA e o /auth/me ficam abertas — são justamente as que a
+    // pessoa precisa para sair do bloqueio.
+    const doisF = dois.situacao(dono);
+    req.doisFatores = doisF;
+    if (doisF.bloqueado && !dois.caminhoLiberado(req.originalUrl)) {
+      return res.status(403).json({
+        erro: 'Ative a verificação em duas etapas para continuar usando o sistema.',
+        // A tela usa esta marca para levar direto à ativação, em vez de
+        // mostrar "acesso negado" para quem não fez nada de errado.
+        exige_2fa: true,
+      });
     }
   } catch {
     return res.status(500).json({ erro: 'Erro interno.' });

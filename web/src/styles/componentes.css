@@ -1279,3 +1279,195 @@ button.slide-story-dot {
   text-align: center;
   margin-top: 6px;
 }
+
+/* ── Exigência de verificação em duas etapas ──────────────────────────
+   Duas superfícies: o aviso com o prazo, que convive com o resto do
+   sistema, e a tela de bloqueio, que substitui o sistema inteiro. */
+
+/* O aviso é uma linha de três partes — ícone, texto, ação — e ela precisa
+   quebrar no celular em vez de espremer o botão até virar duas letras. */
+.aviso-2fa {
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.aviso-2fa > div { flex: 1 1 260px; min-width: 0; }
+.aviso-2fa .btn  { flex-shrink: 0; }
+
+/* ── A tela de bloqueio ───────────────────────────────────────────────
+   Ocupa a janela inteira porque não há mais nada para mostrar. Fundo
+   escuro fixo, como o painel do login: é a mesma situação — a pessoa
+   ainda não está "dentro" do sistema, e a superfície diz isso. */
+.exigir2fa {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px 48px;
+  background: #060B14;
+
+  /* Tokens escuros redefinidos aqui dentro, como no painel do login: a tela
+     é escura nos dois temas, e sem isto o tema claro escreveria texto
+     escuro sobre fundo escuro. */
+  --bg: #060B14;
+  --card: #0C1626;
+  --surface: #122032;
+  --border: #1B2A3D;
+  --txt: #F5F7FA;
+  --txt-sec: #8FA0B5;
+  --txt-muted: #74869B;
+  --verde-txt: #10B981;
+  --verm-txt: #FDA4B4;
+  color: var(--txt);
+}
+
+.exigir2fa-cartao {
+  width: 100%;
+  max-width: 520px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 30px 28px;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .7);
+}
+
+.exigir2fa-ic {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lar-dim);
+  color: var(--laranja-txt);
+  margin-bottom: 16px;
+}
+
+.exigir2fa-ic.ok { background: var(--verde-dim); color: var(--verde-txt); }
+
+.exigir2fa-cartao h1 {
+  font-family: var(--font-display);
+  font-size: var(--t-titulo);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--txt);
+}
+
+.exigir2fa-sub {
+  font-size: var(--t-base);
+  color: var(--txt-sec);
+  line-height: 1.6;
+  margin: 9px 0 20px;
+}
+
+.exigir2fa-passos {
+  margin: 0 0 20px;
+  padding-left: 20px;
+  /* O Preflight do Tailwind zera `list-style` de `ol` e `ul`. Aqui os
+     números não são enfeite: são a ordem dos três passos. */
+  list-style: decimal;
+  display: grid;
+  gap: 8px;
+  font-size: var(--t-menor);
+  color: var(--txt-sec);
+  line-height: 1.55;
+}
+
+/* O QR e o segredo lado a lado no desktop; embaixo no celular, onde a
+   largura não dá para os dois. */
+.exigir2fa-qr {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 16px;
+  border-radius: var(--rs);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+/* O QR precisa de fundo branco: o desenho é preto, e sobre a superfície
+   escura a câmera não separa um do outro. */
+.exigir2fa-qr img {
+  width: 148px;
+  height: 148px;
+  border-radius: 8px;
+  background: #fff;
+  padding: 7px;
+  flex-shrink: 0;
+}
+
+.exigir2fa-rot {
+  display: block;
+  font-size: var(--t-micro);
+  letter-spacing: var(--tr-caps);
+  text-transform: uppercase;
+  color: var(--txt-muted);
+  margin-bottom: 5px;
+}
+
+.exigir2fa-qr code {
+  font-size: 14px;
+  letter-spacing: .08em;
+  color: var(--txt);
+  word-break: break-all;
+}
+
+/* Os códigos de recuperação em duas colunas, monoespaçados: eles vão ser
+   copiados à mão por alguém, e coluna desalinhada faz perder o lugar. */
+.exigir2fa-codigos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 16px;
+  list-style: none;
+  border-radius: var(--rs);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  letter-spacing: .06em;
+  color: var(--txt);
+}
+
+.exigir2fa-acoes {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.exigir2fa-acoes .btn { flex: 0 1 auto; }
+
+/* `.btn.outline` escreve em `--brand-blue` (#0F172A), que NÃO é token de
+   tema — então o bloco de tokens escuros acima não o alcança. Sobre este
+   cartão escuro isso dá 1,02:1, ou seja o botão desaparece. Já corrigido
+   para o tema escuro; aqui a superfície é escura nos DOIS temas, e por
+   isso precisa da regra própria. */
+.exigir2fa .btn.outline {
+  color: var(--txt);
+  border-color: var(--txt-muted);
+}
+
+.exigir2fa .btn.outline:hover {
+  background: rgba(255, 255, 255, .07);
+  border-color: var(--txt-sec);
+}
+
+.exigir2fa-ajuda {
+  margin-top: 18px;
+  font-size: var(--t-menor);
+  color: var(--txt-muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 560px) {
+  .exigir2fa-cartao { padding: 24px 20px; }
+  .exigir2fa-acoes { justify-content: stretch; }
+  .exigir2fa-acoes > * { flex: 1 1 auto; }
+}

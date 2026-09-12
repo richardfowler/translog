@@ -741,6 +741,10 @@ async function initSchema() {
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_segredo TEXT`);
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_ativo BOOLEAN NOT NULL DEFAULT false`);
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_ativado_em TIMESTAMPTZ`);
+      // Quando o relógio do prazo começou para esta conta — gravado no
+      // primeiro login depois que a verificação virou obrigatória. Nulo
+      // enquanto a pessoa não entrar; sem relógio não há prazo a cobrar.
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_exigido_em TIMESTAMPTZ`);
       // Invalida todos os tokens de sessão emitidos antes: qualquer troca de
       // senha, reset de 2FA ou desativação de conta incrementa este número.
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS token_versao INT NOT NULL DEFAULT 1`);
