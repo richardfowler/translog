@@ -280,9 +280,11 @@ export function ModalNovoDesconto({
           value={tipo}
           onChange={(e) => setTipo(e.target.value as TipoDesconto)}
         >
+          {/* Idem: `ICONE_DESCONTO` virou nome de ícone e não cabe num
+              `<option>`, que só aceita texto. Imprimia "package Avaria". */}
           {TIPOS_DESCONTO.map((t) => (
             <option key={t} value={t}>
-              {ICONE_DESCONTO[t]} {rotuloDesconto(t)}
+              {rotuloDesconto(t)}
             </option>
           ))}
         </CampoSelect>
