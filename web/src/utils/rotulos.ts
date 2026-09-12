@@ -58,6 +58,23 @@ const CARROCERIAS: Record<string, string> = {
 export const lCarroceria = (t: string): string => CARROCERIAS[t] ?? t;
 
 /**
+ * O nome da coluna da tabela de frete do First, como ela é MOSTRADA.
+ *
+ * O First e o Last usam vocabulários diferentes para o mesmo veículo: o que
+ * a tabela do First chama de "Fiorino", a do Last chama de
+ * "Fiorino / Utilitário". Quem cadastrou o veículo como "utilitário" abria a
+ * tabela, não encontrava a própria coluna e concluía que ela ficou de fora.
+ *
+ * O valor GRAVADO não muda — é ele que casa a linha da tabela com o cálculo
+ * do frete e com o palpite de perfil no servidor. Muda só o rótulo, e o nome
+ * passa a ser o mesmo nas duas operações.
+ */
+const PERFIL_FRETE: Record<string, string> = {
+  Fiorino: 'Fiorino / Utilitário',
+};
+export const lPerfilFrete = (p: string): string => PERFIL_FRETE[p] ?? p;
+
+/**
  * Alerta de CNH vencida ou vencendo. O original devolvia HTML; aqui devolve os
  * dados e quem desenha é o componente Tag. Os prazos são os mesmos: vencida, ou
  * 30 dias ou menos para vencer.

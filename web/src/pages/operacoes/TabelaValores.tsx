@@ -7,6 +7,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import * as operacoesApi from '@/services/operacoes';
 import type { HubFirst, Operacao, TabelaFrete } from '@/services/operacoes';
 import { moeda } from '@/utils/mascaras';
+import { lPerfilFrete } from '@/utils/rotulos';
 import { ListaHubs } from './HubsFirst';
 import { Icone } from '@/components/layout/Icone';
 
@@ -270,7 +271,7 @@ export function ModalTabelaFrete({
                 <th>Faixa (km)</th>
                 {perfis.map((p) => (
                   <th key={p} className="dir">
-                    {p}
+                    {lPerfilFrete(p)}
                   </th>
                 ))}
               </tr>
