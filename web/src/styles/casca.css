@@ -547,3 +547,32 @@
 @media (max-width: 1023px) {
   .busca-global { display: none; }
 }
+
+/* ══ O GRUPO DA DIREITA DA TOPBAR ═════════════════════════════════════
+   `.topbar-right` é flex sem `margin-left: auto`. Quem o empurrava para a
+   direita era a busca global, que tem `flex: 1` — só que ela não existe
+   para todo mundo: `BuscaGlobal` devolve `null` para o motorista e para
+   quem não tem o recurso `motoristas`.
+
+   Resultado medido: no escritório a busca existe e o sino abre no lugar
+   certo; no perfil de motorista o grupo inteiro encosta à ESQUERDA, e o
+   painel de notificações — que abre com `right: 0` a partir do sino, com
+   380px de largura — se estende para a esquerda e vai parar debaixo da
+   sidebar (`z-index: 200`), enquanto a topbar é `z-index: 100`.
+
+   Era exatamente o "acontece às vezes, nem sempre": dependia do perfil.
+   Com a margem automática o grupo fica à direita em qualquer caso, e o
+   painel abre sobre o conteúdo, como sempre deveria. */
+.topbar-right {
+  margin-left: auto;
+}
+
+/* Cheguei a subir a topbar acima da sidebar como reforço, e desfiz: a
+   sidebar é gaveta abaixo de 1024px e cobre a tela inteira quando abre —
+   com a topbar por cima, o logo dela ficaria escondido atrás da barra.
+
+   E o reforço não é necessário. Acima de 1024px a sidebar é trilho fixo de
+   256px e o painel abre encostado à direita: para um encostar no outro a
+   janela precisaria ter menos de 636px, o que nessa faixa não acontece.
+   Abaixo de 1024px a gaveta está fechada quando se usa o sino — e quando
+   está aberta, o véu dela cobre o sino, que nem chega a ser clicável. */
