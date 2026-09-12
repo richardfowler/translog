@@ -1,0 +1,352 @@
+/**
+ * Harness de preview do Dashboard do motorista.
+ *
+ * Serve o build do React (frontend/dist) e finge a API com dados de um
+ * motorista. Existe só para conferir a tela no navegador — não roda banco,
+ * não toca em produção e não entra no deploy: quem sobe é o backend/server.js.
+ *
+ * O cenário é escolhido por ?cenario= na querystring do próprio servidor:
+ *   pendente  → fechamento aguardando conferência + ocorrência aberta
+ *   emdia     → tudo conferido, nada pendente
+ *   vazio     → motorista novo, sem nada
+ *   falha     → as três chamadas quebram (para ver a degradação)
+ */
+const path = require('path');
+
+const RAIZ = path.join(__dirname, '..');
+const express = require('express');
+const app = express();
+app.use(express.json({ limit: '40mb' }));  // dataURL do conversor passa por aqui
+
+let cenario = 'pendente';
+// O escritorio ve outra tela na mesma rota (.stat + lista de motoristas).
+// Trocar com /perfil/escritorio ou /perfil/motorista.
+let perfil = 'motorista';
+// Atraso artificial, para conseguir ver o esqueleto de carga. /lento/1500
+let atrasoMs = 0;
+app.get('/lento/:ms', (req, res) => { atrasoMs = Number(req.params.ms) || 0; res.json({ atrasoMs }); });
+app.use('/api', (_req, _res, next) => (atrasoMs ? setTimeout(next, atrasoMs) : next()));
+app.get('/perfil/:nome', (req, res) => { perfil = req.params.nome; res.json({ perfil }); });
+app.get('/cenario/:nome', (req, res) => {
+  cenario = req.params.nome;
+  res.json({ cenario });
+});
+
+// A matriz do backend para admin: todos os recursos liberados. Devolver {}
+// aqui fazia RotaProtegida redirecionar toda tela com recurso para /.
+const PERMISSOES_ADMIN = Object.fromEntries(['motoristas','veiculos','rotas','feedbacks',
+  'ocorrencias','treinamentos','cartoes','operacoes','prospeccao','financeiro','fechamentos',
+  'espelhos','tabela_valores','operacoes_valores','indicacoes','indicacoes_ver','usuarios',
+  'seguranca','configuracoes','integracoes','documentos_completos'].map(r => [r, true]));
+const USUARIO = {
+  id: 'mot-1',
+  nome: 'Richard Benetti Fowler',
+  email: 'richard@exemplo.com',
+  perfil: 'motorista',
+  status: 'aprovado',
+  tutorial_visto: true,
+};
+
+const FECHAMENTOS = {
+  pendente: [
+    {
+      id: 'f1', mes_ref: '2026-09', quinzena: '1', status: 'enviado',
+      valor_total: 8432.9, periodo_inicio: '2026-09-01', periodo_fim: '2026-09-15',
+      enviado_em: '2026-09-09T10:00:00Z', pago_em: null, qtd_itens: 22, ajustes_abertos: 2,
+    },
+  ],
+  emdia: [
+    {
+      id: 'f2', mes_ref: '2026-08', quinzena: '2', status: 'pago',
+      valor_total: 7180.45, periodo_inicio: '2026-08-16', periodo_fim: '2026-08-31',
+      enviado_em: '2026-09-01T10:00:00Z', pago_em: '2026-09-05T10:00:00Z',
+      qtd_itens: 19, ajustes_abertos: 0,
+    },
+  ],
+  vazio: [],
+};
+
+const ROTAS = {
+  pendente: [
+    { id: 'r1', data_viagem: '2026-09-12', origem: 'Guarulhos', destino: 'Campinas',
+      status: 'agendada', valor_frete: 940, distancia_km: 98, veiculo_placa: 'ABC-1D23' },
+    { id: 'r0', data_viagem: '2026-09-20', origem: 'Campinas', destino: 'Sorocaba',
+      status: 'agendada', valor_frete: 610, distancia_km: 76, veiculo_placa: 'ABC-1D23' },
+  ],
+  emdia: [
+    { id: 'r2', data_viagem: '2026-09-11', origem: 'São Bernardo do Campo', destino: 'Ribeirão Preto',
+      status: 'agendada', valor_frete: 1480, distancia_km: 320, veiculo_placa: 'XYZ-9K87' },
+  ],
+  vazio: [],
+};
+
+const OCORRENCIAS = {
+  pendente: [
+    { id: 'o1', tipo: 'avaria', gravidade: 'media', status: 'aberta',
+      data_ocorrencia: '2026-09-08', descricao: 'Caixa amassada na entrega', criado_em: '2026-09-08' },
+    { id: 'o2', tipo: 'atraso', gravidade: 'baixa', status: 'em_analise',
+      data_ocorrencia: '2026-09-06', descricao: 'Trânsito na Dutra', criado_em: '2026-09-06' },
+  ],
+  emdia: [
+    { id: 'o3', tipo: 'avaria', gravidade: 'baixa', status: 'resolvida',
+      data_ocorrencia: '2026-08-20', descricao: 'Resolvida', criado_em: '2026-08-20' },
+  ],
+  vazio: [],
+};
+
+const quebrar = (res) => res.status(500).json({ erro: 'falha simulada' });
+
+// Estado da verificação em duas etapas, trocável por /2fa/:estado —
+// 'ativo' (nada a cobrar), 'prazo' (aviso com dias) ou 'bloqueado'.
+let estado2fa = 'ativo';
+const SITUACAO_2FA = {
+  ativo:     { ativo: true,  pendente: false, bloqueado: false },
+  prazo:     { ativo: false, pendente: true,  bloqueado: false, dias_restantes: 3,
+               prazo_em: new Date(Date.now() + 3 * 86400000).toISOString() },
+  bloqueado: { ativo: false, pendente: true,  bloqueado: true,  dias_restantes: 0,
+               prazo_em: new Date(Date.now() - 86400000).toISOString() },
+};
+app.get('/2fa/:estado', (req, res) => {
+  estado2fa = SITUACAO_2FA[req.params.estado] ? req.params.estado : 'ativo';
+  res.json({ estado2fa });
+});
+
+let politicaAceita = false;
+app.get('/politica/:estado', (req, res) => {
+  politicaAceita = req.params.estado === 'aceita';
+  res.json({ politicaAceita });
+});
+app.post('/api/auth/politica/aceitar', (_req, res) => {
+  politicaAceita = true;
+  res.json({ aceita: true, versao_atual: '2026-09-1', aceita_em: new Date().toISOString() });
+});
+
+app.get('/api/auth/me', (_req, res) =>
+  res.json({ usuario: {
+    ...(perfil === 'escritorio'
+      ? { ...USUARIO, perfil: 'admin', permissoes: PERMISSOES_ADMIN }
+      : USUARIO),
+    dois_fatores: SITUACAO_2FA[estado2fa],
+    politica: { aceita: politicaAceita, versao_atual: '2026-09-1', versao_aceita: politicaAceita ? '2026-09-1' : null },
+  } }));
+
+// O fluxo de ativação, para a tela de bloqueio poder ser percorrida inteira.
+app.post('/api/auth/2fa/iniciar', (_req, res) => res.json({
+  // Um QR de verdade não é necessário aqui — o que se testa é o layout.
+  qr: 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="148" height="148">' +
+    '<rect width="148" height="148" fill="#fff"/>' +
+    '<rect x="14" y="14" width="40" height="40" fill="#000"/>' +
+    '<rect x="94" y="14" width="40" height="40" fill="#000"/>' +
+    '<rect x="14" y="94" width="40" height="40" fill="#000"/>' +
+    '<rect x="70" y="70" width="18" height="18" fill="#000"/></svg>'),
+  segredo: 'JBSWY3DPEHPK3PXP',
+}));
+app.post('/api/auth/2fa/ativar', (req, res) => {
+  if (String(req.body?.codigo || '').length !== 6) return res.status(400).json({ erro: 'Código inválido.' });
+  res.json({ codigos_recuperacao: [
+    '4F2A-91BC', '7D08-33EA', 'B1C5-6072', '9E44-1AD3',
+    '2760-C8F1', 'A035-7B9E', '5C1D-4402', 'E68F-20A7',
+  ] });
+});
+
+const MOT = (id, nome, cidade, status, operacao) => ({
+  id, nome, cpf_ult4: String(1000 + id * 7).slice(-4),
+  cpf: '•••.•••.' + String(1000 + id * 7).slice(-3) + '-••',
+  telefone: '(45) 9991' + (4000 + id), email: null, cidade_base: cidade, status,
+  operacao, grupo_operacao: operacao, tipo_motorista: 'regular',
+  criado_em: '2026-01-1' + id, treino_vistos: id % 3 === 0 ? 2 : 5, treino_total: 5,
+  pagamentos_pendentes: id === 2 ? 1 : 0, feedbacks_abertos: id === 3 ? 2 : 0,
+  placa: ['RXY-2B34','QXZ-7C21','FGH-8D76','JKL-3M90'][id % 4],
+  modelo: ['Scania R450','Volvo FH 540','Mercedes-Benz Actros','DAF XF'][id % 4],
+  em_rota: id <= 3,
+});
+
+app.get('/api/rotas/dashboard', (_req, res) => res.json({
+  stats: {
+    total_rotas: 1284, em_transito: 37, entregues_mes: 412,
+    motoristas_last: 68, motoristas_first: 24,
+    motoristas_pendentes: 7, motoristas_inativos: 13,
+  },
+  motoristas_por_operacao: {
+    Last: [
+      MOT(1, 'Ana Paula Ribeiro', 'Guarulhos', 'aprovado', 'Last'),
+      MOT(2, 'Carlos Eduardo Nunes', 'Osasco', 'aprovado', 'Last'),
+      MOT(3, 'Débora Lima', 'Santo André', 'aprovado', 'Last'),
+      MOT(4, 'Eduardo Farias', 'Campinas', 'aprovado', 'Last'),
+      MOT(5, 'Fernanda Souza', 'Barueri', 'aprovado', 'Last'),
+      MOT(6, 'Gustavo Prado', 'Diadema', 'aprovado', 'Last'),
+      MOT(7, 'Helena Martins', 'Cotia', 'aprovado', 'Last'),
+    ],
+    First: [MOT(8, 'Igor Tavares', 'Sorocaba', 'aprovado', 'First')],
+    sem_operacao: [],
+  },
+}));
+app.get('/api/notificacoes', (_req, res) => res.json({ nao_lidas: 0, notificacoes: [] }));
+
+app.get('/api/fechamentos/meus', (_req, res) =>
+  cenario === 'falha' ? quebrar(res) : res.json(FECHAMENTOS[cenario] ?? []));
+
+app.get('/api/rotas', (_req, res) =>
+  cenario === 'falha'
+    ? quebrar(res)
+    : res.json({ total: (ROTAS[cenario] ?? []).length, pagina: 1, dados: ROTAS[cenario] ?? [] }));
+
+app.get('/api/ocorrencias', (_req, res) =>
+  cenario === 'falha' ? quebrar(res) : res.json(OCORRENCIAS[cenario] ?? []));
+
+// Endpoints que devolvem OBJETO e nao lista. Cada um destes ja quebrou a
+// tela no preview porque o catch-all respondia [] onde o codigo faz
+// `resposta.campo.length`. Nao e bug da aplicacao — e do harness.
+app.get('/api/motoristas', (_req, res) =>
+  res.json({ total: 8, pagina: 1, dados: [
+    MOT(1, 'Ana Paula Cosmo', 'Cascavel - PR', 'aprovado', 'Last'),
+    MOT(2, 'Igor Costa', 'Joinville - SC', 'aprovado', 'Last'),
+    MOT(3, 'Joao Souza Junior', 'Ribeirao Preto - SP', 'aprovado', 'Last'),
+    MOT(4, 'Beatriz Nogueira', 'Sorocaba - SP', 'pendente', 'First'),
+  ] }));
+app.get('/api/config', (_req, res) => res.json({}));
+app.get('/api/auth/seguranca', (_req, res) => res.json({
+  cripto: { ativa: true, algoritmo: 'aes-256-gcm', senhas: 'argon2id' },
+  usuarios: { total: 6, com2fa: 4 },
+  motoristas: { total: 92, com2fa: 11 },
+  auditoria: [
+    { ator_nome: 'Richard Benetti Fowler', acao: 'login', detalhe: null, criado_em: '2026-09-10T11:02:00Z' },
+    { ator_nome: 'Richard Benetti Fowler', acao: 'fechamento.enviar', detalhe: 'quinzena 1/09', criado_em: '2026-09-10T09:41:00Z' },
+    { ator_nome: 'Marina Alves', acao: 'motorista.editar', detalhe: 'CNH atualizada', criado_em: '2026-09-09T16:20:00Z' },
+  ],
+}));
+app.get('/api/auth/2fa/status', (_req, res) => res.json({ ativo: false }));
+app.get('/api/auth/dispositivos', (_req, res) => res.json([]));
+app.get('/api/auth/usuarios', (_req, res) => res.json([]));
+app.get('/api/operacoes/minha', (_req, res) => res.json(null));
+app.get('/api/frete-first', (_req, res) => res.json({ tabelas: [], linhas: [] }));
+
+// Endpoints que devolvem OBJETO e nao lista. O catch-all abaixo responde []
+// e as telas que fazem `resposta.campo.length` quebravam com ele.
+app.get('/api/descontos', (_req, res) => res.json({ total: 0, descontos: [] }));
+app.get('/api/espelhos', (_req, res) => res.json([]));
+app.get('/api/fechamentos', (_req, res) => res.json([]));
+
+
+// ── Treinamentos e Sobre a Empresa ────────────────────────────────────
+app.get('/api/treinamentos/progresso', (_req, res) => res.json({
+  modulos_vistos: ['inicio', 'epis', 'patio'],
+  total_modulos: 5,
+  comprovante: {
+    treino_logistic_status: 'pendente',
+    treino_logistic_obs: null,
+    treino_logistic_avaliado_em: null,
+    foto_treinamento_enviada_em: '2026-09-08T14:20:00Z',
+  },
+}));
+
+const VISTOS = [5, 3, 5, 1, 4, 0];
+const STATUS_COMPROVANTE = ['aprovado','pendente','reprovado','nao_enviado','pendente','nao_enviado'];
+
+app.get('/api/treinamentos/progresso-todos', (_req, res) => res.json(
+  ['Ana Paula Ribeiro','Carlos Eduardo Nunes','Débora Lima','Eduardo Farias','Fernanda Souza','Gustavo Prado']
+    .map((nome, i) => ({
+      id: 'p' + i, nome, cpf: '•••.•••.' + (100 + i) + '-••',
+      telefone: '(45) 9991-400' + i, status: 'aprovado',
+      operacao: i % 2 ? 'First Uberlândia' : 'Last Cascavel',
+      modulos_vistos: VISTOS[i], total_modulos: 5, completo: VISTOS[i] === 5,
+      foto_treinamento_logistic: i < 3 ? 'x' : null,
+      foto_treinamento_enviada_em: i < 3 ? '2026-09-0' + (i + 1) + 'T10:00:00Z' : null,
+      treino_logistic_status: STATUS_COMPROVANTE[i],
+      treino_logistic_obs: i === 2 ? 'Foto ilegível, refazer.' : null,
+    }))
+));
+
+// O texto de "Sobre a Empresa" precisa de 8 blocos separados por linha
+// dupla, senão a tela cai no layout genérico de timeline.
+const BLOCOS_SOBRE = [
+  ['SOBRE A EMPRESA'],
+  ['NOSSA HISTÓRIA',
+   'De uma transportadora de bairro a uma operação que atravessa o país, sem nunca terceirizar o cuidado com quem dirige.'],
+  ['1979 — O começo', 'Dois caminhões e uma garagem em Uberlândia. O primeiro contrato foi de grãos.', '',
+   '1998 — A primeira filial', 'Contagem abre e a operação passa a cobrir Minas inteira.', '',
+   '2015 — Entrada no e-commerce', 'A malha de last mile nasce para atender o varejo online.', '',
+   '2021 — Nexway', 'A marca se reposiciona e a frota passa a rodar com telemetria.', '',
+   '2025 — 46 anos', 'Mais de 900 motoristas agregados e presença em cinco estados.'],
+  ['PROPÓSITO', '',
+   'Compartilhar o caminho para o futuro, levando o que as pessoas precisam com previsibilidade e respeito por quem dirige.'],
+  ['MISSÃO', '',
+   'Entregar com segurança, no prazo combinado, tratando cada carga como se fosse a primeira.'],
+  ['VISÃO', '',
+   'Ser a operação de transporte que o motorista escolhe primeiro, pela clareza do que paga e pelo cuidado que oferece.'],
+  ['#SOUIN', '',
+   'Quem veste a camisa da imediato nexway sabe: aqui ninguém roda sozinho.'],
+  ['Segurança em primeiro lugar', 'Nenhuma entrega vale um risco desnecessário.', '',
+   'Transparência no pagamento', 'O motorista sabe quanto vai receber antes de sair.', '',
+   'Respeito pelo tempo', 'Hora marcada é hora cumprida, dos dois lados.', '',
+   'Melhoria contínua', 'O que deu errado ontem vira processo hoje.'],
+];
+
+const SOBRE = BLOCOS_SOBRE.map((b) => b.join(String.fromCharCode(10))).join(String.fromCharCode(10, 10, 10));
+
+app.get('/api/conteudo/:chave', (req, res) => {
+  if (req.params.chave === 'sobre_empresa') return res.json({ valor: SOBRE });
+  res.json({ valor: 'TREINAMENTOS — LAST MILE IMEDIATO NEXWAY' });
+});
+/* As telas que esperam um OBJETO, não uma lista.
+   O curinga lá embaixo devolve `[]`, e `[].indicacoes` é undefined: a tela
+   de Indique e Ganhe morria em `dados.indicacoes.length` e derrubava o resto
+   da varredura junto. Mesma armadilha do /api/descontos, que responde
+   { total, descontos }. Quem espera objeto precisa receber objeto. */
+app.get('/api/indicacoes/minhas', (_req, res) => res.json({
+  codigo: 'RICH-4482', valor_atual: 300, a_receber: 300, recebido: 0,
+  em_andamento: 1, total: 2,
+  indicacoes: [
+    { id: 'i1', status: 'liberado', valor: 300, criado_em: '2026-08-02T10:00:00Z',
+      indicado_nome: 'Marcos Vinícius Antunes', pago_em: null, motivo: null },
+    { id: 'i2', status: 'cadastrado', valor: 300, criado_em: '2026-09-01T10:00:00Z',
+      indicado_nome: null, nome_indicado: 'Cláudia Ferraz', pago_em: null, motivo: null },
+  ],
+}));
+
+app.get('/api/indicacoes', (_req, res) => res.json({
+  totais: { a_pagar: 300, pago: 0, em_andamento: 1, total: 2 },
+  valor_padrao: 300,
+  indicacoes: [],
+}));
+
+app.get('/api/indicacoes-valor', (_req, res) => res.json({ valor: 300 }));
+app.get('/api/auth/microsoft/status', (_req, res) => res.json({ ativo: false }));
+
+// Qualquer outra chamada de API responde vazio, para nenhuma tela quebrar.
+app.all('/api/*', (_req, res) => res.json([]));
+
+/* O auditor de tela (contraste, ícone solto, transbordo, área de toque) mora
+   no scratchpad da sessão e é servido daqui para o navegador poder buscá-lo
+   com `fetch`. Já perdi ele uma vez quando o painel foi recriado e o
+   localStorage foi junto; assim ele volta com uma linha. */
+app.get('/__auditor.js', (_req, res) => {
+  const f = path.join(
+    process.env.LOCALAPPDATA || '',
+    'Temp/claude/C--Users-richa-OneDrive-Desktop-translog-main-translog-main',
+    '45cb7839-2206-4bc2-a257-be87012d2666/scratchpad/auditor-navegador.js'
+  );
+  res.type('application/javascript').sendFile(f, (e) => {
+    if (e) res.status(404).end('// auditor não encontrado em ' + f);
+  });
+});
+
+app.use(express.static(path.join(RAIZ, 'frontend/dist')));
+app.use(express.static(path.join(RAIZ, 'frontend')));
+app.get('*', (_req, res) => res.sendFile(path.join(RAIZ, 'frontend/dist/index.html')));
+
+app.listen(4174, () => console.log('preview do motorista em http://localhost:4174'));
+
+// ── Conversor de imagem (só no preview) ────────────────────────────────
+// Recebe um dataURL do navegador e grava o arquivo. Existe porque a máquina
+// não tem sharp nem ImageMagick, e o canvas do navegador codifica JPEG de
+// graça. Não entra no deploy — este arquivo é só o harness de preview.
+app.post('/converter', express.json({ limit: '30mb' }), (req, res) => {
+  const { nome, dataUrl } = req.body || {};
+  if (!nome || !dataUrl) return res.status(400).json({ erro: 'faltou nome ou dataUrl' });
+  const base64 = String(dataUrl).split(',')[1];
+  const destino = path.join(RAIZ, 'frontend/img', path.basename(nome));
+  require('fs').writeFileSync(destino, Buffer.from(base64, 'base64'));
+  res.json({ ok: true, destino, bytes: Buffer.from(base64, 'base64').length });
+});
