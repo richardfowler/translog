@@ -278,15 +278,33 @@
   margin: 0 0 13px;
 }
 
+/* ══ Ações rápidas ════════════════════════════════════════════════════
+   Medido em 375px: com duas colunas o grid rolava 455px dentro de 343 —
+   os cartões da direita saíam pela borda da tela.
+
+   Duas causas, e as duas precisam da correção:
+
+   1. `1fr` é `minmax(auto, 1fr)`, e esse `auto` é o tamanho MÍNIMO DE
+      CONTEÚDO do cartão: ícone de 40px + folga + a maior palavra do
+      subtítulo + a seta + o recheio. Isso dá uns 220px, e duas faixas de
+      220 não cabem em 343. `minmax(0, 1fr)` deixa a faixa encolher abaixo
+      disso, e aí o reticências do título e a quebra do subtítulo — que já
+      existiam — passam a valer.
+
+   2. Mesmo cabendo, duas colunas de 165px para uma linha com ícone,
+      título, subtítulo e seta é apertado demais. No celular vira uma
+      coluna só, que é como uma lista de atalhos se lê com o polegar. */
+
 .acoes {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 13px;
   margin-bottom: 26px;
 }
 
-@media (min-width: 720px)  { .acoes { grid-template-columns: repeat(3, 1fr); } }
-@media (min-width: 1180px) { .acoes { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 520px)  { .acoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 720px)  { .acoes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { .acoes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .acao {
   display: flex;

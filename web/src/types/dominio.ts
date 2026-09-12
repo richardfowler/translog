@@ -44,6 +44,21 @@ export type Permissoes = Partial<Record<Recurso, boolean>>;
 
 export type StatusMotorista = 'pendente' | 'aprovado' | 'suspenso' | 'inativo';
 
+/**
+ * Verificação em duas etapas: onde a conta está em relação ao prazo.
+ *
+ * `bloqueado` é a única coisa que o servidor realmente impõe (403 com
+ * `exige_2fa`). Os outros campos existem para o aviso poder dizer quanto
+ * tempo falta — aviso sem prazo não muda o comportamento de ninguém.
+ */
+export interface SituacaoDoisFatores {
+  ativo: boolean;
+  pendente: boolean;
+  bloqueado: boolean;
+  dias_restantes?: number;
+  prazo_em?: string | null;
+}
+
 export interface UsuarioLogado {
   id: string;
   nome: string;
@@ -52,6 +67,11 @@ export interface UsuarioLogado {
   setor?: string | null;
   totp_ativo?: boolean;
   tutorial_visto?: boolean;
+  /**
+   * A situação da conta diante da obrigação de verificação em duas etapas.
+   * Quem decide é o servidor; isto é o que a tela usa para avisar ou trancar.
+   */
+  dois_fatores?: SituacaoDoisFatores;
   permissoes?: Permissoes;
   /** Só existe quando o perfil é `motorista`. */
   status?: StatusMotorista;

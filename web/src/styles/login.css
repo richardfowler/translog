@@ -134,6 +134,14 @@
   .login-foto::before { background-image: var(--login-img-leve); }
 }
 
+/* No celular sobra uma faixa de 26vh da foto, e `58% 50%` — enquadramento
+   pensado para meia tela larga — cai justamente no teto da carreta: uma
+   tira de lona e céu, sem caminhão nenhum. Puxando para a esquerda e para
+   baixo entra a cabine, que é o que a faixa tem espaço para mostrar. */
+@media (max-width: 899px) {
+  .login-foto::before { background-position: 26% 62%; }
+}
+
 /* O véu agora só escurece o suficiente para a marca do canto se ler — o
    painel do formulário tem o próprio fundo e não depende dele. */
 .login-foto-veu {

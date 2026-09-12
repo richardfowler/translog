@@ -266,6 +266,18 @@ export function Ocorrencias() {
                       <Icone nome="truck" tamanho={12} /> {o.rota_origem} → {o.rota_destino}
                     </Tag>
                   )}
+                  {/* Quem abriu só aparece quando foi o escritório: ocorrência
+                      do motorista já traz o nome dele no cabeçalho do card. */}
+                  {o.criado_por_nome && (
+                    <Tag>
+                      <Icone nome="pencil" tamanho={12} /> Aberta por {o.criado_por_nome}
+                    </Tag>
+                  )}
+                  {o.resolvido_por_nome && (
+                    <Tag cor="lima">
+                      <Icone nome="check" tamanho={12} /> Resolvida por {o.resolvido_por_nome}
+                    </Tag>
+                  )}
                 </div>
 
                 {o.resposta && (
@@ -291,13 +303,26 @@ export function Ocorrencias() {
                     <button type="button" className="btn ghost sm" onClick={() => setRespondendo(o)}>
                       <Icone nome="message-square" tamanho={15} /> {o.resposta ? 'Editar resposta' : 'Responder'}
                     </button>
-                    <button
-                      type="button"
-                      className="btn sm btn-aprovar"
-                      onClick={() => void mudarStatus(o.id, 'resolvida')}
-                    >
-                      <Icone nome="check" tamanho={15} /> Resolver
-                    </button>
+                    {/* Resolver encerra o assunto, e encerrar precisa de outra
+                        pessoa: quem abriu não fecha. Analisar e responder
+                        continuam aqui — o que se evita é o fecho sem ninguém
+                        olhar, não o tratamento.
+
+                        Quem manda é o servidor (403 em PATCH .../status);
+                        isto é só não oferecer um botão que seria recusado. */}
+                    {o.criado_por === usuario?.id ? (
+                      <span className="tag" title="Peça a outra pessoa da equipe para fechar.">
+                        <Icone nome="lock" tamanho={12} /> Você abriu — outra pessoa resolve
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn sm btn-aprovar"
+                        onClick={() => void mudarStatus(o.id, 'resolvida')}
+                      >
+                        <Icone nome="check" tamanho={15} /> Resolver
+                      </button>
+                    )}
                   </div>
                 )}
 

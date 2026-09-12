@@ -679,6 +679,14 @@ async function initSchema() {
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
 
+    // Ocorrência tem o mesmo problema, e ficou de fora da primeira passada:
+    // ela já guardava `respondido_por`, mas não QUEM ABRIU — e o escritório
+    // abre ocorrência em nome do motorista. Sem o autor não há como impedir
+    // que a mesma pessoa abra e feche o próprio chamado.
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS criado_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
+
     // ── Motorista esporádico (dias avulsos, com observação e resposta do admin) ──
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS tipo_motorista TEXT NOT NULL DEFAULT 'regular'`);
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS dias_esporadico TEXT`);
@@ -733,6 +741,10 @@ async function initSchema() {
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_segredo TEXT`);
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_ativo BOOLEAN NOT NULL DEFAULT false`);
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_ativado_em TIMESTAMPTZ`);
+      // Quando o relógio do prazo começou para esta conta — gravado no
+      // primeiro login depois que a verificação virou obrigatória. Nulo
+      // enquanto a pessoa não entrar; sem relógio não há prazo a cobrar.
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_exigido_em TIMESTAMPTZ`);
       // Invalida todos os tokens de sessão emitidos antes: qualquer troca de
       // senha, reset de 2FA ou desativação de conta incrementa este número.
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS token_versao INT NOT NULL DEFAULT 1`);

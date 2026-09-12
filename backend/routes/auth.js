@@ -9,6 +9,7 @@ const {
 const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
 const { permissoesDe, exigir } = require('../lib/permissoes');
+const dois = require('../lib/doisFatores');
 const indicacoes = require('../lib/indicacoes');
 
 // Microsoft Azure AD config (opcional — só ativa se as env vars existirem)
@@ -156,7 +157,7 @@ router.post('/login', async (req, res) => {
       // fotos do cartão e do treinamento — vários MB de base64 lidos do banco
       // a cada tentativa de login, sem que nada disso fosse usado.
       dono = await one(
-        `SELECT id, nome, email, senha_hash, status, totp_ativo, totp_segredo,
+        `SELECT id, nome, email, senha_hash, status, totp_ativo, totp_segredo, totp_exigido_em,
                 tutorial_visto, bloqueado_ate, tentativas_falhas, token_versao
            FROM motoristas
           WHERE (email = $1 OR cpf_hash = $2 OR cpf = $3) AND status <> 'inativo'`,
@@ -210,6 +211,24 @@ router.post('/login', async (req, res) => {
 
 async function concluirLogin(req, dono, tabela) {
   if (tabela === 'usuarios') await run('UPDATE usuarios SET ultimo_login = NOW() WHERE id = $1', [dono.id]);
+
+  // ── O relógio do prazo de 2FA começa aqui ────────────────────────────
+  // No PRIMEIRO login de cada conta depois desta mudança, e não numa data
+  // global: quem entra hoje tem os mesmos dias de quem entrar daqui a um
+  // mês, e ninguém encontra o sistema trancado sem nunca ter sido avisado.
+  //
+  // `COALESCE` garante que só grava uma vez — relogar não reinicia a
+  // contagem, senão bastaria sair e entrar para nunca vencer o prazo.
+  let exigidoEm = dono.totp_exigido_em || null;
+  if (!dono.totp_ativo && !exigidoEm) {
+    const r = await one(
+      `UPDATE ${tabela} SET totp_exigido_em = COALESCE(totp_exigido_em, NOW())
+        WHERE id = $1 RETURNING totp_exigido_em`,
+      [dono.id]
+    );
+    exigidoEm = r?.totp_exigido_em || null;
+  }
+
   const tipo = tabela === 'motoristas' ? 'motorista' : 'usuario';
   const perfil = tipo === 'motorista' ? 'motorista' : dono.perfil;
   const usuario = {
@@ -217,6 +236,7 @@ async function concluirLogin(req, dono, tabela) {
     setor: dono.setor || null,
     totp_ativo: !!dono.totp_ativo,
     tutorial_visto: !!dono.tutorial_visto,
+    dois_fatores: dois.situacao({ totp_ativo: dono.totp_ativo, totp_exigido_em: exigidoEm }),
     permissoes: permissoesDe(perfil),
   };
   if (tipo === 'motorista') usuario.status = dono.status;
@@ -479,14 +499,18 @@ router.get('/me', autenticar, async (req, res) => {
                 tutorial_visto, criado_em::text
            FROM motoristas WHERE id = $1`, [req.user.id]);
       if (m) { m.telefone = seg.decifrar(m.telefone_enc) || m.telefone; delete m.telefone_enc; }
-      return res.json({ usuario: { ...req.user, ...m, permissoes: permissoesDe('motorista') } });
+      // `req.doisFatores` vem do middleware, que já leu o estado do banco
+      // nesta mesma requisição — não vale a pena consultar de novo.
+      return res.json({
+        usuario: { ...req.user, ...m, dois_fatores: req.doisFatores, permissoes: permissoesDe('motorista') },
+      });
     }
     const u = await one(
       `SELECT id, nome, email, perfil, setor, totp_ativo, tutorial_visto,
               criado_em::text, ultimo_login::text
          FROM usuarios WHERE id = $1`, [req.user.id]);
     if (!u) return res.json({ usuario: req.user });
-    res.json({ usuario: { ...u, permissoes: permissoesDe(u.perfil) } });
+    res.json({ usuario: { ...u, dois_fatores: req.doisFatores, permissoes: permissoesDe(u.perfil) } });
   } catch { res.status(500).json({ erro: 'Erro interno.' }); }
 });
 

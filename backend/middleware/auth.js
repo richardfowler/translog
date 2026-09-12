@@ -3,11 +3,35 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { one, run } = require('../db/index');
 const { podeVerCompleto } = require('../lib/acesso');
+const dois = require('../lib/doisFatores');
 
-const SECRET  = process.env.JWT_SECRET || 'dev_secret_troque_em_producao';
 const EXPIRES = process.env.JWT_EXPIRES_IN || '7d';
 const ISS = 'translog.nexway';
 const AUD = 'translog.app';
+
+// ── O segredo de sessão ───────────────────────────────────
+// Em desenvolvimento continua havendo um valor padrão, para ninguém precisar
+// configurar nada só para rodar o projeto na própria máquina.
+//
+// Em PRODUÇÃO o app se recusa a subir sem `JWT_SECRET`. Antes ele apenas
+// avisava no console e seguia com o segredo de desenvolvimento — que está
+// escrito aqui, em texto, num repositório. Quem lesse este arquivo assinaria
+// um token de admin e entraria como qualquer pessoa.
+//
+// Um aviso no log não protege de nada: ninguém lê log de boot de um serviço
+// que subiu com sucesso. Ou a chave está definida, ou não há o que servir.
+const PADRAO_DEV = 'dev_secret_troque_em_producao';
+const EM_PRODUCAO = process.env.NODE_ENV === 'production';
+
+if (EM_PRODUCAO && !process.env.JWT_SECRET) {
+  throw new Error(
+    'JWT_SECRET não definida. Em produção o segredo de sessão precisa vir do ' +
+    'ambiente — sem ele, qualquer pessoa que leia o código assina um token ' +
+    'válido de administrador. Defina JWT_SECRET e suba de novo.'
+  );
+}
+
+const SECRET = process.env.JWT_SECRET || PADRAO_DEV;
 
 if (!process.env.JWT_SECRET) {
   console.warn('⚠️  JWT_SECRET não definida — usando segredo de desenvolvimento. Defina no ambiente antes de publicar.');
@@ -71,13 +95,33 @@ async function autenticar(req, res, next) {
   try {
     const tabela = payload.perfil === 'motorista' ? 'motoristas' : 'usuarios';
     const dono = tabela === 'usuarios'
-      ? await one('SELECT token_versao, ativo FROM usuarios WHERE id = $1', [payload.id])
-      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo FROM motoristas WHERE id = $1`, [payload.id]);
+      ? await one('SELECT token_versao, ativo, totp_ativo, totp_exigido_em FROM usuarios WHERE id = $1', [payload.id])
+      : await one(`SELECT token_versao, (status <> 'inativo') AS ativo, totp_ativo, totp_exigido_em
+                     FROM motoristas WHERE id = $1`, [payload.id]);
 
     if (!dono)                                   return res.status(401).json({ erro: 'Conta não encontrada.', sessao_invalida: true });
     if (dono.ativo === false)                    return res.status(403).json({ erro: 'Conta desativada. Fale com o administrador.', sessao_invalida: true });
     if ((dono.token_versao || 1) !== (payload.tv || 1)) {
       return res.status(401).json({ erro: 'Sessão encerrada. Entre novamente.', sessao_invalida: true });
+    }
+
+    // ── Prazo da verificação em duas etapas ──────────────────────────
+    // A obrigação tem de ser imposta AQUI, e não na tela: esconder o
+    // sistema atrás de um componente React não impede ninguém de chamar a
+    // API direto. Este middleware já faz uma consulta por requisição, então
+    // a checagem sai de carona, sem custo novo.
+    //
+    // As rotas de 2FA e o /auth/me ficam abertas — são justamente as que a
+    // pessoa precisa para sair do bloqueio.
+    const doisF = dois.situacao(dono);
+    req.doisFatores = doisF;
+    if (doisF.bloqueado && !dois.caminhoLiberado(req.originalUrl)) {
+      return res.status(403).json({
+        erro: 'Ative a verificação em duas etapas para continuar usando o sistema.',
+        // A tela usa esta marca para levar direto à ativação, em vez de
+        // mostrar "acesso negado" para quem não fez nada de errado.
+        exige_2fa: true,
+      });
     }
   } catch {
     return res.status(500).json({ erro: 'Erro interno.' });

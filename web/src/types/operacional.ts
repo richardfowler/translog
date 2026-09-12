@@ -89,4 +89,11 @@ export interface Ocorrencia {
   respondido_em: string | null;
   criado_em: string;
   motorista_nome?: string | null;
+  /** Quem abriu, quando foi o escritório. O servidor não manda estes três
+   *  campos para o motorista — nome de funcionário não desce para a tela
+   *  dele. Por isso são opcionais. */
+  criado_por?: string | null;
+  criado_por_nome?: string | null;
+  resolvido_por_nome?: string | null;
+  resolvido_em?: string | null;
 }
