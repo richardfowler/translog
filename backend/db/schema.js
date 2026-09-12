@@ -745,6 +745,12 @@ async function initSchema() {
       // primeiro login depois que a verificação virou obrigatória. Nulo
       // enquanto a pessoa não entrar; sem relógio não há prazo a cobrar.
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS totp_exigido_em TIMESTAMPTZ`);
+      // Ciência da Política de Privacidade. A VERSÃO fica junto da data
+      // porque o registro só vale para o texto que a pessoa leu: mudou a
+      // política, o aceite antigo não cobre o texto novo. É isso que
+      // permite demonstrar o que foi informado, e quando.
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS politica_aceita_em TIMESTAMPTZ`);
+      await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS politica_versao TEXT`);
       // Invalida todos os tokens de sessão emitidos antes: qualquer troca de
       // senha, reset de 2FA ou desativação de conta incrementa este número.
       await client.query(`ALTER TABLE ${tabela} ADD COLUMN IF NOT EXISTS token_versao INT NOT NULL DEFAULT 1`);
