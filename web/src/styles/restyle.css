@@ -830,3 +830,56 @@ button.resumo-card:active,
   position: absolute;
   inset: -3px 0;
 }
+
+/* ── O cabeçalho de seção no celular ──────────────────────────────────
+   `.sec-header` é `flex` com `space-between` e SEM `flex-wrap`. Em 375px
+   o título e o grupo de botões não cabem lado a lado, e o resultado não
+   é "apertado": é o grupo de botões passando POR CIMA do título.
+
+   Visto em Motoristas ("Exportar" e "+ Cadastro manual" sobre a palavra
+   Motoristas), e vale para as doze telas que usam esta classe — Rotas,
+   Veículos, Financeiro, Feedbacks, Ocorrências, Operações, Prospecção,
+   Indicações e as demais.
+
+   Duas linhas resolvem: deixar quebrar, e deixar o título encolher. Sem
+   o `min-width: 0` o título é tratado como indivisível e continua
+   empurrando o grupo para fora, mesmo com a quebra liberada. */
+
+.sec-header {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.sec-header > .titulo {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sec-header .linha-botoes,
+.sec-header .card-acoes {
+  flex-wrap: wrap;
+}
+
+/* ── As abas no celular ───────────────────────────────────────────────
+   `.tabs` rola na horizontal e a barra de rolagem está escondida. No
+   desktop isso é elegante: o conteúdo cabe e a rolagem quase nunca
+   acontece. Em 375px é outra coisa — medido no Financeiro, a fileira de
+   abas chega a 679px numa janela de 375, ou seja QUATRO abas ficam fora
+   da tela sem nenhuma pista de que existem. "Rascunhos" e "Enviados"
+   simplesmente não são encontráveis.
+
+   Rolagem escondida só funciona quando alguma outra coisa denuncia que
+   há mais conteúdo. Aqui não há. Em vez de inventar uma sombra de borda,
+   as abas passam a quebrar em duas linhas: ocupa uns 30px a mais e não
+   esconde nada de ninguém.
+
+   O `flex: 1 1 auto` do desktop sai junto — com quebra, ele esticaria a
+   última aba de cada linha para preencher a sobra. */
+@media (max-width: 700px) {
+  .tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .tab { flex: 0 1 auto; }
+}
