@@ -1,7 +1,7 @@
 // backend/routes/dados.js
 const router = require('express').Router();
 const { one, all, run } = require('../db/index');
-const { autenticar, adminOuOperador, soAdmin, suporteMotorista } = require('../middleware/auth');
+const { autenticar, adminOuOperador, soAdmin, suporteMotorista, auditar } = require('../middleware/auth');
 const { prepararMotorista } = require('../lib/apresentacao');
 const val = require('../lib/validacao');
 const { exigir, pode } = require('../lib/permissoes');
@@ -286,9 +286,25 @@ router.get('/feedbacks', autenticar, async (req, res) => {
     if (status) { params.push(status); conds.push(`f.status = $${params.length}`); }
     if (tipo)   { params.push(tipo);   conds.push(`f.tipo   = $${params.length}`); }
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
+
+    // O nome de quem abriu e de quem resolveu é informação INTERNA: serve
+    // para a equipe saber de quem foi a decisão. O motorista vê o próprio
+    // feedback sem esses nomes — ele não precisa saber qual pessoa do
+    // escritório mexeu no registro dele.
+    const ehMotorista = req.user.perfil === 'motorista';
+    const colunasEquipe = ehMotorista
+      ? ''
+      : ', ua.nome AS criado_por_nome, ur.nome AS resolvido_por_nome';
+    const juncoesEquipe = ehMotorista
+      ? ''
+      : `LEFT JOIN usuarios ua ON ua.id = f.criado_por
+         LEFT JOIN usuarios ur ON ur.id = f.resolvido_por`;
+
     const dados = await all(
-      `SELECT f.*, f.criado_em::text, m.nome as motorista_nome
-       FROM feedbacks f LEFT JOIN motoristas m ON m.id = f.id_motorista
+      `SELECT f.*, f.criado_em::text, m.nome as motorista_nome${colunasEquipe}
+       FROM feedbacks f
+       LEFT JOIN motoristas m ON m.id = f.id_motorista
+       ${juncoesEquipe}
        ${where} ORDER BY f.criado_em DESC`,
       params
     );
@@ -307,9 +323,14 @@ router.post('/feedbacks', autenticar, async (req, res) => {
     if (mensagem.length < 10) return res.status(400).json({ erro: 'Mensagem muito curta.' });
     const setoresValidos = ['operacao', 'captacao', 'financeiro'];
     const setorFinal = setoresValidos.includes(setor) ? setor : 'operacao';
+    // Quem DIGITOU. Nulo quando é o próprio motorista, que já está
+    // identificado por `id_motorista` — `usuarios` e `motoristas` são tabelas
+    // diferentes e a coluna referencia `usuarios`.
+    const criado_por = req.user.perfil === 'motorista' ? null : req.user.id;
     const f = await one(
-      'INSERT INTO feedbacks (id_motorista, tipo, mensagem, setor) VALUES ($1,$2,$3,$4) RETURNING *, criado_em::text',
-      [id_motorista, tipo, mensagem.trim(), setorFinal]
+      `INSERT INTO feedbacks (id_motorista, tipo, mensagem, setor, criado_por)
+       VALUES ($1,$2,$3,$4,$5) RETURNING *, criado_em::text`,
+      [id_motorista, tipo, mensagem.trim(), setorFinal, criado_por]
     );
     res.status(201).json(f);
   } catch (e) {
@@ -317,12 +338,62 @@ router.post('/feedbacks', autenticar, async (req, res) => {
   }
 });
 
+const STATUS_FEEDBACK = ['aberto', 'em_analise', 'resolvido'];
+
+/**
+ * Mudar o status de um feedback.
+ *
+ * Três coisas que faltavam aqui:
+ *
+ * 1. VALIDAÇÃO. `req.body.status` ia cru para o SQL e `req.params.id`
+ *    tampouco era conferido — quem barrava era o CHECK do Postgres, e o erro
+ *    voltava como 500 com a mensagem do banco vazando para o cliente.
+ *
+ * 2. SEGREGAÇÃO. Não havia leitura do registro antes do UPDATE, então quem
+ *    abria um feedback podia fechá-lo no segundo seguinte. Resolver é a
+ *    decisão que encerra o assunto; ela precisa de outra pessoa. Analisar e
+ *    responder continuam liberados para o autor — o que se quer evitar é o
+ *    fecho sem ninguém olhar, não o tratamento.
+ *
+ * 3. RASTRO. Nenhuma chamada a `auditar` neste arquivo. Agora a mudança de
+ *    status registra origem → destino, como `indicacao_status` já faz.
+ */
 router.patch('/feedbacks/:id/status', autenticar, suporteMotorista, async (req, res) => {
   try {
-    const f = await one('UPDATE feedbacks SET status=$1 WHERE id=$2 RETURNING *', [req.body.status, req.params.id]);
-    if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+    const { status } = req.body;
+    if (!STATUS_FEEDBACK.includes(status)) return res.status(400).json({ erro: 'Status inválido.' });
+
+    const atual = await one('SELECT status, criado_por FROM feedbacks WHERE id = $1', [req.params.id]);
+    if (!atual) return res.status(404).json({ erro: 'Não encontrado.' });
+
+    if (status === 'resolvido' && atual.criado_por && atual.criado_por === req.user.id) {
+      return res.status(403).json({
+        erro: 'Quem abriu o feedback não pode marcá-lo como resolvido. Peça a outra pessoa da equipe.',
+      });
+    }
+
+    const f = await one(
+      `UPDATE feedbacks SET
+         status=$1,
+         resolvido_por=CASE WHEN $1='resolvido' THEN $2 ELSE NULL END,
+         resolvido_em =CASE WHEN $1='resolvido' THEN NOW() ELSE NULL END
+       WHERE id=$3 RETURNING *`,
+      [status, req.user.id, req.params.id]
+    );
+
+    await auditar(req, 'feedback_status', {
+      alvo_tipo: 'feedback',
+      alvo_id: f.id,
+      detalhe: `${atual.status} → ${status}`,
+    });
+
     res.json(f);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) {
+    console.error('PATCH /feedbacks/:id/status:', e.message);
+    res.status(500).json({ erro: 'Não consegui mudar o status do feedback.' });
+  }
 });
 
 router.patch('/feedbacks/:id/resposta', autenticar, suporteMotorista, async (req, res) => {

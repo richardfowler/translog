@@ -117,6 +117,18 @@ export function Feedbacks() {
                   <Icone nome={(SETORES[f.setor] ?? SETORES.operacao).ic} tamanho={12} />{' '}
                   {(SETORES[f.setor] ?? SETORES.operacao).txt}
                 </Tag>
+                {/* Quem abriu só aparece quando foi o escritório: feedback do
+                    motorista já traz o nome dele no cabeçalho do card. */}
+                {f.criado_por_nome && (
+                  <Tag>
+                    <Icone nome="pencil" tamanho={12} /> Aberto por {f.criado_por_nome}
+                  </Tag>
+                )}
+                {f.resolvido_por_nome && (
+                  <Tag cor="lima">
+                    <Icone nome="check" tamanho={12} /> Resolvido por {f.resolvido_por_nome}
+                  </Tag>
+                )}
               </div>
 
               {f.resposta && (
@@ -140,13 +152,27 @@ export function Feedbacks() {
                   <button type="button" className="btn ghost sm" onClick={() => setRespondendo(f)}>
                     <Icone nome="message-square" tamanho={15} /> {f.resposta ? 'Editar resposta' : 'Responder'}
                   </button>
-                  <button
-                    type="button"
-                    className="btn sm btn-aprovar"
-                    onClick={() => void mudarStatus(f.id, 'resolvido')}
-                  >
-                    <Icone nome="check" tamanho={15} /> Resolver
-                  </button>
+
+                  {/* Resolver é a decisão que encerra o assunto, e ela precisa
+                      de outra pessoa: quem abriu não fecha. Analisar e
+                      responder continuam aqui — o que se quer evitar é o
+                      fecho sem ninguém olhar, não o tratamento.
+
+                      Quem manda é o servidor (403 em PATCH .../status); isto
+                      aqui é só não oferecer um botão que vai ser recusado. */}
+                  {f.criado_por === usuario?.id ? (
+                    <span className="tag" title="Peça a outra pessoa da equipe para fechar.">
+                      <Icone nome="lock" tamanho={12} /> Você abriu — outra pessoa resolve
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn sm btn-aprovar"
+                      onClick={() => void mudarStatus(f.id, 'resolvido')}
+                    >
+                      <Icone nome="check" tamanho={15} /> Resolver
+                    </button>
+                  )}
                 </div>
               )}
             </div>
