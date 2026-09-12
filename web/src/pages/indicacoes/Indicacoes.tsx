@@ -62,6 +62,7 @@ export function Indicacoes() {
   const [liberando, setLiberando] = useState<Indicacao | null>(null);
   const [recusando, setRecusando] = useState<Indicacao | null>(null);
   const [mudandoValor, setMudandoValor] = useState<Indicacao | null>(null);
+  const [desfazendoRecusa, setDesfazendoRecusa] = useState<Indicacao | null>(null);
 
   const carregar = useCallback(async () => {
     setDados(null);
@@ -254,6 +255,17 @@ export function Indicacoes() {
                         </button>
                       </>
                     )}
+
+                    {/* Desfazer a recusa. A máquina de estados do servidor já
+                        aceitava `recusado → aprovado` (indicacoes.js, a única
+                        do sistema com transições declaradas), mas nenhum botão
+                        na tela chegava lá — recusar por engano era definitivo
+                        para quem só tinha a interface. */}
+                    {i.status === 'recusado' && (
+                      <button type="button" className="btn ghost sm" onClick={() => setDesfazendoRecusa(i)}>
+                        <Icone nome="refresh-cw" tamanho={15} /> Desfazer a recusa
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -282,6 +294,19 @@ export function Indicacoes() {
         texto="A regra é liberar só depois que o indicado recebe o primeiro fechamento. Liberar agora é uma exceção — ela fica registrada na auditoria."
         icone="alert-triangle"
         textoOk="Liberar mesmo assim"
+      />
+
+      <Confirmacao
+        aberto={desfazendoRecusa !== null}
+        aoFechar={() => setDesfazendoRecusa(null)}
+        aoConfirmar={() =>
+          desfazendoRecusa &&
+          void mudar(desfazendoRecusa.id, { status: 'aprovado' }, 'Recusa desfeita.')
+        }
+        titulo="Desfazer a recusa desta indicação?"
+        texto="Ela volta para “aprovada” e segue o fluxo normal: a bonificação é liberada quando o primeiro fechamento do indicado for pago. A mudança fica registrada na auditoria."
+        icone="refresh-cw"
+        textoOk="Desfazer a recusa"
       />
 
       <ModalRecusar

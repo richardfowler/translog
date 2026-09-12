@@ -310,7 +310,7 @@ function TreinamentosDoEscritorio() {
     return termo ? lista.filter((m) => casaBusca(m, termo)) : lista;
   }, [lista, buscaAtrasada]);
 
-  async function avaliar(id: string, status: 'aprovado' | 'reprovado', motivo?: string) {
+  async function avaliar(id: string, status: 'aprovado' | 'reprovado' | 'em_analise', motivo?: string) {
     try {
       const r = await cartoesApi.avaliarTreinoLogistic(id, status, motivo);
       toast('ok', r.mensagem);

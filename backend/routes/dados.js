@@ -628,23 +628,43 @@ router.post('/ocorrencias', autenticar, async (req, res) => {
 
 router.patch('/ocorrencias/:id/status', autenticar, exigir('ocorrencias'), async (req, res) => {
   try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Identificador inválido.' });
     if (!STATUS_OCOR.includes(req.body.status)) return res.status(400).json({ erro: 'Status inválido.' });
+
+    const atual = await one('SELECT status FROM ocorrencias WHERE id = $1', [req.params.id]);
+    if (!atual) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
+
     const o = await one(
       `UPDATE ocorrencias SET status=$1, atualizado_em=NOW() WHERE id=$2
        RETURNING *, data_ocorrencia::text, criado_em::text`,
       [req.body.status, req.params.id]
     );
-    if (!o) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
+
+    // Reabrir é um caso à parte no aviso: dar como resolvida por engano
+    // acontece, e o motorista precisa saber que o assunto voltou — senão ele
+    // recebeu "resolvida" ontem e ninguém mais fala nisso.
+    const reabrindo = atual.status === 'resolvida' && o.status !== 'resolvida';
     const avisos = {
-      em_analise: 'Sua ocorrência entrou em análise',
+      aberta:     reabrindo ? 'Sua ocorrência foi reaberta' : null,
+      em_analise: reabrindo ? 'Sua ocorrência foi reaberta e está em análise' : 'Sua ocorrência entrou em análise',
       resolvida:  'Sua ocorrência foi resolvida',
     };
     if (avisos[o.status]) {
       await notif.avisarMotorista(o.id_motorista, 'ocorrencia_' + o.status,
         avisos[o.status], null, 'ocorrencias');
     }
+
+    await auditar(req, 'ocorrencia_status', {
+      alvo_tipo: 'ocorrencia',
+      alvo_id: o.id,
+      detalhe: `${atual.status} → ${o.status}` + (reabrindo ? ' (reaberta)' : ''),
+    });
+
     res.json(o);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) {
+    console.error('PATCH /ocorrencias/:id/status:', e.message);
+    res.status(500).json({ erro: 'Não consegui mudar o status da ocorrência.' });
+  }
 });
 
 router.patch('/ocorrencias/:id/resposta', autenticar, exigir('ocorrencias'), async (req, res) => {

@@ -77,6 +77,12 @@ export function ModalMeuFechamento({
   }
 
   const podeAgir = f !== null && ['enviado', 'em_analise'].includes(f.status);
+
+  // Quem já conferiu pode voltar atrás enquanto o financeiro não aprovou.
+  // Antes, clicar em "Está tudo certo" por engano era definitivo: o motorista
+  // não podia mais contestar e ninguém conseguia devolver o fechamento para
+  // ele. "Está tudo certo" não reaparece aqui — ele já está feito.
+  const podeVoltarAtras = f !== null && f.status === 'conferido';
   const ehFirst = f?.operacao_tipo === 'first';
 
   return (
@@ -173,6 +179,15 @@ export function ModalMeuFechamento({
               </button>
               <button type="button" className="btn primario" onClick={() => setConfirmando(true)}>
                 <Icone nome="check" tamanho={15} /> Está tudo certo
+              </button>
+            </>
+          ) : podeVoltarAtras ? (
+            <>
+              <button type="button" className="btn ghost" onClick={aoFechar}>
+                Fechar
+              </button>
+              <button type="button" className="btn outline" onClick={() => setAjustando(true)}>
+                <Icone nome="scale" tamanho={15} /> Achei uma divergência depois
               </button>
             </>
           ) : (

@@ -819,8 +819,17 @@ router.post('/fechamentos/:id/contestar', autenticar, async (req, res) => {
     if (req.user.perfil !== 'motorista') return res.status(403).json({ erro: 'Apenas motoristas.' });
     const fech = await one('SELECT id, id_motorista, status FROM fechamentos WHERE id = $1', [req.params.id]);
     if (!fech || fech.id_motorista !== req.user.id) return res.status(404).json({ erro: 'Fechamento não encontrado.' });
-    if (!['enviado', 'em_analise'].includes(fech.status)) {
-      return res.status(400).json({ erro: 'Este fechamento não está mais aberto para contestação.' });
+    // `conferido` entra na lista: quem clica em "Está tudo certo" por engano
+    // ficava sem saída — não podia mais contestar, e nem o escritório
+    // conseguia devolver o fechamento para ele. A janela vai até a aprovação:
+    // depois que o financeiro aprovou, o caminho é falar com ele, porque aí
+    // já existe lançamento no Financeiro atrás desse número.
+    if (!['enviado', 'em_analise', 'conferido'].includes(fech.status)) {
+      return res.status(400).json({
+        erro: fech.status === 'aprovado' || fech.status === 'pago'
+          ? 'Este fechamento já foi aprovado pelo financeiro. Fale com a equipe para reabri-lo.'
+          : 'Este fechamento não está mais aberto para contestação.',
+      });
     }
 
     const ajustes = Array.isArray(req.body?.ajustes) ? req.body.ajustes : [];
@@ -1115,6 +1124,39 @@ router.patch('/fechamentos/:id/status', autenticar, exigir('fechamentos'), async
       return res.status(400).json({ erro: 'Envie o faturamento ao motorista antes de aprovar.' });
     }
 
+    // ── Desfazer uma aprovação ──────────────────────────────────────────
+    // Aprovar errado acontece, e até aqui não havia volta pela tela. O
+    // retrocesso passa a ser permitido, com duas travas.
+    const desfazendo = atual.status === 'aprovado' && status !== 'aprovado' && status !== 'pago';
+
+    // 1. Depois de PAGO não se volta. Marcar como pago dispara
+    //    `aoPagarFechamento`, que libera a bonificação de quem indicou o
+    //    motorista — dinheiro de terceiro, que este endpoint não tem como
+    //    retirar de volta. Quem precisar corrigir um pagamento faz pelo
+    //    lançamento no Financeiro, que é onde ele existe.
+    if (atual.status === 'pago' && status !== 'pago') {
+      return res.status(400).json({
+        erro: 'Fechamento já pago não pode voltar: o pagamento já liberou a bonificação de indicação. Corrija pelo lançamento no Financeiro.',
+      });
+    }
+
+    // 2. Aprovar criou um lançamento em `financeiro`. Voltar sem retirá-lo
+    //    deixaria o valor contado duas vezes na próxima aprovação. Só dá
+    //    para retirar enquanto ele continua `pendente`: se o financeiro já
+    //    mexeu nele, quem decide o que fazer é uma pessoa, não esta rota.
+    if (desfazendo) {
+      const lanc = await one(
+        'SELECT id, status FROM financeiro WHERE id_fechamento = $1',
+        [req.params.id]
+      );
+      if (lanc && lanc.status !== 'pendente') {
+        return res.status(400).json({
+          erro: `O lançamento deste fechamento no Financeiro já está "${lanc.status}". Ajuste-o por lá antes de reabrir o fechamento.`,
+        });
+      }
+      if (lanc) await run('DELETE FROM financeiro WHERE id = $1', [lanc.id]);
+    }
+
     const atualizado = await one(
       `UPDATE fechamentos SET
          status=$1, obs_admin=COALESCE($2,obs_admin),
@@ -1127,10 +1169,14 @@ router.patch('/fechamentos/:id/status', autenticar, exigir('fechamentos'), async
     );
 
     const avisos = {
-      em_analise: ['Seu fechamento entrou em análise', null],
-      aprovado:   ['Fechamento aprovado ✅', obs_admin || 'O valor entra no seu faturamento.'],
-      reprovado:  ['Fechamento reprovado ❌', obs_admin || 'Abra para ver o motivo.'],
-      pago:       ['Pagamento realizado 💰', obs_admin || 'O valor foi creditado conforme o calendário.'],
+      // Quando é desfazer, o motorista precisa saber que a aprovação caiu —
+      // senão ele viu "aprovado" ontem e hoje o valor sumiu sem explicação.
+      em_analise: desfazendo
+        ? ['Fechamento reaberto para análise', obs_admin || 'A aprovação foi desfeita pelo financeiro.']
+        : ['Seu fechamento entrou em análise', null],
+      aprovado:   ['Fechamento aprovado', obs_admin || 'O valor entra no seu faturamento.'],
+      reprovado:  ['Fechamento reprovado', obs_admin || 'Abra para ver o motivo.'],
+      pago:       ['Pagamento realizado', obs_admin || 'O valor foi creditado conforme o calendário.'],
     };
     if (avisos[status]) {
       await notif.avisarMotorista(atualizado.id_motorista, 'fechamento_' + status,
@@ -1155,6 +1201,15 @@ router.patch('/fechamentos/:id/status', autenticar, exigir('fechamentos'), async
     // pago dele, a bonificação de quem o trouxe fica liberada. É aqui que a
     // regra fecha: cadastro aprovado + rodou de verdade.
     if (status === 'pago') await indicacoes.aoPagarFechamento(atualizado.id);
+
+    // Aprovar e marcar como pago são as duas decisões de dinheiro do sistema,
+    // e nenhuma das duas entrava na trilha — só `criar`, `enviar`, `apagar` e
+    // `importar` eram auditados. Grava origem → destino, como a indicação.
+    await auditar(req, 'fechamento_status', {
+      alvo_tipo: 'fechamento',
+      alvo_id: atualizado.id,
+      detalhe: `${atual.status} → ${status}` + (desfazendo ? ' (desfez a aprovação)' : ''),
+    });
 
     res.json(atualizado);
   } catch (e) {

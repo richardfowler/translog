@@ -300,6 +300,21 @@ export function Ocorrencias() {
                     </button>
                   </div>
                 )}
+
+                {/* Dar como resolvida por engano acontece — e depois disso o
+                    bloco de ações sumia inteiro, sem caminho de volta pela
+                    tela. Reabrir avisa o motorista e fica na auditoria. */}
+                {!ehMotorista && o.status === 'resolvida' && (
+                  <div className="card-acoes">
+                    <button
+                      type="button"
+                      className="btn ghost sm"
+                      onClick={() => void mudarStatus(o.id, 'em_analise')}
+                    >
+                      <Icone nome="refresh-cw" tamanho={15} /> Reabrir
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })

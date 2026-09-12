@@ -39,7 +39,7 @@ export function ModalFaturamento({
   const toast = useToast();
   const [f, setF] = useState<FechamentoDetalhe | null>(null);
   const [erro, setErro] = useState('');
-  const [confirmando, setConfirmando] = useState<'apagar' | 'enviar' | null>(null);
+  const [confirmando, setConfirmando] = useState<'apagar' | 'enviar' | 'reabrir' | null>(null);
   const [recusando, setRecusando] = useState<AjusteFechamento | null>(null);
 
   const recarregar = useCallback(async () => {
@@ -282,6 +282,7 @@ export function ModalFaturamento({
             aoEnviar={() => setConfirmando('enviar')}
             aoAprovar={() => void mudarStatus('aprovado')}
             aoPagar={() => void mudarStatus('pago')}
+            aoReabrir={() => setConfirmando('reabrir')}
           />
         </div>
       </Modal>
@@ -295,6 +296,16 @@ export function ModalFaturamento({
         icone="trash-2"
         textoOk="Apagar"
         perigo
+      />
+
+      <Confirmacao
+        aberto={confirmando === 'reabrir'}
+        aoFechar={() => setConfirmando(null)}
+        aoConfirmar={() => void mudarStatus('em_analise')}
+        titulo="Reabrir este fechamento?"
+        texto="A aprovação é desfeita, o lançamento criado no Financeiro é retirado e o motorista é avisado. Se esse lançamento já tiver saído de “pendente”, o servidor recusa — nesse caso ajuste por lá primeiro."
+        icone="refresh-cw"
+        textoOk="Reabrir"
       />
 
       <Confirmacao
@@ -332,6 +343,7 @@ function AcoesFaturamento({
   aoEnviar,
   aoAprovar,
   aoPagar,
+  aoReabrir,
 }: {
   status: StatusFechamento | undefined;
   aoFechar: () => void;
@@ -339,6 +351,7 @@ function AcoesFaturamento({
   aoEnviar: () => void;
   aoAprovar: () => void;
   aoPagar: () => void;
+  aoReabrir: () => void;
 }) {
   if (status === 'rascunho') {
     return (
@@ -372,6 +385,15 @@ function AcoesFaturamento({
       <>
         <button type="button" className="btn ghost" onClick={aoFechar}>
           Fechar
+        </button>
+        {/* O caminho de volta. Aprovar errado acontecia e não tinha conserto
+            pela tela: o botão de aprovar sumia e só sobrava "marcar como
+            pago". Reabrir apaga o lançamento que a aprovação criou no
+            Financeiro — o servidor recusa se ele já tiver saído de
+            "pendente". Depois de PAGO não aparece: ali a bonificação de
+            indicação já foi liberada. */}
+        <button type="button" className="btn ghost" onClick={aoReabrir}>
+          <Icone nome="refresh-cw" tamanho={15} /> Reabrir para análise
         </button>
         <button type="button" className="btn primario" onClick={aoPagar}>
           <Icone nome="banknote" tamanho={15} /> Marcar como pago
