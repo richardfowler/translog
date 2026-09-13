@@ -1,4 +1,4 @@
-import { del, get, patch, post, query, type ParametrosQuery } from './http';
+import { del, get, patch, post, put, query, type ParametrosQuery } from './http';
 import type { Feedback, Ocorrencia, Rota, Veiculo } from '@/types/operacional';
 
 /** Veículos, rotas, feedbacks e ocorrências. Mesmos caminhos do api.js. */
@@ -10,6 +10,16 @@ export const listarVeiculos = (p?: ParametrosQuery) =>
 
 export const criarVeiculo = (corpo: Record<string, unknown>) =>
   post<Veiculo>('/veiculos', corpo);
+
+export const atualizarVeiculo = (id: string, corpo: Record<string, unknown>) =>
+  put<Veiculo>(`/veiculos/${id}`, corpo);
+
+/**
+ * `modo` diz o que aconteceu: `removido` apagou de vez; `arquivado` tirou das
+ * listas mas manteve o registro, porque o veículo já aparece em alguma rota.
+ */
+export const excluirVeiculo = (id: string) =>
+  del<{ ok: true; modo: 'removido' | 'arquivado' }>(`/veiculos/${id}`);
 
 // ── Rotas ──────────────────────────────────────────────────────────────────
 

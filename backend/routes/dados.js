@@ -87,40 +87,207 @@ router.get('/veiculos', autenticar, async (req, res) => {
   }
 });
 
+const TIPOS_VEICULO    = ['caminhao','carreta','bitruck','van','utilitario','outros'];
+const TIPOS_CARROCERIA = ['bau','sider','grade_baixa','frigorifico','graneleiro','porta_carro','outros'];
+
+// Quem pode mexer num veículo: o motorista dono dele, ou o escritório com a
+// permissão `veiculos`. A regra mora num lugar só porque cadastrar, editar e
+// excluir precisam concordar — se uma das três esquecesse de conferir o dono,
+// um motorista mexeria no veículo de outro trocando o id na URL.
+function podeMexerNoVeiculo(user, idMotorista) {
+  if (user.perfil === 'motorista') return user.id === idMotorista;
+  return pode(user.perfil, 'veiculos');
+}
+
+// Carroceria e ano valem igual no cadastro e na edição.
+function conferirDetalhesVeiculo(dados, corpo) {
+  if (corpo.tipo_carroceria && !TIPOS_CARROCERIA.includes(corpo.tipo_carroceria)) {
+    return 'Tipo de carroceria inválido.';
+  }
+  if (dados.ano && (dados.ano < 1970 || dados.ano > new Date().getFullYear() + 1)) {
+    return 'Ano do veículo fora do intervalo.';
+  }
+  return null;
+}
+
 router.post('/veiculos', autenticar, async (req, res) => {
   try {
-    const { id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria } = req.body;
-    if (req.user.perfil === 'motorista' && req.user.id !== id_motorista) {
+    // O motorista só cadastra para si. Mandar o próprio id é opcional; mandar o
+    // de outra pessoa é recusado, e não corrigido em silêncio.
+    const corpo = { ...req.body };
+    if (req.user.perfil === 'motorista') {
+      if (corpo.id_motorista && corpo.id_motorista !== req.user.id) {
+        return res.status(403).json({ erro: 'Acesso negado.' });
+      }
+      corpo.id_motorista = req.user.id;
+    }
+    if (!podeMexerNoVeiculo(req.user, corpo.id_motorista)) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    if (req.user.perfil !== 'motorista' && !['admin','operador','colaborador'].includes(req.user.perfil)) {
-      return res.status(403).json({ erro: 'Acesso negado.' });
-    }
-    const vv = val.validar(req.body, {
+    const vv = val.validar(corpo, {
       id_motorista: { obrigatorio: true, tipo: 'uuid' },
       placa:        { obrigatorio: true, tipo: 'placa' },
       modelo:       { obrigatorio: true, tipo: 'texto', max: 80, min: 2 },
       ano:          { tipo: 'inteiro' },
     });
     if (!vv.ok) return res.status(400).json({ erro: vv.mensagem, campos: vv.erros });
-    if (!['caminhao','carreta','bitruck','van','utilitario','outros'].includes(tipo_veiculo)) {
+    if (!TIPOS_VEICULO.includes(corpo.tipo_veiculo)) {
       return res.status(400).json({ erro: 'Tipo de veículo inválido.' });
     }
-    if (vv.dados.ano && (vv.dados.ano < 1970 || vv.dados.ano > new Date().getFullYear() + 1)) {
-      return res.status(400).json({ erro: 'Ano do veículo fora do intervalo.' });
-    }
-    const placaLimpa = vv.dados.placa;
-    const existente = await one('SELECT id FROM veiculos WHERE placa = $1', [placaLimpa]);
-    if (existente) return res.status(409).json({ erro: 'Placa já cadastrada.' });
-    const v = await one(
-      `INSERT INTO veiculos (id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [id_motorista, placaLimpa, modelo.trim(), ano||null, tipo_veiculo, tipo_carroceria||null]
-    );
+    const problema = conferirDetalhesVeiculo(vv.dados, corpo);
+    if (problema) return res.status(400).json({ erro: problema });
+
+    // Antes, um id de motorista inexistente estourava a chave estrangeira e
+    // voltava 500 com a mensagem do Postgres.
+    const dono = await one('SELECT id FROM motoristas WHERE id = $1', [vv.dados.id_motorista]);
+    if (!dono) return res.status(400).json({ erro: 'Motorista não encontrado.' });
+
+    const existente = await one('SELECT id, ativo FROM veiculos WHERE placa = $1', [vv.dados.placa]);
+    if (existente?.ativo) return res.status(409).json({ erro: 'Placa já cadastrada.' });
+
+    const valores = [
+      vv.dados.id_motorista, vv.dados.placa, vv.dados.modelo, vv.dados.ano || null,
+      corpo.tipo_veiculo, corpo.tipo_carroceria || null,
+    ];
+    // A placa pode pertencer a um veículo ARQUIVADO — excluído depois de já ter
+    // rodado rota (ver DELETE abaixo). A linha continua existindo pelo
+    // histórico, e a placa é única no banco. Cadastrar de novo reaproveita a
+    // linha, em vez de a placa ficar bloqueada para sempre.
+    const v = existente
+      ? await one(
+          `UPDATE veiculos SET id_motorista = $1, placa = $2, modelo = $3, ano = $4,
+                  tipo_veiculo = $5, tipo_carroceria = $6, ativo = true
+            WHERE id = $7 RETURNING *`,
+          [...valores, existente.id]
+        )
+      : await one(
+          `INSERT INTO veiculos (id_motorista, placa, modelo, ano, tipo_veiculo, tipo_carroceria)
+           VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+          valores
+        );
+    await auditar(req, existente ? 'veiculo_reativado' : 'veiculo_criado', {
+      alvo_tipo: 'veiculo', alvo_id: v.id, detalhe: v.placa,
+    });
     res.status(201).json(v);
   } catch (e) {
     console.error('POST /veiculos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: 'Não foi possível cadastrar o veículo.' });
+  }
+});
+
+router.put('/veiculos/:id', autenticar, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+    const atual = await one('SELECT * FROM veiculos WHERE id = $1 AND ativo = true', [id]);
+    if (!atual) return res.status(404).json({ erro: 'Veículo não encontrado.' });
+    if (!podeMexerNoVeiculo(req.user, atual.id_motorista)) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
+
+    // Lista fechada, como no PUT de motorista. Trocar o dono do veículo é
+    // decisão do escritório: vindo do motorista, o campo nem é lido.
+    const permitidos = ['placa', 'modelo', 'ano', 'tipo_veiculo', 'tipo_carroceria'];
+    if (req.user.perfil !== 'motorista') permitidos.push('id_motorista');
+    const corpo = Object.fromEntries(
+      permitidos.filter((c) => req.body[c] !== undefined).map((c) => [c, req.body[c]])
+    );
+    if (!Object.keys(corpo).length) return res.status(400).json({ erro: 'Nada para atualizar.' });
+
+    const REGRAS = {
+      id_motorista: { tipo: 'uuid' },
+      placa:        { tipo: 'placa' },
+      modelo:       { tipo: 'texto', max: 80, min: 2 },
+      ano:          { tipo: 'inteiro' },
+    };
+    const vv = val.validar(corpo, Object.fromEntries(Object.entries(REGRAS).filter(([c]) => c in corpo)));
+    if (!vv.ok) return res.status(400).json({ erro: vv.mensagem, campos: vv.erros });
+
+    // Ano e carroceria podem ficar em branco; dono, placa, modelo e tipo não.
+    const OBRIGATORIOS = { id_motorista: 'O motorista', placa: 'A placa', modelo: 'O modelo' };
+    for (const [c, rotulo] of Object.entries(OBRIGATORIOS)) {
+      if (c in vv.dados && vv.dados[c] === null) return res.status(400).json({ erro: `${rotulo} não pode ficar em branco.` });
+    }
+    if ('tipo_veiculo' in corpo && !TIPOS_VEICULO.includes(corpo.tipo_veiculo)) {
+      return res.status(400).json({ erro: 'Tipo de veículo inválido.' });
+    }
+    const problema = conferirDetalhesVeiculo(vv.dados, corpo);
+    if (problema) return res.status(400).json({ erro: problema });
+
+    if (vv.dados.id_motorista && vv.dados.id_motorista !== atual.id_motorista) {
+      const dono = await one('SELECT id FROM motoristas WHERE id = $1', [vv.dados.id_motorista]);
+      if (!dono) return res.status(400).json({ erro: 'Motorista não encontrado.' });
+    }
+    if (vv.dados.placa && vv.dados.placa !== atual.placa) {
+      const outro = await one('SELECT id FROM veiculos WHERE placa = $1 AND id <> $2', [vv.dados.placa, id]);
+      if (outro) return res.status(409).json({ erro: 'Placa já cadastrada em outro veículo.' });
+    }
+
+    const valores = { ...vv.dados };
+    if ('tipo_veiculo' in corpo) valores.tipo_veiculo = corpo.tipo_veiculo;
+    if ('tipo_carroceria' in corpo) valores.tipo_carroceria = corpo.tipo_carroceria || null;
+
+    // Os nomes de coluna saem de `permitidos`, nunca da requisição.
+    const campos = [];
+    const vals = [];
+    for (const [c, valor] of Object.entries(valores)) {
+      vals.push(valor);
+      campos.push(`${c} = $${vals.length}`);
+    }
+    vals.push(id);
+    const v = await one(
+      `UPDATE veiculos SET ${campos.join(', ')} WHERE id = $${vals.length} RETURNING *`,
+      vals
+    );
+    await auditar(req, 'veiculo_editado', {
+      alvo_tipo: 'veiculo', alvo_id: id,
+      detalhe: v.placa !== atual.placa ? `${atual.placa} → ${v.placa}` : v.placa,
+    });
+    res.json(v);
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ erro: 'Placa já cadastrada em outro veículo.' });
+    console.error('PUT /veiculos:', e.message);
+    res.status(500).json({ erro: 'Não foi possível salvar o veículo.' });
+  }
+});
+
+// Veículo que já rodou rota não pode sumir do banco: `rotas.id_veiculo` aponta
+// para ele sem ON DELETE, e a viagem antiga perderia a placa que rodou. Nesse
+// caso ele é ARQUIVADO (ativo = false) — sai de todas as listas, que já filtram
+// por ativo, e o histórico continua íntegro. Sem rota, a linha é apagada de
+// verdade e a placa fica livre. A resposta diz qual dos dois aconteceu.
+router.delete('/veiculos/:id', autenticar, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+    const atual = await one('SELECT id, id_motorista, placa FROM veiculos WHERE id = $1 AND ativo = true', [id]);
+    if (!atual) return res.status(404).json({ erro: 'Veículo não encontrado.' });
+    if (!podeMexerNoVeiculo(req.user, atual.id_motorista)) {
+      return res.status(403).json({ erro: 'Acesso negado.' });
+    }
+
+    const usos = await one('SELECT COUNT(*)::int AS n FROM rotas WHERE id_veiculo = $1', [id]);
+    let modo = 'removido';
+    if (usos.n > 0) {
+      await run('UPDATE veiculos SET ativo = false WHERE id = $1', [id]);
+      modo = 'arquivado';
+    } else {
+      try {
+        await run('DELETE FROM veiculos WHERE id = $1', [id]);
+      } catch (e) {
+        // Uma rota lançada entre a contagem e o DELETE: arquiva em vez de falhar.
+        if (e.code !== '23503') throw e;
+        await run('UPDATE veiculos SET ativo = false WHERE id = $1', [id]);
+        modo = 'arquivado';
+      }
+    }
+    await auditar(req, 'veiculo_excluido', { alvo_tipo: 'veiculo', alvo_id: id, detalhe: `${atual.placa} (${modo})` });
+    res.json({ ok: true, modo });
+  } catch (e) {
+    console.error('DELETE /veiculos:', e.message);
+    res.status(500).json({ erro: 'Não foi possível excluir o veículo.' });
   }
 });
 

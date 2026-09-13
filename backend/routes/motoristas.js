@@ -198,7 +198,9 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
       [id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
-    const veiculos = await all('SELECT * FROM veiculos WHERE id_motorista = $1', [id]);
+    // Só os ativos. Veículo excluído depois de já ter rodado rota é arquivado
+    // (ativo = false) e não pode reaparecer na ficha como se ainda rodasse.
+    const veiculos = await all('SELECT * FROM veiculos WHERE id_motorista = $1 AND ativo = true', [id]);
     // Abrir a ficha de alguém é justamente o acesso que precisa ficar
     // registrado — é por aqui que CPF e CNH aparecem inteiros na tela.
     //

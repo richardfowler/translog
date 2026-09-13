@@ -1,32 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { CampoSelect, CampoTexto } from '@/components/ui/Campo';
+import { Icone } from '@/components/layout/Icone';
 import { Carregando, Tag, Vazio } from '@/components/ui/Estado';
-import { Modal } from '@/components/ui/Modal';
+import { ExcluirVeiculo } from '@/components/veiculos/ExcluirVeiculo';
+import { ModalVeiculo } from '@/components/veiculos/ModalVeiculo';
 import { useToast } from '@/contexts/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
-import * as motoristasApi from '@/services/motoristas';
 import * as operacionalApi from '@/services/operacional';
-import type { Motorista } from '@/types/motorista';
 import type { Veiculo } from '@/types/operacional';
-import { lVeiculo } from '@/utils/rotulos';
-import { Icone } from '@/components/layout/Icone';
+import { lCarroceria, lVeiculo } from '@/utils/rotulos';
 
 /**
- * Veículos. Tela simples: lista tudo e filtra no navegador por placa ou
- * modelo, exatamente como o `carregarVei()` fazia — o endpoint não recebe
- * termo de busca, então filtrar aqui mantém o mesmo comportamento sem inventar
- * um parâmetro que o backend não conhece.
+ * Veículos. Lista tudo e filtra no navegador por placa ou modelo, exatamente
+ * como o `carregarVei()` fazia — o endpoint não recebe termo de busca, então
+ * filtrar aqui mantém o mesmo comportamento sem inventar um parâmetro que o
+ * backend não conhece.
+ *
+ * Cada cartão edita e exclui. O formulário é o mesmo que o motorista usa nas
+ * Configurações dele (components/veiculos), com uma diferença de regra: aqui o
+ * escritório escolhe de quem é o veículo.
  */
-
-const TIPOS = [
-  { valor: 'caminhao', rotulo: 'Caminhão' },
-  { valor: 'carreta', rotulo: 'Carreta' },
-  { valor: 'bitruck', rotulo: 'Bitruck' },
-  { valor: 'van', rotulo: 'Van' },
-  { valor: 'utilitario', rotulo: 'Utilitário' },
-  { valor: 'outros', rotulo: 'Outros' },
-];
 
 export function Veiculos() {
   const toast = useToast();
@@ -37,6 +30,8 @@ export function Veiculos() {
   const buscaAtrasada = useDebounce(busca, 400);
 
   const [modalAberto, setModalAberto] = useState(false);
+  const [editando, setEditando] = useState<Veiculo | null>(null);
+  const [excluindo, setExcluindo] = useState<Veiculo | null>(null);
 
   const carregar = useCallback(async () => {
     setLista(null);
@@ -62,11 +57,21 @@ export function Veiculos() {
     );
   }, [lista, buscaAtrasada]);
 
+  function abrirCadastro() {
+    setEditando(null);
+    setModalAberto(true);
+  }
+
+  function abrirEdicao(v: Veiculo) {
+    setEditando(v);
+    setModalAberto(true);
+  }
+
   return (
     <section className="sec ativa">
       <div className="sec-header">
         <h2 className="titulo">Veículos</h2>
-        <button type="button" className="btn primario sm" onClick={() => setModalAberto(true)}>
+        <button type="button" className="btn primario sm" onClick={abrirCadastro}>
           + Novo
         </button>
       </div>
@@ -103,6 +108,20 @@ export function Veiculos() {
               </div>
               <div className="card-meta">
                 <Tag>{lVeiculo(v.tipo_veiculo)}</Tag>
+                {v.tipo_carroceria ? <Tag>{lCarroceria(v.tipo_carroceria)}</Tag> : null}
+              </div>
+              <div className="card-acoes">
+                <button type="button" className="btn ghost sm" onClick={() => abrirEdicao(v)}>
+                  <Icone nome="pencil" tamanho={15} /> Editar
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm btn-excluir"
+                  onClick={() => setExcluindo(v)}
+                  aria-label={`Excluir o veículo ${v.placa}`}
+                >
+                  <Icone nome="trash-2" tamanho={15} /> Excluir
+                </button>
               </div>
             </div>
           ))
@@ -111,159 +130,19 @@ export function Veiculos() {
 
       <ModalVeiculo
         aberto={modalAberto}
+        veiculo={editando}
         aoFechar={() => setModalAberto(false)}
-        aoSalvar={() => {
-          toast('ok', 'Veículo cadastrado!');
+        aoSalvar={(_, novo) => {
+          toast('ok', novo ? 'Veículo cadastrado!' : 'Veículo atualizado!');
           void carregar();
         }}
       />
-    </section>
-  );
-}
 
-// ── Modal de cadastro ──────────────────────────────────────────────────────
-
-function ModalVeiculo({
-  aberto,
-  aoFechar,
-  aoSalvar,
-}: {
-  aberto: boolean;
-  aoFechar: () => void;
-  aoSalvar: () => void;
-}) {
-  const [motoristas, setMotoristas] = useState<Motorista[] | null>(null);
-  const [idMotorista, setIdMotorista] = useState('');
-  const [placa, setPlaca] = useState('');
-  const [ano, setAno] = useState('');
-  const [modelo, setModelo] = useState('');
-  const [tipo, setTipo] = useState('caminhao');
-  const [erro, setErro] = useState('');
-  const [salvando, setSalvando] = useState(false);
-
-  // Só motoristas aprovados podem receber veículo, como no original.
-  useEffect(() => {
-    if (!aberto) return;
-    setErro('');
-    setPlaca('');
-    setAno('');
-    setModelo('');
-    setTipo('caminhao');
-
-    let vivo = true;
-    setMotoristas(null);
-    motoristasApi
-      .listar({ status: 'aprovado', limit: 500 })
-      .then((r) => {
-        if (!vivo) return;
-        setMotoristas(r.dados);
-        setIdMotorista(r.dados[0]?.id ?? '');
-      })
-      .catch(() => vivo && setMotoristas([]));
-    return () => {
-      vivo = false;
-    };
-  }, [aberto]);
-
-  async function salvar() {
-    setErro('');
-    setSalvando(true);
-    try {
-      await operacionalApi.criarVeiculo({
-        id_motorista: idMotorista,
-        placa: placa.toUpperCase(),
-        modelo: modelo.trim(),
-        ano: ano || undefined,
-        tipo_veiculo: tipo,
-      });
-      aoFechar();
-      aoSalvar();
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não consegui cadastrar o veículo.');
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  return (
-    <Modal
-      aberto={aberto}
-      aoFechar={aoFechar}
-      titulo={
-        <>
-          Novo <span>Veículo</span>
-        </>
-      }
-    >
-      <CampoSelect
-        id="mv-mot"
-        label="Motorista *"
-        value={idMotorista}
-        onChange={(e) => setIdMotorista(e.target.value)}
-      >
-        {motoristas === null ? (
-          <option>Carregando…</option>
-        ) : motoristas.length === 0 ? (
-          <option value="">Nenhum motorista aprovado</option>
-        ) : (
-          motoristas.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nome}
-            </option>
-          ))
-        )}
-      </CampoSelect>
-
-      <div className="grid-cnh">
-        <CampoTexto
-          id="mv-placa"
-          label="Placa *"
-          placeholder="ABC1D23"
-          maxLength={7}
-          value={placa}
-          onChange={(e) => setPlaca(e.target.value.toUpperCase())}
-        />
-        <CampoTexto
-          id="mv-ano"
-          label="Ano"
-          type="number"
-          min={1970}
-          max={2026}
-          value={ano}
-          onChange={(e) => setAno(e.target.value)}
-        />
-      </div>
-
-      <CampoTexto
-        id="mv-modelo"
-        label="Modelo *"
-        value={modelo}
-        onChange={(e) => setModelo(e.target.value)}
+      <ExcluirVeiculo
+        veiculo={excluindo}
+        aoFechar={() => setExcluindo(null)}
+        aoExcluir={() => void carregar()}
       />
-
-      <CampoSelect id="mv-tipo" label="Tipo *" value={tipo} onChange={(e) => setTipo(e.target.value)}>
-        {TIPOS.map((t) => (
-          <option key={t.valor} value={t.valor}>
-            {t.rotulo}
-          </option>
-        ))}
-      </CampoSelect>
-
-      {erro && <div className="alerta erro">{erro}</div>}
-
-      <div className="modal-acoes">
-        <button type="button" className="btn ghost" onClick={aoFechar}>
-          Cancelar
-        </button>
-        <button
-          type="button"
-          className="btn primario"
-          onClick={() => void salvar()}
-          disabled={salvando}
-        >
-          {salvando ? 'Salvando…' : 'Salvar'}
-        </button>
-      </div>
-    </Modal>
+    </section>
   );
 }

@@ -2,13 +2,16 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { CampoArea, CampoSelect, CampoTexto } from '@/components/ui/Campo';
 import { Tag } from '@/components/ui/Estado';
+import { ExcluirVeiculo } from '@/components/veiculos/ExcluirVeiculo';
+import { ModalVeiculo } from '@/components/veiculos/ModalVeiculo';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import * as cepApi from '@/services/cep';
 import * as motoristasApi from '@/services/motoristas';
 import * as operacionalApi from '@/services/operacional';
 import type { Veiculo } from '@/types/operacional';
 import { mascaraCep, mascaraTelefone } from '@/utils/mascaras';
-import { lVeiculo } from '@/utils/rotulos';
+import { lCarroceria, lVeiculo } from '@/utils/rotulos';
 import { validarCampo } from '@/utils/validadores';
 import { Bloco2fa, BlocoDispositivos } from './Seguranca';
 import { Icone } from '@/components/layout/Icone';
@@ -41,6 +44,7 @@ interface MotoristaComVeiculos {
 
 export function ConfigMotorista() {
   const { usuario } = useAuth();
+  const toast = useToast();
 
   const [cep, setCep] = useState('');
   const [cidade, setCidade] = useState('');
@@ -58,6 +62,8 @@ export function ConfigMotorista() {
   const [modelo, setModelo] = useState('');
   const [ano, setAno] = useState('');
   const [tipoVeiculo, setTipoVeiculo] = useState('utilitario');
+  const [editandoVeiculo, setEditandoVeiculo] = useState<Veiculo | null>(null);
+  const [excluindoVeiculo, setExcluindoVeiculo] = useState<Veiculo | null>(null);
 
   const [preferencia, setPreferencia] = useState('quinzenal');
 
@@ -106,6 +112,17 @@ export function ConfigMotorista() {
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // Depois de editar ou excluir um veículo, recarrega SÓ a lista de veículos.
+  // O `carregar()` completo repreencheria o formulário inteiro e apagaria o
+  // que a pessoa estivesse digitando nos outros blocos da tela.
+  const recarregarVeiculos = useCallback(async () => {
+    try {
+      setVeiculos(await operacionalApi.listarVeiculos());
+    } catch (e) {
+      toast('erro', e instanceof Error ? e.message : 'Não consegui atualizar a lista de veículos.');
+    }
+  }, [toast]);
 
   async function buscarCep() {
     const digitos = cep.replace(/\D/g, '');
@@ -325,7 +342,21 @@ export function ConfigMotorista() {
               </div>
               <div className="card-meta">
                 <Tag>{lVeiculo(v.tipo_veiculo)}</Tag>
+                {v.tipo_carroceria ? <Tag>{lCarroceria(v.tipo_carroceria)}</Tag> : null}
                 {v.ano ? <Tag>{v.ano}</Tag> : null}
+              </div>
+              <div className="card-acoes">
+                <button type="button" className="btn ghost sm" onClick={() => setEditandoVeiculo(v)}>
+                  <Icone nome="pencil" tamanho={15} /> Editar
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost sm btn-excluir"
+                  onClick={() => setExcluindoVeiculo(v)}
+                  aria-label={`Excluir o veículo ${v.placa}`}
+                >
+                  <Icone nome="trash-2" tamanho={15} /> Excluir
+                </button>
               </div>
             </div>
           ))
@@ -375,6 +406,27 @@ export function ConfigMotorista() {
         <button type="button" className="btn ghost sm" onClick={() => void adicionarVeiculo()}>
           + Adicionar veículo
         </button>
+
+        {/* O motorista edita e exclui só os próprios veículos: o formulário
+            trava o dono nele, e o servidor confere de novo em cada chamada. */}
+        {usuario && (
+          <ModalVeiculo
+            aberto={editandoVeiculo !== null}
+            veiculo={editandoVeiculo}
+            idMotoristaFixo={usuario.id}
+            tipoPadrao="utilitario"
+            aoFechar={() => setEditandoVeiculo(null)}
+            aoSalvar={() => {
+              toast('ok', 'Veículo atualizado!');
+              void recarregarVeiculos();
+            }}
+          />
+        )}
+        <ExcluirVeiculo
+          veiculo={excluindoVeiculo}
+          aoFechar={() => setExcluindoVeiculo(null)}
+          aoExcluir={() => void recarregarVeiculos()}
+        />
       </div>
 
       <div className="bloco">
