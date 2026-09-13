@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom';
+
 import { BuscaGlobal } from './BuscaGlobal';
 import { Icone } from './Icone';
 import { SinoNotificacoes } from './SinoNotificacoes';
@@ -52,6 +54,7 @@ function BotaoTema() {
 
 export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: TopbarProps) {
   const { usuario } = useAuth();
+  const navegar = useNavigate();
   const inicial = usuario?.nome?.[0]?.toUpperCase() ?? '';
 
   return (
@@ -69,19 +72,21 @@ export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: Topbar
         <Icone nome="menu" tamanho={20} />
       </button>
 
+      {/* O logo leva ao Dashboard, como o da sidebar. Antes ele abria o menu —
+          função que o botão ao lado já cumpre. */}
       <img
-        onClick={aoAlternarMenu}
+        onClick={() => navegar('/')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            aoAlternarMenu();
+            navegar('/');
           }
         }}
         role="button"
         tabIndex={0}
-        aria-label="Abrir menu"
+        aria-label="Imediato Nexway — ir para o Dashboard"
         src={LOGO}
-        alt="Logo"
+        alt=""
         className="topbar-logo"
       />
       <span className="topbar-titulo">{titulo}</span>

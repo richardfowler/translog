@@ -44,6 +44,24 @@
 
 .sidebar-logo-img { height: 30px; }
 
+/* O logo é um botão que leva ao Dashboard, sem cara de botão. A margem
+   negativa compensa o padding: a área de clique cresce, o logo não sai do
+   lugar. */
+.sidebar-logo-link {
+  display: inline-flex;
+  margin: -4px;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity var(--tr-rapida), transform var(--tr-rapida);
+}
+
+.sidebar-logo-link:hover { opacity: .85; }
+.sidebar-logo-link:active { transform: scale(.97); }
+.sidebar-logo-link:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
+
 .marca-bloco {
   display: flex;
   align-items: center;
