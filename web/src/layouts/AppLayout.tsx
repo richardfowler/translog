@@ -12,6 +12,7 @@ import { Tutorial } from '@/pages/tutorial/Tutorial';
 import { Exigir2fa } from '@/pages/Exigir2fa';
 import { AceitePrivacidade } from '@/pages/politica/AceitePrivacidade';
 import { Icone } from '@/components/layout/Icone';
+import { LimiteDeErro } from '@/components/LimiteDeErro';
 
 /**
  * A moldura de tudo que está logado: topbar, menu lateral, área de conteúdo e
@@ -42,7 +43,8 @@ export function AppLayout() {
     return () => clearTimeout(t);
   }, [usuario?.tutorial_visto]);
 
-  const titulo = itemPorCaminho(pathname)?.titulo ?? '';
+  // Todo caminho válido está em NAVEGACAO; o que não está é a página de 404.
+  const titulo = itemPorCaminho(pathname)?.titulo ?? 'Página não encontrada';
 
   // ── Portão da Política de Privacidade ───────────────────────────────
   // Vem ANTES do 2FA, na mesma ordem que o servidor usa: dar ciência é um
@@ -115,7 +117,11 @@ export function AppLayout() {
           </div>
         )}
 
-        <Outlet />
+        {/* Erro de renderização numa tela fica contido nela: o menu segue de
+            pé e a pessoa sai por ele. O `key` limpa o erro ao trocar de tela. */}
+        <LimiteDeErro key={pathname} embutida>
+          <Outlet />
+        </LimiteDeErro>
       </main>
 
       <BotaoFlutuante />

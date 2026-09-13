@@ -1,0 +1,268 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Telas de erro: página não encontrada (404), falha de tela e sistema fora
+   do ar (503).
+
+   Mesma família visual do login — cartão com canto chanfrado, fio verde na
+   diagonal, cantoneira — porque erro é justamente o momento em que a pessoa
+   precisa reconhecer que continua no sistema da Imediato Nexway, e não numa
+   página qualquer do navegador ou do provedor.
+
+   A superfície é escura nos DOIS temas, como o login e o aceite da política.
+   Por isso os tokens que mudam com o tema são fixados aqui dentro: sem isso o
+   texto secundário do tema claro cairia sobre o cartão escuro e reprovaria no
+   contraste.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.erro-palco {
+  --bg: #060B14;
+  --card: #0C1626;
+  --border: #1B2A3D;
+  --txt: #F5F7FA;
+  --txt-sec: #8FA0B5;
+  --txt-muted: #8FA0B5;
+  --verde-txt: #10B981;
+  --laranja-txt: #FCD34D;
+  --erro-verde: #10B981;
+  --erro-chanfro: 46px;
+
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  color: var(--txt);
+  /* Uma grade de mapa bem apagada e um brilho verde no alto. */
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(16, 185, 129, .10), transparent 70%),
+    linear-gradient(rgba(143, 160, 181, .045) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(143, 160, 181, .045) 1px, transparent 1px) 0 0 / 44px 44px,
+    var(--bg);
+}
+
+/* Dentro da moldura o menu e a topbar continuam de pé, então não há por que
+   cobrir a tela: o palco vira só o espaço da página. */
+.erro-palco.embutida {
+  min-height: calc(100dvh - 160px);
+  padding: 24px 0;
+  background: transparent;
+}
+
+/* ── Cartão ──────────────────────────────────────────────────────────── */
+
+.erro-cartao {
+  position: relative;
+  width: min(100%, 520px);
+  padding: 40px 36px 34px;
+  text-align: center;
+  background:
+    radial-gradient(120% 70% at 0% 0%, rgba(16, 185, 129, .09), transparent 60%),
+    var(--card);
+  border: 1px solid var(--border);
+  /* O chanfro do login, no canto oposto. */
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--erro-chanfro)) 0,
+    100% var(--erro-chanfro),
+    100% 100%,
+    0 100%
+  );
+  animation: erro-chegar .45s var(--ease-saida, ease-out) both;
+}
+
+/* O fio verde que corre exatamente sobre o corte. O gradiente vai do canto
+   recortado (0%) para dentro do cartão (100%); a linha fica logo depois dos
+   50%, do lado que sobrevive ao recorte. */
+.erro-canto {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: var(--erro-chanfro);
+  height: var(--erro-chanfro);
+  background: linear-gradient(
+    to bottom left,
+    transparent calc(50% - .5px),
+    var(--erro-verde) calc(50% - .5px),
+    var(--erro-verde) calc(50% + 1.5px),
+    transparent calc(50% + 1.5px)
+  );
+  pointer-events: none;
+}
+
+/* Cantoneira em L no canto de baixo, como as do login. */
+.erro-cartao::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 20px;
+  height: 20px;
+  border-left: 2px solid var(--erro-verde);
+  border-bottom: 2px solid var(--erro-verde);
+  opacity: .7;
+  pointer-events: none;
+}
+
+.erro-logo {
+  display: inline-flex;
+  margin: 0 auto 26px;
+  padding: 6px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity var(--tr-rapida, .14s);
+}
+
+.erro-logo img { display: block; width: auto; height: 30px; }
+.erro-logo:hover { opacity: .85; }
+.erro-logo:focus-visible { outline: 2px solid var(--erro-verde); outline-offset: 2px; }
+
+/* ── Número e desenho ────────────────────────────────────────────────── */
+
+.erro-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.erro-codigo {
+  font-family: var(--font-display);
+  font-size: clamp(72px, 18vw, 116px);
+  font-weight: 700;
+  line-height: .9;
+  letter-spacing: -.05em;
+  color: transparent;
+  background: linear-gradient(180deg, #F5F7FA 15%, #10B981 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.erro-icone {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  color: var(--erro-verde);
+  background: rgba(16, 185, 129, .10);
+  border: 1px solid rgba(16, 185, 129, .28);
+}
+
+.erro-rota { width: min(240px, 70%); height: auto; overflow: visible; }
+.erro-rota .inicio { fill: var(--erro-verde); }
+.erro-rota .feito {
+  fill: none;
+  stroke: var(--erro-verde);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.erro-rota .perdido {
+  fill: none;
+  stroke: var(--txt-sec);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 2 7;
+  opacity: .55;
+  animation: erro-andar 1.4s linear infinite;
+}
+.erro-rota .destino {
+  fill: none;
+  stroke: var(--txt-sec);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+  opacity: .6;
+}
+
+/* ── Texto ───────────────────────────────────────────────────────────── */
+
+.erro-sobretitulo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tr-caps, .09em);
+  text-transform: uppercase;
+  color: var(--erro-verde);
+}
+
+.erro-titulo {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 5vw, 28px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  color: var(--txt);
+}
+
+.erro-texto {
+  max-width: 40ch;
+  margin: 0 auto 18px;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--txt-sec);
+}
+
+.erro-detalhe {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 22px;
+}
+
+.erro-detalhe code {
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.erro-aviso { font-size: 13px; line-height: 1.5; color: var(--txt-sec); }
+
+/* ── Ações ───────────────────────────────────────────────────────────── */
+
+.erro-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.erro-palco .erro-acoes .btn { flex: 1 1 190px; justify-content: center; }
+
+/* O ghost do tema claro é texto escuro sobre fundo transparente — sumiria
+   sobre este cartão. Aqui ele é desenhado para a superfície escura. */
+.erro-palco .erro-acoes .btn.ghost {
+  color: var(--txt);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--border);
+}
+.erro-palco .erro-acoes .btn.ghost:hover { background: rgba(255, 255, 255, .08); }
+
+/* ── Movimento ───────────────────────────────────────────────────────── */
+
+@keyframes erro-chegar {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes erro-andar {
+  to { stroke-dashoffset: -18; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erro-cartao,
+  .erro-rota .perdido { animation: none; }
+}
+
+@media (max-width: 520px) {
+  .erro-cartao { --erro-chanfro: 34px; padding: 32px 22px 28px; }
+}

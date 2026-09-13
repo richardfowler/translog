@@ -33,6 +33,19 @@ export class ErroApi extends Error {
   }
 }
 
+/**
+ * Avisa o app inteiro de que o servidor está fora do ar.
+ *
+ * Por evento, e não por estado: quem descobre é esta camada, que não conhece
+ * React; quem reage é a raiz do app, que troca a tela inteira pela de
+ * indisponibilidade. Qualquer requisição de qualquer tela pode ser a primeira
+ * a perceber.
+ */
+export const EVENTO_INDISPONIVEL = 'translog:indisponivel';
+
+/** Marca "a resposta não era JSON" sem confundir com um corpo `{}` de verdade. */
+const SEM_JSON = Symbol('sem-json');
+
 type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
@@ -62,9 +75,19 @@ export async function req<T = unknown>(
   if (corpo) opts.body = JSON.stringify(corpo);
 
   const res = await fetch(BASE + caminho, opts);
-  const dados: Record<string, unknown> = await res.json().catch(() => ({}));
+  const bruto: unknown = await res.json().catch(() => SEM_JSON);
+  const dados = (bruto === SEM_JSON || bruto === null ? {} : bruto) as Record<string, unknown>;
 
   const mensagem = typeof dados.erro === 'string' ? dados.erro : undefined;
+
+  // Servidor fora do ar. Dois jeitos de chegar aqui: o nosso backend dizendo
+  // com todas as letras (`indisponivel`, quando sobe sem banco), ou o proxy do
+  // provedor respondendo no lugar dele — 502/503/504 com uma página HTML, sem
+  // JSON nenhum, que é o que acontece quando o processo nem está de pé.
+  if (dados.indisponivel === true || ([502, 503, 504].includes(res.status) && bruto === SEM_JSON)) {
+    window.dispatchEvent(new Event(EVENTO_INDISPONIVEL));
+    throw new ErroApi(mensagem || 'O sistema está temporariamente fora do ar.', res.status, dados);
+  }
 
   if (res.status === 401) {
     if (token && dados.sessao_invalida) {
