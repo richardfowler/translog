@@ -104,6 +104,21 @@ app.use('/api/auth/2fa',            limite(15, 30 * F));
 // varrer códigos e montar uma lista de motoristas da empresa.
 app.use('/api/indicacoes/validar',  limite(15, 20 * F, 'Muitas tentativas de código. Aguarde alguns minutos.'));
 
+// ── Banco fora do ar ──────────────────────────────────────
+// Enquanto o banco não responde, a API diz isso com todas as letras — 503 e
+// `indisponivel: true` — em vez de cada rota estourar um 500 diferente. É esse
+// sinal que a tela usa para mostrar "sistema temporariamente fora do ar" no
+// lugar de uma mensagem de erro qualquer. O /health passa, porque existe
+// justamente para responder se o banco já voltou.
+let bancoPronto = false;
+app.use('/api', (req, res, next) => {
+  if (bancoPronto || req.path === '/health') return next();
+  res.status(503).json({
+    erro: 'O sistema está temporariamente fora do ar. Tente de novo em alguns minutos.',
+    indisponivel: true,
+  });
+});
+
 // ── Rotas da API ──────────────────────────────────────────
 app.use('/api/auth',  require('./routes/auth'));
 app.use('/api',       require('./routes/motoristas'));
@@ -180,23 +195,87 @@ async function criarAdminInicial() {
 // ── Inicializar ───────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 
-(async () => {
-  try {
-    await initSchema();
-    await criarAdminInicial();
+// Falha de CONEXÃO não é o mesmo que falha de MIGRAÇÃO, e as duas pedem
+// reações opostas.
+//
+// Banco inacessível (suspenso pelo provedor, reiniciando, credencial trocada):
+// antes o processo morria, o Render marcava "Failed service" e quem abria o
+// sistema via a página genérica do provedor — sem marca e sem explicação.
+// Agora o servidor sobe mesmo assim, entrega o app com a tela de
+// indisponibilidade e tenta o banco de novo sozinho até ele voltar.
+//
+// Erro de SQL numa migração é outra história: é defeito de código e não se
+// resolve esperando. Nesse caso o processo continua morrendo, porque é isso
+// que faz o Render manter no ar a versão anterior em vez de publicar uma que
+// nunca vai funcionar.
+const CODIGOS_DE_REDE = new Set([
+  'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH',
+]);
 
-    app.listen(PORT, () => {
-      console.log(`\n🚚 TransLog – imediato nexway`);
-      console.log(`   http://localhost:${PORT}`);
-      console.log(`   PostgreSQL: ${process.env.DATABASE_URL ? 'conectado' : '⚠️ DATABASE_URL não definida!'}`);
-      // Diz qual frontend subiu. Sem isto, um deploy que esquece o
-      // `npm run build` serve o Vanilla calado e parece que nada mudou.
-      console.log(temBuildReact
-        ? '   Frontend: React (frontend/dist)\n'
-        : '   Frontend: ⚠️  Vanilla — frontend/dist não existe. Rode `npm run build` no deploy.\n');
-    });
+function ehFalhaDeConexao(e) {
+  if (!e) return false;
+  if (CODIGOS_DE_REDE.has(e.code)) return true;
+  const sqlstate = String(e.code || '');
+  // 08 = exceção de conexão · 28 = autenticação · 3D000 = banco não existe
+  // 53300 = conexões esgotadas · 57P01..57P03 = servidor desligando ou subindo
+  if (/^(08|28)/.test(sqlstate)) return true;
+  if (['3D000', '53300', '57P01', '57P02', '57P03'].includes(sqlstate)) return true;
+  // O driver `pg` não põe código nas falhas de tempo esgotado e de conexão
+  // derrubada no meio — só a mensagem as identifica.
+  return /connection|timeout/i.test(e.message || '');
+}
+
+async function prepararBanco() {
+  await initSchema();
+  await criarAdminInicial();
+  bancoPronto = true;
+}
+
+function falhaFatal(e) {
+  console.error('❌ Falha ao inicializar:', e.message);
+  process.exit(1);
+}
+
+// A espera cresce de 5 em 5 segundos até um minuto: insistir a cada segundo
+// não faz o banco voltar mais rápido, só enche o log.
+function tentarBancoDeNovo(tentativa) {
+  const espera = Math.min(60, 5 * tentativa) * 1000;
+  setTimeout(async () => {
+    try {
+      await prepararBanco();
+      console.log('✅ Banco respondeu — sistema liberado.');
+    } catch (e) {
+      if (!ehFalhaDeConexao(e)) return falhaFatal(e);
+      console.error(`⏳ Banco ainda inacessível (tentativa ${tentativa}): ${e.message}`);
+      tentarBancoDeNovo(tentativa + 1);
+    }
+  }, espera);
+}
+
+(async () => {
+  let esperandoBanco = false;
+  try {
+    await prepararBanco();
   } catch (e) {
-    console.error('❌ Falha ao inicializar:', e.message);
-    process.exit(1);
+    if (!ehFalhaDeConexao(e)) return falhaFatal(e);
+    esperandoBanco = true;
+    console.error(`❌ Banco inacessível: ${e.message}`);
+    console.error('   O app sobe mesmo assim, com a tela de indisponibilidade, e segue tentando.');
   }
+
+  app.listen(PORT, () => {
+    console.log(`\n🚚 TransLog – imediato nexway`);
+    console.log(`   http://localhost:${PORT}`);
+    console.log(`   PostgreSQL: ${
+      !process.env.DATABASE_URL ? '⚠️ DATABASE_URL não definida!'
+        : bancoPronto ? 'conectado'
+        : '⚠️ inacessível — tentando de novo'}`);
+    // Diz qual frontend subiu. Sem isto, um deploy que esquece o
+    // `npm run build` serve o Vanilla calado e parece que nada mudou.
+    console.log(temBuildReact
+      ? '   Frontend: React (frontend/dist)\n'
+      : '   Frontend: ⚠️  Vanilla — frontend/dist não existe. Rode `npm run build` no deploy.\n');
+  });
+
+  if (esperandoBanco) tentarBancoDeNovo(1);
 })();
