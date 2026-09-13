@@ -27,6 +27,19 @@ let atrasoMs = 0;
 app.get('/lento/:ms', (req, res) => { atrasoMs = Number(req.params.ms) || 0; res.json({ atrasoMs }); });
 app.use('/api', (_req, _res, next) => (atrasoMs ? setTimeout(next, atrasoMs) : next()));
 app.get('/perfil/:nome', (req, res) => { perfil = req.params.nome; res.json({ perfil }); });
+
+// Sistema fora do ar: toda a API responde o 503 com `indisponivel` que o
+// backend real dá quando sobe sem banco. /indisponivel/sim e /indisponivel/nao.
+let foraDoAr = false;
+app.get('/indisponivel/:estado', (req, res) => { foraDoAr = req.params.estado === 'sim'; res.json({ foraDoAr }); });
+app.use('/api', (_req, res, next) => (foraDoAr
+  ? res.status(503).json({ erro: 'O sistema está temporariamente fora do ar. Tente de novo em alguns minutos.', indisponivel: true })
+  : next()));
+
+// Quebra de propósito a tela Indique e Ganhe (resposta com formato errado),
+// para ver o limite de erro segurar a falha dentro da moldura.
+let quebrarTela = false;
+app.get('/quebrar-tela/:estado', (req, res) => { quebrarTela = req.params.estado === 'sim'; res.json({ quebrarTela }); });
 app.get('/cenario/:nome', (req, res) => {
   cenario = req.params.nome;
   res.json({ cenario });
@@ -37,7 +50,7 @@ app.get('/cenario/:nome', (req, res) => {
 const PERMISSOES_ADMIN = Object.fromEntries(['motoristas','veiculos','rotas','feedbacks',
   'ocorrencias','treinamentos','cartoes','operacoes','prospeccao','financeiro','fechamentos',
   'espelhos','tabela_valores','operacoes_valores','indicacoes','indicacoes_ver','usuarios',
-  'seguranca','configuracoes','integracoes','documentos_completos'].map(r => [r, true]));
+  'seguranca','configuracoes','integracoes','documentos_completos','motoristas_excluir'].map(r => [r, true]));
 const USUARIO = {
   id: 'mot-1',
   nome: 'Richard Benetti Fowler',
@@ -205,6 +218,57 @@ app.get('/api/motoristas', (_req, res) =>
     MOT(3, 'Joao Souza Junior', 'Ribeirao Preto - SP', 'aprovado', 'Last'),
     MOT(4, 'Beatriz Nogueira', 'Sorocaba - SP', 'pendente', 'First'),
   ] }));
+// Exclusão: os três primeiros têm histórico (o backend real devolve 409 com a
+// lista do que impede); o quarto, pendente, é cadastro limpo e sai.
+app.delete('/api/motoristas/:id', (req, res) => {
+  if (Number(req.params.id) <= 3) {
+    return res.status(409).json({
+      erro: 'Este motorista tem histórico que precisa ser guardado. Inative o cadastro em vez de excluir.',
+      impedimentos: [
+        { rotulo: 'rota(s) lançada(s)', quantidade: 14 },
+        { rotulo: 'fechamento(s)', quantidade: 3 },
+      ],
+      ja_inativo: false,
+    });
+  }
+  res.json({ ok: true });
+});
+app.put('/api/motoristas/:id', (req, res) => res.json({ id: req.params.id, ...req.body }));
+
+// Veículos em memória, para cadastrar, editar e excluir de verdade na tela.
+let VEICULOS = [
+  { id: 'v1', id_motorista: 'mot-1', motorista_nome: 'Richard Benetti Fowler', placa: 'ABC1D23',
+    modelo: 'Fiat Fiorino', ano: 2021, tipo_veiculo: 'utilitario', tipo_carroceria: 'bau', ativo: true },
+  { id: 'v2', id_motorista: 1, motorista_nome: 'Ana Paula Cosmo', placa: 'RXY2B34',
+    modelo: 'Renault Master', ano: 2019, tipo_veiculo: 'van', tipo_carroceria: null, ativo: true },
+  { id: 'v3', id_motorista: 2, motorista_nome: 'Igor Costa', placa: 'QXZ7C21',
+    modelo: 'Volvo FH 540', ano: 2022, tipo_veiculo: 'carreta', tipo_carroceria: 'sider', ativo: true },
+];
+let proximoVeiculo = 4;
+const doMotorista = () => VEICULOS.filter((v) => v.id_motorista === 'mot-1');
+app.get('/api/veiculos', (_req, res) => res.json(perfil === 'escritorio' ? VEICULOS : doMotorista()));
+app.post('/api/veiculos', (req, res) => {
+  const v = { id: 'v' + proximoVeiculo++, ativo: true, motorista_nome: null,
+    ...req.body, id_motorista: perfil === 'escritorio' ? req.body.id_motorista : 'mot-1' };
+  VEICULOS.push(v);
+  res.status(201).json(v);
+});
+app.put('/api/veiculos/:id', (req, res) => {
+  const v = VEICULOS.find((x) => x.id === req.params.id);
+  if (!v) return res.status(404).json({ erro: 'Veículo não encontrado.' });
+  Object.assign(v, req.body);
+  res.json(v);
+});
+// v2 "já rodou rota": o backend real arquiva em vez de apagar.
+app.delete('/api/veiculos/:id', (req, res) => {
+  VEICULOS = VEICULOS.filter((x) => x.id !== req.params.id);
+  res.json({ ok: true, modo: req.params.id === 'v2' ? 'arquivado' : 'removido' });
+});
+app.get('/api/motoristas/mot-1', (_req, res) => res.json({
+  ...USUARIO, cidade_base: 'Cascavel - PR', telefone: '(45) 99914-0001', cep: null, endereco: null,
+  preferencia_pagamento: 'quinzenal', tipo_motorista: 'regular', veiculos: doMotorista(),
+}));
+
 app.get('/api/config', (_req, res) => res.json({}));
 app.get('/api/auth/seguranca', (_req, res) => res.json({
   cripto: { ativa: true, algoritmo: 'aes-256-gcm', senhas: 'argon2id' },
@@ -294,7 +358,7 @@ app.get('/api/conteudo/:chave', (req, res) => {
    de Indique e Ganhe morria em `dados.indicacoes.length` e derrubava o resto
    da varredura junto. Mesma armadilha do /api/descontos, que responde
    { total, descontos }. Quem espera objeto precisa receber objeto. */
-app.get('/api/indicacoes/minhas', (_req, res) => res.json({
+app.get('/api/indicacoes/minhas', (_req, res) => quebrarTela ? res.json([]) : res.json({
   codigo: 'RICH-4482', valor_atual: 300, a_receber: 300, recebido: 0,
   em_andamento: 1, total: 2,
   indicacoes: [
