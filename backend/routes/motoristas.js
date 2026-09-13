@@ -1,6 +1,6 @@
 // backend/routes/motoristas.js
 const router = require('express').Router();
-const { one, all, run } = require('../db/index');
+const { pool, one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador, suporteMotorista, auditar, podeVerCompleto } = require('../middleware/auth');
 const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
@@ -359,6 +359,98 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
     console.error('PUT /motoristas error:', e.message);
     res.status(500).json({ erro: e.message });
   }
+});
+
+// DELETE /api/motoristas/:id
+//
+// O schema cobra caro por uma exclusão descuidada. Quase toda tabela ligada ao
+// motorista está com ON DELETE CASCADE — inclusive fechamentos, espelhos de
+// pagamento e descontos. Um DELETE simples apagaria em silêncio o histórico do
+// que foi pago a ele, que a empresa é obrigada a guardar.
+//
+// Por isso a regra: exclusão só de cadastro SEM histórico (duplicado, feito por
+// engano, quem nunca rodou). Quem já tem rota, pagamento ou ocorrência recebe
+// 409 com a lista do que impede, e a tela oferece inativar — que corta o acesso
+// na hora (o middleware trata `inativo` como conta desativada) e preserva tudo.
+//
+// O que vai junto, e pode ir: documentos, veículos, feedbacks, metas, perfil de
+// operação e progresso de treinamento — dados do cadastro, sem uso depois que a
+// pessoa sai da base.
+const HISTORICO_QUE_IMPEDE = [
+  { tabela: 'rotas',              coluna: 'id_motorista', rotulo: 'rota(s) lançada(s)' },
+  { tabela: 'fechamentos',        coluna: 'id_motorista', rotulo: 'fechamento(s)' },
+  { tabela: 'espelhos_pagamento', coluna: 'id_motorista', rotulo: 'espelho(s) de pagamento' },
+  { tabela: 'financeiro',         coluna: 'id_motorista', rotulo: 'lançamento(s) no financeiro' },
+  { tabela: 'descontos',          coluna: 'id_motorista', rotulo: 'desconto(s)' },
+  { tabela: 'operacao_diarias',   coluna: 'id_motorista', rotulo: 'diária(s) de operação' },
+  { tabela: 'ocorrencias',        coluna: 'id_motorista', rotulo: 'ocorrência(s)' },
+  { tabela: 'indicacoes',         coluna: 'id_indicador', rotulo: 'indicação(ões) feita(s)' },
+];
+
+router.delete('/motoristas/:id', autenticar, exigir('motoristas_excluir'), async (req, res) => {
+  const { id } = req.params;
+  if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
+
+  let nome = null;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // FOR UPDATE segura a linha até o fim: uma rota lançada para este
+    // motorista no meio da conferência espera, em vez de ser apagada junto.
+    const { rows: [m] } = await client.query(
+      'SELECT id, nome, status FROM motoristas WHERE id = $1 FOR UPDATE', [id]
+    );
+    if (!m) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ erro: 'Motorista não encontrado.' });
+    }
+    nome = m.nome;
+
+    // Os nomes de tabela vêm da constante acima, nunca da requisição.
+    const contagem = HISTORICO_QUE_IMPEDE
+      .map((h, i) => `(SELECT COUNT(*)::int FROM ${h.tabela} WHERE ${h.coluna} = $1) AS n${i}`)
+      .join(', ');
+    const { rows: [n] } = await client.query(`SELECT ${contagem}`, [id]);
+    const impedimentos = HISTORICO_QUE_IMPEDE
+      .map((h, i) => ({ rotulo: h.rotulo, quantidade: n[`n${i}`] }))
+      .filter((x) => x.quantidade > 0);
+
+    if (impedimentos.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        erro: 'Este motorista tem histórico que precisa ser guardado. Inative o cadastro em vez de excluir.',
+        impedimentos,
+        ja_inativo: m.status === 'inativo',
+      });
+    }
+
+    // Estas três guardam o dono como (dono_id, dono_tipo), sem chave
+    // estrangeira — o CASCADE não chega nelas. Sem limpar aqui, sobrariam
+    // notificações e aparelhos confiáveis de alguém que não existe mais.
+    for (const tabela of ['notificacoes', 'dispositivos_confiaveis', 'totp_recuperacao']) {
+      await client.query(`DELETE FROM ${tabela} WHERE dono_id = $1 AND dono_tipo = 'motorista'`, [id]);
+    }
+    await client.query('DELETE FROM motoristas WHERE id = $1', [id]);
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    // Chave estrangeira sem CASCADE que a lista acima não previu: recusa em vez
+    // de 500, e o log diz qual foi, para a lista ser completada.
+    if (e.code === '23503') {
+      console.error('DELETE /motoristas: vínculo não previsto —', e.detail || e.message);
+      return res.status(409).json({ erro: 'Este motorista tem registros ligados a ele. Inative o cadastro em vez de excluir.' });
+    }
+    console.error('DELETE /motoristas error:', e.message);
+    return res.status(500).json({ erro: 'Não foi possível excluir o motorista.' });
+  } finally {
+    client.release();
+  }
+
+  // Depois do COMMIT e fora da transação: a exclusão já aconteceu, e a
+  // auditoria é best-effort por desenho — não pode desfazer nem travar nada.
+  await auditar(req, 'motorista_excluido', { alvo_tipo: 'motorista', alvo_id: id, detalhe: nome });
+  res.json({ ok: true });
 });
 
 // PATCH /api/motoristas/:id/senha

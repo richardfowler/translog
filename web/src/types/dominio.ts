@@ -16,6 +16,7 @@ export type Perfil = 'admin' | 'operador' | 'colaborador' | 'motorista';
 
 export type Recurso =
   | 'motoristas'
+  | 'motoristas_excluir'
   | 'veiculos'
   | 'rotas'
   | 'feedbacks'

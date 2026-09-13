@@ -12,6 +12,11 @@ const PERFIS = ['admin', 'operador', 'colaborador', 'motorista'];
 const MATRIZ = {
   // ── Cadastro e operação do dia a dia ────────────────────
   motoristas:        ['admin', 'colaborador', 'operador'],
+  // Excluir fica separado de "mexer em motorista" porque não tem volta. O
+  // operador cadastra, edita, aprova e suspende — mas apagar um cadastro é de
+  // quem responde pela base. Mesmo com a permissão, o servidor recusa excluir
+  // quem já tem histórico de rota ou de pagamento (DELETE /motoristas/:id).
+  motoristas_excluir: ['admin', 'colaborador'],
   veiculos:          ['admin', 'colaborador', 'operador'],
   rotas:             ['admin', 'colaborador', 'operador'],
   feedbacks:         ['admin', 'colaborador', 'operador'],

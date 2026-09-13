@@ -1,4 +1,4 @@
-import { get, post, put, patch, query, type ParametrosQuery } from './http';
+import { del, get, post, put, patch, query, type ParametrosQuery } from './http';
 import type { Motorista, RespostaDashboard } from '@/types/motorista';
 import { getToken } from './armazenamento';
 
@@ -28,6 +28,13 @@ export const salvarDocumentos = (id: string, corpo: Record<string, unknown>) =>
 
 export const trocarSenha = (id: string, corpo: Record<string, unknown>) =>
   patch<{ mensagem?: string }>(`/motoristas/${id}/senha`, corpo);
+
+/**
+ * Exclui o cadastro de vez. O servidor recusa com 409 quem já tem histórico de
+ * rota ou de pagamento e manda em `dados.impedimentos` o que impede — a tela
+ * usa isso para oferecer a inativação no lugar.
+ */
+export const excluir = (id: string) => del<{ ok: true }>(`/motoristas/${id}`);
 
 export const dashboard = () => get<RespostaDashboard>('/rotas/dashboard');
 
