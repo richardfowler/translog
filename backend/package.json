@@ -1,0 +1,23 @@
+{
+  "name": "translog-backend",
+  "private": true,
+  "description": "API do TransLog. Na Vercel é o service \"backend\" (vercel.json). Na máquina, `npm start` na raiz continua subindo tudo, usando as dependências da raiz.",
+  "main": "server.js",
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@node-rs/argon2": "^2.2.0",
+    "@vercel/functions": "^3.9.7",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.2",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^7.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.12.0",
+    "pg": "^8.23.0",
+    "qrcode": "^1.5.4"
+  }
+}

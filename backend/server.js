@@ -65,7 +65,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type','Authorization'],
 }));
 
-app.use(express.json({ limit: '12mb' }));
+// 4,5 MB é o teto da Vercel para o corpo de uma requisição. Aceitar mais aqui
+// só faria o sistema se comportar diferente na máquina e em produção: o
+// arquivo passaria no teste local e voltaria 413 da plataforma no ar.
+app.use(express.json({ limit: '4.5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
@@ -136,6 +139,12 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+// ── API: rota inexistente ─────────────────────────────────
+// Responde JSON. Antes caía no curinga do frontend lá embaixo e devolvia o
+// index.html com status 200 — e na Vercel, onde o backend não carrega o build
+// do app, estouraria um 500 tentando mandar um arquivo que não está lá.
+app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }));
+
 // ── Frontend ──────────────────────────────────────────────
 // Durante a migração para React convivem dois frontends:
 //   frontend/dist  → o app React compilado pelo Vite (npm run build)
@@ -176,6 +185,17 @@ async function criarAdminInicial() {
   const total = await one('SELECT COUNT(*)::int as n FROM usuarios');
   if (total.n > 0) return;
 
+  // Banco vazio precisa de um primeiro admin, senão ninguém entra. Em
+  // desenvolvimento vale o padrão abaixo. Em PRODUÇÃO, não: a senha padrão está
+  // escrita neste arquivo, num repositório, e um banco novo no ar com ela é um
+  // admin aberto para quem ler o código. Sem ADMIN_EMAIL e ADMIN_SENHA
+  // definidas, nenhum admin é criado e o log diz por quê.
+  const producao = process.env.NODE_ENV === 'production';
+  if (producao && (!process.env.ADMIN_EMAIL || !process.env.ADMIN_SENHA)) {
+    console.error('⚠️  Banco sem usuários e ADMIN_EMAIL/ADMIN_SENHA não definidas — admin inicial NÃO foi criado.');
+    return;
+  }
+
   const nome  = process.env.ADMIN_NOME  || 'Admin';
   const email = process.env.ADMIN_EMAIL || 'admin@nexway.com';
   const senha = process.env.ADMIN_SENHA || 'Nexway@2025';
@@ -188,7 +208,8 @@ async function criarAdminInicial() {
 
   console.log('\n✅ Admin criado:');
   console.log(`   📧 Email: ${email}`);
-  console.log(`   🔑 Senha: ${senha}`);
+  // Log de plataforma fica guardado e é lido por quem tem acesso ao projeto.
+  if (!producao) console.log(`   🔑 Senha: ${senha}`);
   console.log('   ⚠️  Altere a senha após o primeiro acesso!\n');
 }
 
@@ -205,9 +226,9 @@ const PORT = process.env.PORT || 3000;
 // indisponibilidade e tenta o banco de novo sozinho até ele voltar.
 //
 // Erro de SQL numa migração é outra história: é defeito de código e não se
-// resolve esperando. Nesse caso o processo continua morrendo, porque é isso
-// que faz o Render manter no ar a versão anterior em vez de publicar uma que
-// nunca vai funcionar.
+// resolve esperando. Nesse caso o processo continua morrendo. Num servidor
+// contínuo isso impede a versão nova de entrar no ar; na Vercel a migração
+// roda na primeira requisição, não no deploy, e a saída é o Instant Rollback.
 const CODIGOS_DE_REDE = new Set([
   'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH',
 ]);
@@ -225,8 +246,36 @@ function ehFalhaDeConexao(e) {
   return /connection|timeout/i.test(e.message || '');
 }
 
+// O schema tem centenas de comandos. Num servidor contínuo isso roda uma vez
+// por boot; na Vercel, "boot" é cada instância nova, o que poria esse custo na
+// primeira requisição de muita gente. A impressão digital do schema.js fica
+// gravada em `config` depois de cada migração bem-sucedida: se o arquivo não
+// mudou desde então, pula direto.
+const VERSAO_SCHEMA = require('crypto')
+  .createHash('sha256')
+  .update(require('fs').readFileSync(path.join(__dirname, 'db/schema.js')))
+  .digest('hex')
+  .slice(0, 16);
+
+async function schemaEmDia() {
+  try {
+    const r = await one(`SELECT valor FROM config WHERE chave = 'schema_versao'`);
+    return r?.valor === VERSAO_SCHEMA;
+  } catch (e) {
+    if (e.code === '42P01') return false;   // banco novo: `config` ainda não existe
+    throw e;                                // falha de conexão: quem decide é o boot
+  }
+}
+
 async function prepararBanco() {
-  await initSchema();
+  if (!(await schemaEmDia())) {
+    await initSchema();
+    await run(
+      `INSERT INTO config (chave, valor) VALUES ('schema_versao', $1)
+       ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = NOW()`,
+      [VERSAO_SCHEMA]
+    );
+  }
   await criarAdminInicial();
   bancoPronto = true;
 }

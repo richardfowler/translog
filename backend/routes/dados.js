@@ -692,7 +692,7 @@ router.post('/frete-first/calcular', autenticar, async (req, res) => {
 const TIPOS_OCOR = ['atraso', 'avaria', 'acidente', 'carga', 'veiculo', 'via', 'cliente', 'roubo', 'outro'];
 const GRAVIDADES = ['baixa', 'media', 'alta'];
 const STATUS_OCOR = ['aberta', 'em_analise', 'resolvida'];
-const MAX_FOTO_OCOR = 7 * 1024 * 1024;   // ~5MB em base64
+const MAX_FOTO_OCOR = 4.2 * 1024 * 1024; // ~3MB em base64 — teto da Vercel é 4,5MB por requisição
 
 router.get('/ocorrencias', autenticar, async (req, res) => {
   try {
@@ -775,7 +775,7 @@ router.post('/ocorrencias', autenticar, async (req, res) => {
     }
     const texto = val.limpar(descricao || '', 4000);
     if (texto.length < 10) return res.status(400).json({ erro: 'Descreva o que aconteceu (pelo menos 10 caracteres).' });
-    if (foto && foto.length > MAX_FOTO_OCOR) return res.status(400).json({ erro: 'Foto muito grande (máx. ~5MB).' });
+    if (foto && foto.length > MAX_FOTO_OCOR) return res.status(400).json({ erro: 'Foto muito grande (máx. 3MB).' });
     if (id_rota && !val.validarUUID(id_rota)) return res.status(400).json({ erro: 'Rota inválida.' });
 
     // Motorista só anexa ocorrência às rotas dele.
