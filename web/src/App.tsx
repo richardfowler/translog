@@ -1,5 +1,7 @@
-import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 
+import { LimiteDeErro } from '@/components/LimiteDeErro';
 import { RotaProtegida } from '@/components/RotaProtegida';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
@@ -29,6 +31,8 @@ import { PoliticaValores } from '@/pages/conteudo/PoliticaValores';
 import { SobreEmpresa } from '@/pages/conteudo/SobreEmpresa';
 import { CadastroMotorista } from '@/pages/publicas/CadastroMotorista';
 import { Registro } from '@/pages/publicas/Registro';
+import { PaginaNaoEncontrada, TelaIndisponivel } from '@/pages/erro/TelaErro';
+import { EVENTO_INDISPONIVEL } from '@/services/http';
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -104,9 +108,12 @@ function Roteador() {
             />
           );
         })}
-        {/* Endereço que não existe volta para o Dashboard, que é o que o
-            sistema Vanilla fazia por não ter rotas: tudo caía na tela inicial. */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Endereço que não existe. Antes voltava calado para o Dashboard,
+            herança do Vanilla, que não tinha rotas — e quem seguia um link
+            quebrado caía no início sem entender por quê. Agora a tela diz o
+            que houve, mostra o endereço e oferece o caminho de volta. Fica
+            dentro da moldura: o menu continua de pé como outra saída. */}
+        <Route path="*" element={<PaginaNaoEncontrada />} />
       </Route>
     </Routes>
   );
@@ -122,14 +129,39 @@ function LoginOuConvite() {
   return params.get('token') ? <Registro /> : <Login />;
 }
 
+/**
+ * Troca o app inteiro pela tela de indisponibilidade quando a camada HTTP
+ * avisa que o servidor caiu. Fica acima de tudo, inclusive da sessão: sem
+ * servidor não há login nem tela que funcione, e mostrar o menu seria
+ * prometer o que não existe.
+ */
+function VigiaDisponibilidade({ children }: { children: ReactNode }) {
+  const [foraDoAr, setForaDoAr] = useState(false);
+
+  useEffect(() => {
+    const aoCair = () => setForaDoAr(true);
+    window.addEventListener(EVENTO_INDISPONIVEL, aoCair);
+    return () => window.removeEventListener(EVENTO_INDISPONIVEL, aoCair);
+  }, []);
+
+  if (foraDoAr) return <TelaIndisponivel />;
+  return <>{children}</>;
+}
+
 export function App() {
   return (
-    <BrowserRouter>
-      <ToastProvider>
-        <AuthProvider>
-          <Roteador />
-        </AuthProvider>
-      </ToastProvider>
-    </BrowserRouter>
+    // Último recurso: erro de renderização que escapou de todo o resto vira
+    // a tela de falha, e não uma página em branco.
+    <LimiteDeErro>
+      <VigiaDisponibilidade>
+        <BrowserRouter>
+          <ToastProvider>
+            <AuthProvider>
+              <Roteador />
+            </AuthProvider>
+          </ToastProvider>
+        </BrowserRouter>
+      </VigiaDisponibilidade>
+    </LimiteDeErro>
   );
 }

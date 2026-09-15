@@ -232,6 +232,12 @@ async function initSchema() {
   try {
     await client.query('BEGIN');
 
+    // Na Vercel várias instâncias sobem juntas depois de um deploy, e cada uma
+    // chamaria initSchema ao mesmo tempo. A trava faz a segunda esperar a
+    // primeira terminar — e aí tudo é IF NOT EXISTS e passa direto — em vez de
+    // duas transações disputando os mesmos ALTER TABLE.
+    await client.query('SELECT pg_advisory_xact_lock(7300110)');
+
     // Usuários do sistema (admins e operadores)
     await client.query(`
       CREATE TABLE IF NOT EXISTS usuarios (

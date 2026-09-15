@@ -65,7 +65,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type','Authorization'],
 }));
 
-app.use(express.json({ limit: '12mb' }));
+// 4,5 MB é o teto da Vercel para o corpo de uma requisição. Aceitar mais aqui
+// só faria o sistema se comportar diferente na máquina e em produção: o
+// arquivo passaria no teste local e voltaria 413 da plataforma no ar.
+app.use(express.json({ limit: '4.5mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
@@ -104,6 +107,21 @@ app.use('/api/auth/2fa',            limite(15, 30 * F));
 // varrer códigos e montar uma lista de motoristas da empresa.
 app.use('/api/indicacoes/validar',  limite(15, 20 * F, 'Muitas tentativas de código. Aguarde alguns minutos.'));
 
+// ── Banco fora do ar ──────────────────────────────────────
+// Enquanto o banco não responde, a API diz isso com todas as letras — 503 e
+// `indisponivel: true` — em vez de cada rota estourar um 500 diferente. É esse
+// sinal que a tela usa para mostrar "sistema temporariamente fora do ar" no
+// lugar de uma mensagem de erro qualquer. O /health passa, porque existe
+// justamente para responder se o banco já voltou.
+let bancoPronto = false;
+app.use('/api', (req, res, next) => {
+  if (bancoPronto || req.path === '/health') return next();
+  res.status(503).json({
+    erro: 'O sistema está temporariamente fora do ar. Tente de novo em alguns minutos.',
+    indisponivel: true,
+  });
+});
+
 // ── Rotas da API ──────────────────────────────────────────
 app.use('/api/auth',  require('./routes/auth'));
 app.use('/api',       require('./routes/motoristas'));
@@ -120,6 +138,12 @@ app.get('/api/health', async (req, res) => {
     res.status(503).json({ status: 'error', db: e.message });
   }
 });
+
+// ── API: rota inexistente ─────────────────────────────────
+// Responde JSON. Antes caía no curinga do frontend lá embaixo e devolvia o
+// index.html com status 200 — e na Vercel, onde o backend não carrega o build
+// do app, estouraria um 500 tentando mandar um arquivo que não está lá.
+app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }));
 
 // ── Frontend ──────────────────────────────────────────────
 // Durante a migração para React convivem dois frontends:
@@ -161,6 +185,17 @@ async function criarAdminInicial() {
   const total = await one('SELECT COUNT(*)::int as n FROM usuarios');
   if (total.n > 0) return;
 
+  // Banco vazio precisa de um primeiro admin, senão ninguém entra. Em
+  // desenvolvimento vale o padrão abaixo. Em PRODUÇÃO, não: a senha padrão está
+  // escrita neste arquivo, num repositório, e um banco novo no ar com ela é um
+  // admin aberto para quem ler o código. Sem ADMIN_EMAIL e ADMIN_SENHA
+  // definidas, nenhum admin é criado e o log diz por quê.
+  const producao = process.env.NODE_ENV === 'production';
+  if (producao && (!process.env.ADMIN_EMAIL || !process.env.ADMIN_SENHA)) {
+    console.error('⚠️  Banco sem usuários e ADMIN_EMAIL/ADMIN_SENHA não definidas — admin inicial NÃO foi criado.');
+    return;
+  }
+
   const nome  = process.env.ADMIN_NOME  || 'Admin';
   const email = process.env.ADMIN_EMAIL || 'admin@nexway.com';
   const senha = process.env.ADMIN_SENHA || 'Nexway@2025';
@@ -173,30 +208,123 @@ async function criarAdminInicial() {
 
   console.log('\n✅ Admin criado:');
   console.log(`   📧 Email: ${email}`);
-  console.log(`   🔑 Senha: ${senha}`);
+  // Log de plataforma fica guardado e é lido por quem tem acesso ao projeto.
+  if (!producao) console.log(`   🔑 Senha: ${senha}`);
   console.log('   ⚠️  Altere a senha após o primeiro acesso!\n');
 }
 
 // ── Inicializar ───────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
 
-(async () => {
-  try {
-    await initSchema();
-    await criarAdminInicial();
+// Falha de CONEXÃO não é o mesmo que falha de MIGRAÇÃO, e as duas pedem
+// reações opostas.
+//
+// Banco inacessível (suspenso pelo provedor, reiniciando, credencial trocada):
+// antes o processo morria, o Render marcava "Failed service" e quem abria o
+// sistema via a página genérica do provedor — sem marca e sem explicação.
+// Agora o servidor sobe mesmo assim, entrega o app com a tela de
+// indisponibilidade e tenta o banco de novo sozinho até ele voltar.
+//
+// Erro de SQL numa migração é outra história: é defeito de código e não se
+// resolve esperando. Nesse caso o processo continua morrendo. Num servidor
+// contínuo isso impede a versão nova de entrar no ar; na Vercel a migração
+// roda na primeira requisição, não no deploy, e a saída é o Instant Rollback.
+const CODIGOS_DE_REDE = new Set([
+  'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH',
+]);
 
-    app.listen(PORT, () => {
-      console.log(`\n🚚 TransLog – imediato nexway`);
-      console.log(`   http://localhost:${PORT}`);
-      console.log(`   PostgreSQL: ${process.env.DATABASE_URL ? 'conectado' : '⚠️ DATABASE_URL não definida!'}`);
-      // Diz qual frontend subiu. Sem isto, um deploy que esquece o
-      // `npm run build` serve o Vanilla calado e parece que nada mudou.
-      console.log(temBuildReact
-        ? '   Frontend: React (frontend/dist)\n'
-        : '   Frontend: ⚠️  Vanilla — frontend/dist não existe. Rode `npm run build` no deploy.\n');
-    });
+function ehFalhaDeConexao(e) {
+  if (!e) return false;
+  if (CODIGOS_DE_REDE.has(e.code)) return true;
+  const sqlstate = String(e.code || '');
+  // 08 = exceção de conexão · 28 = autenticação · 3D000 = banco não existe
+  // 53300 = conexões esgotadas · 57P01..57P03 = servidor desligando ou subindo
+  if (/^(08|28)/.test(sqlstate)) return true;
+  if (['3D000', '53300', '57P01', '57P02', '57P03'].includes(sqlstate)) return true;
+  // O driver `pg` não põe código nas falhas de tempo esgotado e de conexão
+  // derrubada no meio — só a mensagem as identifica.
+  return /connection|timeout/i.test(e.message || '');
+}
+
+// O schema tem centenas de comandos. Num servidor contínuo isso roda uma vez
+// por boot; na Vercel, "boot" é cada instância nova, o que poria esse custo na
+// primeira requisição de muita gente. A impressão digital do schema.js fica
+// gravada em `config` depois de cada migração bem-sucedida: se o arquivo não
+// mudou desde então, pula direto.
+const VERSAO_SCHEMA = require('crypto')
+  .createHash('sha256')
+  .update(require('fs').readFileSync(path.join(__dirname, 'db/schema.js')))
+  .digest('hex')
+  .slice(0, 16);
+
+async function schemaEmDia() {
+  try {
+    const r = await one(`SELECT valor FROM config WHERE chave = 'schema_versao'`);
+    return r?.valor === VERSAO_SCHEMA;
   } catch (e) {
-    console.error('❌ Falha ao inicializar:', e.message);
-    process.exit(1);
+    if (e.code === '42P01') return false;   // banco novo: `config` ainda não existe
+    throw e;                                // falha de conexão: quem decide é o boot
   }
+}
+
+async function prepararBanco() {
+  if (!(await schemaEmDia())) {
+    await initSchema();
+    await run(
+      `INSERT INTO config (chave, valor) VALUES ('schema_versao', $1)
+       ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor, atualizado_em = NOW()`,
+      [VERSAO_SCHEMA]
+    );
+  }
+  await criarAdminInicial();
+  bancoPronto = true;
+}
+
+function falhaFatal(e) {
+  console.error('❌ Falha ao inicializar:', e.message);
+  process.exit(1);
+}
+
+// A espera cresce de 5 em 5 segundos até um minuto: insistir a cada segundo
+// não faz o banco voltar mais rápido, só enche o log.
+function tentarBancoDeNovo(tentativa) {
+  const espera = Math.min(60, 5 * tentativa) * 1000;
+  setTimeout(async () => {
+    try {
+      await prepararBanco();
+      console.log('✅ Banco respondeu — sistema liberado.');
+    } catch (e) {
+      if (!ehFalhaDeConexao(e)) return falhaFatal(e);
+      console.error(`⏳ Banco ainda inacessível (tentativa ${tentativa}): ${e.message}`);
+      tentarBancoDeNovo(tentativa + 1);
+    }
+  }, espera);
+}
+
+(async () => {
+  let esperandoBanco = false;
+  try {
+    await prepararBanco();
+  } catch (e) {
+    if (!ehFalhaDeConexao(e)) return falhaFatal(e);
+    esperandoBanco = true;
+    console.error(`❌ Banco inacessível: ${e.message}`);
+    console.error('   O app sobe mesmo assim, com a tela de indisponibilidade, e segue tentando.');
+  }
+
+  app.listen(PORT, () => {
+    console.log(`\n🚚 TransLog – imediato nexway`);
+    console.log(`   http://localhost:${PORT}`);
+    console.log(`   PostgreSQL: ${
+      !process.env.DATABASE_URL ? '⚠️ DATABASE_URL não definida!'
+        : bancoPronto ? 'conectado'
+        : '⚠️ inacessível — tentando de novo'}`);
+    // Diz qual frontend subiu. Sem isto, um deploy que esquece o
+    // `npm run build` serve o Vanilla calado e parece que nada mudou.
+    console.log(temBuildReact
+      ? '   Frontend: React (frontend/dist)\n'
+      : '   Frontend: ⚠️  Vanilla — frontend/dist não existe. Rode `npm run build` no deploy.\n');
+  });
+
+  if (esperandoBanco) tentarBancoDeNovo(1);
 })();

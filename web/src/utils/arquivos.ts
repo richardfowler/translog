@@ -20,7 +20,11 @@
 const FOTO_LADO_MAX = 1600;
 const FOTO_QUALIDADE = 0.72;
 const MAX_ARQUIVO_BRUTO = 15 * 1024 * 1024; // antes de encolher
-const MAX_ARQUIVO_FINAL = 5 * 1024 * 1024; // o que o servidor aceita
+// O que o servidor aceita. Era 5 MB; na Vercel o corpo de uma requisição tem
+// teto de 4,5 MB, e um arquivo de 5 MB vira ~6,7 MB em base64. 3 MB de arquivo
+// dão ~4 MB de texto e cabem com folga. Foto nem chega perto (sai com ~250 KB
+// depois de encolher): o limite pesa de verdade é em PDF.
+const MAX_ARQUIVO_FINAL = 3 * 1024 * 1024;
 
 export function tamanhoDeDataUrl(dataUrl: string): number {
   const base64 = String(dataUrl).split(',')[1] || '';

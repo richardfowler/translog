@@ -5,12 +5,14 @@ import { SelosOperacao } from '@/components/SelosOperacao';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Paginacao } from '@/components/ui/Paginacao';
 import { Tabs } from '@/components/ui/Tabs';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import * as motoristasApi from '@/services/motoristas';
 import type { Motorista } from '@/types/motorista';
 import { alertaCnh, fCpf, fTel, lStatus } from '@/utils/rotulos';
 import { ConviteMotorista } from './ConviteMotorista';
+import { ExcluirMotorista } from './ExcluirMotorista';
 import { ModalMotorista } from './ModalMotorista';
 import { Icone } from '@/components/layout/Icone';
 
@@ -65,6 +67,7 @@ function TagsPendencias({ m }: { m: Motorista }) {
 
 export function Motoristas() {
   const toast = useToast();
+  const { pode } = useAuth();
   const [params, setParams] = useSearchParams();
 
   const status = params.get('status') ?? '';
@@ -84,6 +87,7 @@ export function Motoristas() {
 
   const [modalAberto, setModalAberto] = useState(false);
   const [idEditando, setIdEditando] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState<Motorista | null>(null);
 
   const carregar = useCallback(async () => {
     setLista(null);
@@ -275,6 +279,18 @@ export function Motoristas() {
                       <Icone nome="ban" tamanho={15} /> Suspender
                     </button>
                   )}
+                  {/* Só admin e colaborador. Esconder aqui é conveniência: quem
+                      recusa de verdade é o `exigir('motoristas_excluir')`. */}
+                  {pode('motoristas_excluir') && (
+                    <button
+                      type="button"
+                      className="btn ghost sm btn-excluir"
+                      onClick={() => setExcluindo(m)}
+                      aria-label={`Excluir o cadastro de ${m.nome}`}
+                    >
+                      <Icone nome="trash-2" tamanho={15} /> Excluir
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -294,6 +310,15 @@ export function Motoristas() {
         aoFechar={() => setModalAberto(false)}
         aoSalvar={() => void carregar()}
       />
+
+      {excluindo && (
+        <ExcluirMotorista
+          key={excluindo.id}
+          motorista={excluindo}
+          aoFechar={() => setExcluindo(null)}
+          aoConcluir={() => void carregar()}
+        />
+      )}
     </section>
   );
 }

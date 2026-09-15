@@ -25,7 +25,9 @@ async function contextoDoMotorista(idMotorista) {
   );
 }
 
-const MAX_ANEXO_CHARS = 7 * 1024 * 1024; // ~5MB de arquivo em base64
+// ~3MB de arquivo em base64 (3MB × 4/3 ≈ 4MB, mais o cabeçalho do data URL).
+// Era ~5MB, mas a Vercel recusa requisição acima de 4,5MB antes de chegar aqui.
+const MAX_ANEXO_CHARS = 4.2 * 1024 * 1024;
 
 function mesAtual() {
   const d = new Date();
@@ -650,7 +652,7 @@ router.post('/fechamentos/:id/itens', autenticar, exigir('fechamentos'), async (
     if (erro) return res.status(status).json({ erro });
 
     if (req.body.comprovante_pedagio && req.body.comprovante_pedagio.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Comprovante muito grande (máx. ~5MB).' });
+      return res.status(400).json({ erro: 'Comprovante muito grande (máx. 3MB).' });
     }
 
     const l = normalizarLinha(req.body);
@@ -949,7 +951,7 @@ router.post('/fechamentos/:id/anexos', autenticar, async (req, res) => {
       return res.status(400).json({ erro: 'Anexe um arquivo (imagem ou PDF).' });
     }
     if (arquivo.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Arquivo muito grande (máx. 5MB).' });
+      return res.status(400).json({ erro: 'Arquivo muito grande (máx. 3MB).' });
     }
     const tipo = TIPOS_ANEXO.includes(req.body?.tipo) ? req.body.tipo : 'outro';
     const descricao = val.limpar(req.body?.descricao || '', 300);
@@ -1291,7 +1293,7 @@ router.post('/descontos', autenticar, exigir('financeiro'), async (req, res) => 
     if (!isFinite(v) || v <= 0) return res.status(400).json({ erro: 'O valor precisa ser maior que zero.' });
     if (!val.validarData(data_ref)) return res.status(400).json({ erro: 'Informe a data de referência.' });
     if (comprovante && comprovante.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Comprovante muito grande (máx. ~5MB).' });
+      return res.status(400).json({ erro: 'Comprovante muito grande (máx. 3MB).' });
     }
     if (id_fechamento && !val.validarUUID(id_fechamento)) return res.status(400).json({ erro: 'Fechamento inválido.' });
 
@@ -1467,7 +1469,7 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
       return res.status(400).json({ erro: 'Motorista, título e arquivo são obrigatórios.' });
     }
     if (arquivo_pdf.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Arquivo muito grande (máx. ~5MB).' });
+      return res.status(400).json({ erro: 'Arquivo muito grande (máx. 3MB).' });
     }
     const tamanhoKb = Math.round((arquivo_pdf.length * 0.75) / 1024);
     const esp = await one(

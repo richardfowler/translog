@@ -1678,3 +1678,66 @@ button.slide-story-dot {
   .aceite-acoes { justify-content: stretch; }
   .aceite-acoes > * { flex: 1 1 auto; }
 }
+
+/* ══ Ações destrutivas ══════════════════════════════════════════════════
+   Excluir motorista e excluir veículo. */
+
+/* O "Excluir" do cartão é ghost como os vizinhos — não pode gritar mais que
+   "Editar", que é a ação comum —, mas o texto vermelho avisa de longe que
+   este não se desfaz. `--verm-txt` é o vermelho de texto medido nos dois
+   temas. */
+.btn.ghost.btn-excluir { color: var(--verm-txt); }
+.btn.ghost.btn-excluir:hover {
+  color: var(--verm-txt);
+  border-color: var(--verm-txt);
+  background: var(--verm-dim);
+}
+
+/* O que impede a exclusão. A janela de confirmação é centralizada, e lista
+   centralizada fica torta: o bloco centraliza, o texto dentro dele alinha à
+   esquerda.
+
+   O fundo é neutro de propósito. Com o rosado de `--verm-dim`, o número em
+   `--verm-txt` media 4,33:1 no tema claro — reprovado para texto de 14px.
+   Sobre `--surface` dá 4,76:1. O vermelho fica na borda, que não é texto. */
+.lista-impedimentos {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px auto 14px;
+  padding: 12px 16px;
+  text-align: left;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--verm-txt) 45%, transparent);
+  font-size: 14px;
+  color: var(--txt);
+}
+
+.lista-impedimentos strong { color: var(--verm-txt); font-variant-numeric: tabular-nums; }
+
+/* A marca de "entendo que não tem volta". A linha inteira é área de toque,
+   não só o quadradinho. */
+.confirma-marca {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 4px 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  color: var(--txt);
+  cursor: pointer;
+}
+
+.confirma-marca input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--verm-fundo);
+  cursor: pointer;
+}

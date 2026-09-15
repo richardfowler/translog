@@ -38,7 +38,20 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
           {/* O arquivo do logo já É o lockup completo, com a palavra
               "imediato nexway" desenhada dentro. Por isso o bloco abaixo diz
               "Nexway" e não repete a marca inteira em texto. */}
-          <img src={LOGO} alt="imediato nexway" className="sidebar-logo-img" />
+          {/* O logo leva ao Dashboard. É a convenção que quase todo sistema
+              segue, e a primeira coisa que as pessoas tentam antes de procurar
+              "Início" no menu. Botão de verdade, para funcionar no teclado. */}
+          <button
+            type="button"
+            className="sidebar-logo-link"
+            onClick={() => {
+              aoFechar();
+              navigate('/');
+            }}
+            aria-label="Imediato Nexway — ir para o Dashboard"
+          >
+            <img src={LOGO} alt="" className="sidebar-logo-img" />
+          </button>
 
           <button
             type="button"
