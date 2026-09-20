@@ -1,6 +1,12 @@
 node_modules/
 .env
 *.sqlite
+
+# Cópias do banco (scripts/backup-banco.js). Elas contêm dado pessoal de
+# motorista — CPF, telefone e CNH — e não entram no repositório de jeito
+# nenhum.
+backup/
+*.sql
 *.log
 .DS_Store
 Thumbs.db

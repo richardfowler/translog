@@ -7,6 +7,7 @@ const val = require('../lib/validacao');
 const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
 const { exigir } = require('../lib/permissoes');
 const notif = require('../lib/notificacoes');
+const midia = require('../lib/midia');
 const indicacoes = require('../lib/indicacoes');
 
 // Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
@@ -548,6 +549,10 @@ router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) =>
     }
     const { foto } = req.body;
     if (!foto) return res.status(400).json({ erro: 'Envie a foto da frente do cartão.' });
+    // Esta rota não tinha teto nenhum: o que chegasse ia direto para uma
+    // coluna TEXT. A tela encolhe a foto antes de subir, mas quem chama a API
+    // com o token na mão não passa pela tela.
+    if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do cartão' })) return;
     const m = await one(
       `UPDATE motoristas SET cartao_foto_frente=$1, cartao_confirmado_em=NOW(),
               cartao_foto_status='em_analise', cartao_foto_obs=NULL, cartao_foto_avaliado_em=NULL,
@@ -613,6 +618,7 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
     }
     const { foto } = req.body;
     if (!foto) return res.status(400).json({ erro: 'Envie a foto do treinamento.' });
+    if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do comprovante' })) return;
     const m = await one(
       `UPDATE motoristas SET foto_treinamento_logistic=$1, foto_treinamento_enviada_em=NOW(),
               treino_logistic_status='em_analise', treino_logistic_obs=NULL,

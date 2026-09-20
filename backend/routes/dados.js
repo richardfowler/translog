@@ -7,6 +7,7 @@ const val = require('../lib/validacao');
 const { exigir, pode } = require('../lib/permissoes');
 const frete = require('../lib/frete');
 const notif = require('../lib/notificacoes');
+const midia = require('../lib/midia');
 
 // O motorista consulta a tabela para conferir o próprio pagamento; quem edita
 // é só quem tem a permissão `tabela_valores`.
@@ -692,7 +693,6 @@ router.post('/frete-first/calcular', autenticar, async (req, res) => {
 const TIPOS_OCOR = ['atraso', 'avaria', 'acidente', 'carga', 'veiculo', 'via', 'cliente', 'roubo', 'outro'];
 const GRAVIDADES = ['baixa', 'media', 'alta'];
 const STATUS_OCOR = ['aberta', 'em_analise', 'resolvida'];
-const MAX_FOTO_OCOR = 4.2 * 1024 * 1024; // ~3MB em base64 — teto da Vercel é 4,5MB por requisição
 
 router.get('/ocorrencias', autenticar, async (req, res) => {
   try {
@@ -775,7 +775,7 @@ router.post('/ocorrencias', autenticar, async (req, res) => {
     }
     const texto = val.limpar(descricao || '', 4000);
     if (texto.length < 10) return res.status(400).json({ erro: 'Descreva o que aconteceu (pelo menos 10 caracteres).' });
-    if (foto && foto.length > MAX_FOTO_OCOR) return res.status(400).json({ erro: 'Foto muito grande (máx. 3MB).' });
+    if (foto && !midia.exigirMidia(res, foto, { rotulo: 'Foto' })) return;
     if (id_rota && !val.validarUUID(id_rota)) return res.status(400).json({ erro: 'Rota inválida.' });
 
     // Motorista só anexa ocorrência às rotas dele.

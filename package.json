@@ -13,6 +13,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "backup": "node scripts/backup-banco.js",
+    "restaurar": "node scripts/restaurar-banco.js",
+    "peso": "node scripts/peso-banco.js",
     "test:e2e": "node tests/e2e/login.mjs && node tests/e2e/layout.mjs && node tests/e2e/motoristas.mjs && node tests/e2e/operacional.mjs && node tests/e2e/cartoes-treino-indic.mjs && node tests/e2e/configuracoes.mjs && node tests/e2e/operacoes.mjs && node tests/e2e/financeiro.mjs && node tests/e2e/conteudo.mjs && node tests/e2e/publicas-tutorial.mjs"
   },
   "dependencies": {
