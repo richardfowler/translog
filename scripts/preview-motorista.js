@@ -347,7 +347,57 @@ app.get('/api/frete-first', (_req, res) => res.json({ tabelas: [], linhas: [] })
 // Endpoints que devolvem OBJETO e nao lista. O catch-all abaixo responde []
 // e as telas que fazem `resposta.campo.length` quebravam com ele.
 app.get('/api/descontos', (_req, res) => res.json({ total: 0, descontos: [] }));
-app.get('/api/espelhos', (_req, res) => res.json([]));
+// ── Espelhos e os pedidos deles ────────────────────────────────────────
+// Guardados em memória, para os dois lados da conversa poderem ser
+// percorridos: o motorista pede, o escritório atende ou recusa.
+let espelhos = [];
+let pedidosEspelho = [
+  { id: 'pe-1', id_motorista: 'mot-2', motorista_nome: 'Ana Paula Ribeiro', referencia: '2026-07',
+    observacao: 'Preciso para o financiamento do veículo.', status: 'pendente',
+    resposta: null, id_espelho: null, atendida_em: null,
+    criado_em: new Date(Date.now() - 2 * 86400e3).toISOString() },
+];
+app.get('/api/espelhos', (_req, res) => res.json(espelhos));
+app.post('/api/espelhos', (req, res) => {
+  const esp = {
+    id: 'esp-' + (espelhos.length + 1),
+    titulo: req.body?.titulo || 'Espelho',
+    id_motorista: req.body?.id_motorista || 'mot-1',
+    tamanho_kb: Math.round(String(req.body?.arquivo_pdf || '').length * 0.75 / 1024),
+    criado_em: new Date().toISOString(),
+  };
+  espelhos = [esp, ...espelhos];
+  res.status(201).json(esp);
+});
+app.get('/api/espelhos/solicitacoes', (_req, res) =>
+  res.json(perfil === 'escritorio' ? pedidosEspelho : pedidosEspelho.filter((p) => p.id_motorista === 'mot-1')));
+app.post('/api/espelhos/solicitacoes', (req, res) => {
+  const referencia = String(req.body?.referencia || '');
+  if (pedidosEspelho.some((p) => p.id_motorista === 'mot-1' && p.referencia === referencia && p.status === 'pendente')) {
+    return res.status(409).json({ erro: 'Você já pediu o espelho desse mês e ele ainda está aguardando resposta.' });
+  }
+  const pedido = {
+    id: 'pe-' + (pedidosEspelho.length + 1), id_motorista: 'mot-1',
+    motorista_nome: USUARIO.nome, referencia, observacao: req.body?.observacao || null,
+    status: 'pendente', resposta: null, id_espelho: null, atendida_em: null,
+    criado_em: new Date().toISOString(),
+  };
+  pedidosEspelho = [pedido, ...pedidosEspelho];
+  res.status(201).json(pedido);
+});
+app.patch('/api/espelhos/solicitacoes/:id', (req, res) => {
+  const pedido = pedidosEspelho.find((p) => p.id === req.params.id);
+  if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+  if (pedido.status !== 'pendente') return res.status(409).json({ erro: 'Este pedido já foi respondido.' });
+  if (req.body?.status === 'recusada' && !req.body?.resposta) {
+    return res.status(400).json({ erro: 'Diga o motivo da recusa — o motorista precisa saber o que fazer.' });
+  }
+  Object.assign(pedido, {
+    status: req.body?.status, resposta: req.body?.resposta || null,
+    id_espelho: req.body?.id_espelho || null, atendida_em: new Date().toISOString(),
+  });
+  res.json(pedido);
+});
 app.get('/api/fechamentos', (_req, res) => res.json([]));
 
 

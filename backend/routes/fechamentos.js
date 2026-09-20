@@ -1494,6 +1494,196 @@ router.delete('/espelhos/:id', autenticar, exigir('espelhos'), async (req, res) 
   }
 });
 
+// ══════════════════ PEDIDO DE ESPELHO ══════════════════
+//
+// O motorista pede o espelho de um mês; o financeiro atende (anexando o PDF
+// pelo caminho de sempre) ou recusa, dizendo por quê. Antes isso acontecia
+// por WhatsApp e não ficava registrado em lugar nenhum: ninguém sabia quantos
+// pedidos estavam abertos, nem há quanto tempo.
+
+/** "AAAA-MM", nunca no futuro e não antes de 2020 (o sistema não tem dado). */
+function referenciaValida(v) {
+  const s = String(v || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) return null;
+  if (s < '2020-01' || s > mesAtual()) return null;
+  return s;
+}
+
+const COLUNAS_SOLIC = `s.id, s.id_motorista, s.referencia, s.observacao, s.status,
+                       s.resposta, s.id_espelho, s.atendida_em::text, s.criado_em::text`;
+
+/** Pendências demais é sinal de engano, não de necessidade. */
+const MAX_PEDIDOS_ABERTOS = 6;
+
+// POST /api/espelhos/solicitacoes — só o motorista pede, e só para si
+router.post('/espelhos/solicitacoes', autenticar, async (req, res) => {
+  try {
+    if (req.user.perfil !== 'motorista') {
+      return res.status(403).json({ erro: 'Só o motorista pede o próprio espelho.' });
+    }
+
+    const referencia = referenciaValida(req.body?.referencia);
+    if (!referencia) {
+      return res.status(400).json({ erro: 'Informe um mês válido, de 2020 até o mês atual.' });
+    }
+
+    const abertos = await one(
+      `SELECT COUNT(*)::int AS n FROM solicitacoes_espelho
+        WHERE id_motorista = $1 AND status = 'pendente'`,
+      [req.user.id]
+    );
+    if ((abertos?.n || 0) >= MAX_PEDIDOS_ABERTOS) {
+      return res.status(400).json({
+        erro: `Você já tem ${abertos.n} pedidos aguardando resposta. Espere o financeiro responder antes de pedir outro.`,
+      });
+    }
+
+    const observacao = req.body?.observacao ? val.limpar(req.body.observacao, 400) : null;
+
+    let pedido;
+    try {
+      pedido = await one(
+        `INSERT INTO solicitacoes_espelho (id_motorista, referencia, observacao)
+         VALUES ($1,$2,$3)
+         RETURNING id, referencia, observacao, status, criado_em::text`,
+        [req.user.id, referencia, observacao]
+      );
+    } catch (e) {
+      // O índice parcial impede dois pedidos abertos do mesmo mês. Sem esta
+      // tradução, o motorista recebia um 500 com a mensagem do Postgres.
+      if (e.code === '23505') {
+        return res.status(409).json({ erro: 'Você já pediu o espelho desse mês e ele ainda está aguardando resposta.' });
+      }
+      throw e;
+    }
+
+    // Quem cuida do dinheiro precisa saber que há um pedido esperando.
+    const equipe = await all(
+      `SELECT id FROM usuarios WHERE ativo = true AND perfil = ANY($1::text[])`,
+      [['admin', 'colaborador']]
+    );
+    const motorista = await one('SELECT nome FROM motoristas WHERE id = $1', [req.user.id]);
+    for (const u of equipe) {
+      await notif.avisar({
+        dono_id: u.id, dono_tipo: 'usuario', tipo: 'espelho_solicitado',
+        titulo: `${motorista?.nome || 'Um motorista'} pediu o espelho de ${referencia}`,
+        mensagem: observacao || null,
+        secao: 'financeiro',
+      });
+    }
+
+    await auditar(req, 'espelho_solicitado', {
+      alvo_tipo: 'motorista', alvo_id: req.user.id, detalhe: referencia,
+    });
+
+    res.status(201).json(pedido);
+  } catch (e) {
+    console.error('POST /espelhos/solicitacoes:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/espelhos/solicitacoes — motorista: os seus; escritório: todos
+router.get('/espelhos/solicitacoes', autenticar, exigirLeituraDinheiro, async (req, res) => {
+  try {
+    const params = [];
+    const conds = [];
+
+    if (req.user.perfil === 'motorista') {
+      params.push(req.user.id);
+      conds.push(`s.id_motorista = $${params.length}`);
+    } else if (req.query.id_motorista) {
+      params.push(req.query.id_motorista);
+      conds.push(`s.id_motorista = $${params.length}`);
+    }
+    if (req.query.status) {
+      params.push(String(req.query.status));
+      conds.push(`s.status = $${params.length}`);
+    }
+
+    const lista = await all(
+      `SELECT ${COLUNAS_SOLIC}, m.nome AS motorista_nome
+         FROM solicitacoes_espelho s
+         JOIN motoristas m ON m.id = s.id_motorista
+        ${conds.length ? 'WHERE ' + conds.join(' AND ') : ''}
+        ORDER BY s.status = 'pendente' DESC, s.criado_em DESC
+        LIMIT 200`,
+      params
+    );
+    res.json(lista);
+  } catch (e) {
+    console.error('GET /espelhos/solicitacoes:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// PATCH /api/espelhos/solicitacoes/:id — o financeiro responde
+router.patch('/espelhos/solicitacoes/:id', autenticar, exigir('espelhos'), async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Pedido inválido.' });
+
+    const status = String(req.body?.status || '');
+    if (!['atendida', 'recusada'].includes(status)) {
+      return res.status(400).json({ erro: 'Responda com "atendida" ou "recusada".' });
+    }
+
+    const resposta = req.body?.resposta ? val.limpar(req.body.resposta, 400) : null;
+    if (status === 'recusada' && !resposta) {
+      return res.status(400).json({ erro: 'Diga o motivo da recusa — o motorista precisa saber o que fazer.' });
+    }
+
+    const pedido = await one('SELECT * FROM solicitacoes_espelho WHERE id = $1', [req.params.id]);
+    if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+    if (pedido.status !== 'pendente') {
+      return res.status(409).json({ erro: 'Este pedido já foi respondido.' });
+    }
+
+    // O espelho anexado, quando houver, tem de ser do MESMO motorista —
+    // senão um clique errado manda o pagamento de um para a tela de outro.
+    let idEspelho = null;
+    if (req.body?.id_espelho) {
+      if (!val.validarUUID(req.body.id_espelho)) {
+        return res.status(400).json({ erro: 'Espelho inválido.' });
+      }
+      const esp = await one('SELECT id, id_motorista FROM espelhos_pagamento WHERE id = $1', [req.body.id_espelho]);
+      if (!esp) return res.status(404).json({ erro: 'Espelho não encontrado.' });
+      if (esp.id_motorista !== pedido.id_motorista) {
+        return res.status(400).json({ erro: 'Esse espelho é de outro motorista.' });
+      }
+      idEspelho = esp.id;
+    }
+
+    const atualizado = await one(
+      `UPDATE solicitacoes_espelho
+          SET status = $2, resposta = $3, id_espelho = $4,
+              atendida_por = $5, atendida_em = NOW()
+        WHERE id = $1
+        RETURNING id, referencia, status, resposta, id_espelho, atendida_em::text`,
+      [pedido.id, status, resposta, idEspelho, req.user.id]
+    );
+
+    await notif.avisarMotorista(
+      pedido.id_motorista,
+      status === 'atendida' ? 'espelho_enviado' : 'espelho_recusado',
+      status === 'atendida'
+        ? `O espelho de ${pedido.referencia} está disponível`
+        : `O pedido do espelho de ${pedido.referencia} não foi atendido`,
+      resposta,
+      'faturamento'
+    );
+
+    await auditar(req, 'espelho_solicitacao_respondida', {
+      alvo_tipo: 'motorista', alvo_id: pedido.id_motorista,
+      detalhe: `${pedido.referencia} → ${status}`,
+    });
+
+    res.json(atualizado);
+  } catch (e) {
+    console.error('PATCH /espelhos/solicitacoes/:id:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
 // ══════════════════ CONTEÚDO EDITÁVEL (Treinamentos, Política de Valores, Sobre a Empresa) ══════════════════
 const CHAVES_CONTEUDO = ['treinamentos', 'sobre_empresa', 'politica_valores_last', 'politica_valores_first'];
 

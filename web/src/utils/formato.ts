@@ -16,6 +16,26 @@ export function fData(d: string | null | undefined): string {
   return dd && m && y ? `${dd}/${m}/${y}` : '–';
 }
 
+/**
+ * `mesPorExtenso('2026-08')` → "agosto de 2026".
+ *
+ * A competência viaja como "AAAA-MM" porque é assim que ela ordena e compara
+ * sem ambiguidade; para ler, ninguém diz "dois mil e vinte e seis traço oito".
+ * Montado por índice, e não por `Date`: "2026-08" virando Date é dia 1º em
+ * UTC, que no Brasil volta como julho.
+ */
+const MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
+export function mesPorExtenso(ref: string | null | undefined): string {
+  const s = String(ref ?? '');
+  if (!/^\d{4}-\d{2}$/.test(s)) return s || '–';
+  const [ano, mes] = s.split('-');
+  return `${MESES[Number(mes) - 1] ?? mes} de ${ano}`;
+}
+
 /** `fDataH` do original: data e hora no formato brasileiro. */
 export function fDataHora(d: string | null | undefined): string {
   if (!d) return '–';

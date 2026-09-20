@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Badge, Tag, Vazio } from '@/components/ui/Estado';
 import { Icone } from '@/components/layout/Icone';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import * as fin from '@/services/financeiro';
 import type { Desconto, FechamentoDoMotorista } from '@/services/financeiro';
 import { fData } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { Espelhos } from './Espelhos';
+import { PedirEspelho } from './PedirEspelho';
 import { ModalContestarDesconto } from './ModalContestarDesconto';
 import { ModalMeuFechamento } from './ModalMeuFechamento';
 import { ICONE_DESCONTO, lFechStatus, lStatusDesconto, rotuloDesconto } from './rotulos';
@@ -22,7 +24,11 @@ import { ICONE_DESCONTO, lFechStatus, lStatusDesconto, rotuloDesconto } from './
  */
 
 export function MeuFaturamento() {
+  const { usuario } = useAuth();
   const [aberto, setAberto] = useState<string | null>(null);
+  // Muda quando um pedido é atendido: a lista de espelhos precisa recarregar
+  // para o arquivo recém-enviado aparecer sem a pessoa atualizar a página.
+  const [versaoEspelhos, setVersaoEspelhos] = useState(0);
 
   const [fechamentos, setFechamentos] = useState<FechamentoDoMotorista[] | null>(null);
   const [erro, setErro] = useState('');
@@ -85,7 +91,11 @@ export function MeuFaturamento() {
 
       <div className="bloco">
         <div className="bloco-titulo"><Icone nome="file-text" /> Espelhos de Pagamento</div>
-        <Espelhos />
+        <Espelhos recarregar={versaoEspelhos} />
+        <PedirEspelho
+          desde={usuario?.criado_em}
+          aoMudar={() => setVersaoEspelhos((v) => v + 1)}
+        />
       </div>
 
       <ModalMeuFechamento id={aberto} aoFechar={() => setAberto(null)} aoMudar={carregar} />

@@ -608,10 +608,40 @@ async function initSchema() {
       )
     `);
 
+    // ── Pedido de espelho (o motorista pede; o financeiro atende) ──
+    // Até aqui o espelho só existia se o escritório resolvesse mandar. Quem
+    // precisava de um mês antigo — para financiamento, para o contador, para
+    // conferir um desconto — pedia por WhatsApp, e o pedido não ficava em
+    // lugar nenhum. Agora ele é um registro com dono, data e desfecho.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS solicitacoes_espelho (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        id_motorista  UUID NOT NULL REFERENCES motoristas(id) ON DELETE CASCADE,
+        referencia    CHAR(7) NOT NULL,
+        observacao    TEXT,
+        status        TEXT NOT NULL DEFAULT 'pendente'
+                        CHECK(status IN ('pendente','atendida','recusada')),
+        resposta      TEXT,
+        id_espelho    UUID REFERENCES espelhos_pagamento(id) ON DELETE SET NULL,
+        atendida_por  UUID REFERENCES usuarios(id),
+        atendida_em   TIMESTAMPTZ,
+        criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+
     await client.query(`CREATE INDEX IF NOT EXISTS idx_fechamentos_mot    ON fechamentos(id_motorista)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_fechamentos_status ON fechamentos(status)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_fech_itens_fech    ON fechamento_itens(id_fechamento)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_espelhos_mot       ON espelhos_pagamento(id_motorista)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_solic_espelho_mot  ON solicitacoes_espelho(id_motorista)`);
+    // O mesmo mês não pode ser pedido duas vezes enquanto o primeiro pedido
+    // não for respondido. Índice parcial: depois de atendido ou recusado, o
+    // motorista pode pedir de novo (o financeiro mandou o arquivo errado,
+    // por exemplo).
+    await client.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_solic_espelho_aberta
+        ON solicitacoes_espelho(id_motorista, referencia) WHERE status = 'pendente'
+    `);
 
     // ── Conteúdo inicial das abas do motorista (só grava se ainda não existir) ──
     const seedConteudo = [

@@ -12,7 +12,7 @@ import { Icone } from '@/components/layout/Icone';
  * O arquivo NÃO vem na listagem — a lista traz só título, tamanho e data. O
  * PDF em base64 é buscado no clique, como no `baixarEspelho()` do app.js.
  */
-export function Espelhos() {
+export function Espelhos({ recarregar = 0 }: { recarregar?: number } = {}) {
   const toast = useToast();
   const [lista, setLista] = useState<Espelho[] | null>(null);
   const [erro, setErro] = useState('');
@@ -27,9 +27,11 @@ export function Espelhos() {
     }
   }, []);
 
+  // `recarregar` é um contador: muda quando um pedido é atendido e o arquivo
+  // novo precisa entrar na lista sem a pessoa atualizar a página.
   useEffect(() => {
     void carregar();
-  }, [carregar]);
+  }, [carregar, recarregar]);
 
   async function baixar(id: string, titulo: string) {
     try {

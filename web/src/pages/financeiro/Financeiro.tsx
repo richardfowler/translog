@@ -13,6 +13,7 @@ import { moeda } from '@/utils/mascaras';
 import { fCpf } from '@/utils/rotulos';
 import { DescontosAdmin, ModalNovoDesconto } from './DescontosAdmin';
 import { ModalEspelho } from './ModalEspelho';
+import { PedidosDeEspelho } from './PedidosDeEspelho';
 import { ModalFaturamento } from './ModalFaturamento';
 import { ModalNovoFaturamento } from './ModalNovoFaturamento';
 import { lFechStatusCurto } from './rotulos';
@@ -146,6 +147,10 @@ export function Financeiro() {
         Monte o faturamento da quinzena, envie ao motorista e acompanhe a conferência. Se ele
         apontar divergência, a contestação chega aqui para você responder.
       </p>
+
+      {/* A fila de quem está esperando resposta vem antes da lista: é gente
+          aguardando, e some da tela sozinha quando não há nenhum pedido. */}
+      <PedidosDeEspelho aoResponder={() => setVersao((v) => v + 1)} />
 
       {/* Last e First se pagam por contas diferentes: uma operação de cada vez */}
       <Tabs
