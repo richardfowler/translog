@@ -241,17 +241,42 @@ const CODIGOS_DE_REDE = new Set([
   'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH',
 ]);
 
+// Aperto de mão TLS que não fecha é falha de CONEXÃO, e não defeito de código:
+// certificado autoassinado do provedor, cadeia incompleta, relógio errado,
+// certificado vencido. Sem esta lista, o deploy no Render morria com
+// "self-signed certificate" e status 1, em vez de subir com a tela de
+// indisponibilidade — exatamente o caso que a resiliência de boot existe para
+// cobrir.
+const CODIGOS_DE_TLS = new Set([
+  'SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED', 'CERT_NOT_YET_VALID', 'ERR_TLS_CERT_ALTNAME_INVALID', 'EPROTO',
+]);
+
 function ehFalhaDeConexao(e) {
   if (!e) return false;
-  if (CODIGOS_DE_REDE.has(e.code)) return true;
+  if (CODIGOS_DE_REDE.has(e.code) || CODIGOS_DE_TLS.has(e.code)) return true;
   const sqlstate = String(e.code || '');
   // 08 = exceção de conexão · 28 = autenticação · 3D000 = banco não existe
   // 53300 = conexões esgotadas · 57P01..57P03 = servidor desligando ou subindo
   if (/^(08|28)/.test(sqlstate)) return true;
   if (['3D000', '53300', '57P01', '57P02', '57P03'].includes(sqlstate)) return true;
   // O driver `pg` não põe código nas falhas de tempo esgotado e de conexão
-  // derrubada no meio — só a mensagem as identifica.
-  return /connection|timeout/i.test(e.message || '');
+  // derrubada no meio — só a mensagem as identifica. O mesmo vale para o TLS,
+  // que às vezes chega só como texto ("self-signed certificate").
+  return /connection|timeout|certificate|self.signed|tls|ssl/i.test(e.message || '');
+}
+
+/** O conselho específico para uma falha de TLS, que a mensagem crua não dá. */
+function dicaDeTls(e) {
+  const texto = `${e.code || ''} ${e.message || ''}`;
+  if (!/certificate|self.signed|CERT|TLS|SSL/i.test(texto)) return null;
+  return [
+    '   O certificado do banco não passou na verificação. Se o provedor usa',
+    '   certificado próprio (é o caso do Postgres do Render), ponha o',
+    '   certificado dele em DB_CA_CERT — ou, para não conferir, defina',
+    '   DB_SSL_SEM_VERIFICAR=1.',
+  ].join('\n');
 }
 
 // O schema tem centenas de comandos. Num servidor contínuo isso roda uma vez
@@ -317,6 +342,8 @@ function tentarBancoDeNovo(tentativa) {
     if (!ehFalhaDeConexao(e)) return falhaFatal(e);
     esperandoBanco = true;
     console.error(`❌ Banco inacessível: ${e.message}`);
+    const dica = dicaDeTls(e);
+    if (dica) console.error(dica);
     console.error('   O app sobe mesmo assim, com a tela de indisponibilidade, e segue tentando.');
   }
 
