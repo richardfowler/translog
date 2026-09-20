@@ -16,6 +16,7 @@
     "backup": "node scripts/backup-banco.js",
     "restaurar": "node scripts/restaurar-banco.js",
     "peso": "node scripts/peso-banco.js",
+    "migrar-arquivos": "node scripts/migrar-arquivos.js",
     "test:e2e": "node tests/e2e/login.mjs && node tests/e2e/layout.mjs && node tests/e2e/motoristas.mjs && node tests/e2e/operacional.mjs && node tests/e2e/cartoes-treino-indic.mjs && node tests/e2e/configuracoes.mjs && node tests/e2e/operacoes.mjs && node tests/e2e/financeiro.mjs && node tests/e2e/conteudo.mjs && node tests/e2e/publicas-tutorial.mjs"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "@node-rs/argon2": "^2.2.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "aws4fetch": "^1.0.20",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.6",
     "dotenv": "^16.6.1",

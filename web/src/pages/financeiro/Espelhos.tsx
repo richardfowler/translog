@@ -4,6 +4,7 @@ import { useToast } from '@/contexts/ToastContext';
 import * as fin from '@/services/financeiro';
 import type { Espelho } from '@/services/financeiro';
 import { fData } from '@/utils/formato';
+import { comoDownload } from '@/utils/arquivos';
 import { Icone } from '@/components/layout/Icone';
 
 /**
@@ -37,7 +38,9 @@ export function Espelhos({ recarregar = 0 }: { recarregar?: number } = {}) {
     try {
       const { arquivo_pdf } = await fin.espelhoArquivo(id);
       const a = document.createElement('a');
-      a.href = arquivo_pdf;
+      // Com o arquivo fora do banco o endereço é do próprio sistema, e o nome
+      // do arquivo baixado quem decide é o servidor — daí o `?baixar=`.
+      a.href = comoDownload(arquivo_pdf, `${titulo}.pdf`);
       a.download = `${titulo}.pdf`;
       document.body.appendChild(a);
       a.click();

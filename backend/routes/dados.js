@@ -8,6 +8,7 @@ const { exigir, pode } = require('../lib/permissoes');
 const frete = require('../lib/frete');
 const notif = require('../lib/notificacoes');
 const midia = require('../lib/midia');
+const arquivos = require('../lib/arquivos');
 
 // O motorista consulta a tabela para conferir o próprio pagamento; quem edita
 // é só quem tem a permissão `tabela_valores`.
@@ -755,7 +756,7 @@ router.get('/ocorrencias/:id/foto', autenticar, async (req, res) => {
     if (req.user.perfil === 'motorista' && o.id_motorista !== req.user.id) {
       return res.status(404).json({ erro: 'Foto não encontrada.' });
     }
-    res.json({ foto: o.foto });
+    res.json({ foto: arquivos.paraCliente(o.foto, req.user), foto_mime: arquivos.mimeDe(o.foto) });
   } catch (e) {
     console.error('GET /ocorrencias/:id/foto:', e.message);
     res.status(500).json({ erro: e.message });
@@ -794,7 +795,8 @@ router.post('/ocorrencias', autenticar, async (req, res) => {
       [
         id_motorista, id_rota || null, tipo,
         GRAVIDADES.includes(gravidade) ? gravidade : 'media',
-        data_ocorrencia, val.limpar(local || '', 160) || null, texto, foto || null,
+        data_ocorrencia, val.limpar(local || '', 160) || null, texto,
+        foto ? await arquivos.guardar(foto, { prefixo: 'ocorrencia' }) : null,
         // Nulo quando é o próprio motorista: ali `id_motorista` já diz quem
         // abriu, e ele não resolve ocorrência de ninguém.
         req.user.perfil === 'motorista' ? null : req.user.id,

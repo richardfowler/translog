@@ -4,6 +4,7 @@ import { Badge, Tag, Vazio } from '@/components/ui/Estado';
 import { Icone } from '@/components/layout/Icone';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { ehArquivoPdf } from '@/utils/arquivos';
 import * as fin from '@/services/financeiro';
 import type { Desconto, FechamentoDoMotorista } from '@/services/financeiro';
 import { fData } from '@/utils/formato';
@@ -171,7 +172,7 @@ function MeusDescontos() {
 
   async function verComprovante(id: string) {
     try {
-      const { comprovante } = await fin.comprovanteDesconto(id);
+      const { comprovante, comprovante_mime: mime } = await fin.comprovanteDesconto(id);
       const janela = window.open('', '_blank');
       if (!janela) {
         toast('erro', 'Libere as janelas pop-up para ver o comprovante.');
@@ -184,7 +185,7 @@ function MeusDescontos() {
         'body{margin:0;background:#0B1120;display:flex;align-items:center;justify-content:center;min-height:100vh}' +
         'img{max-width:100%;max-height:100vh}iframe{border:0;width:100vw;height:100vh}';
       doc.head.appendChild(estilo);
-      const ehPdf = String(comprovante).startsWith('data:application/pdf');
+      const ehPdf = ehArquivoPdf(comprovante, mime);
       const el = doc.createElement(ehPdf ? 'iframe' : 'img');
       el.setAttribute('src', comprovante);
       if (!ehPdf) el.setAttribute('alt', 'Comprovante do desconto');

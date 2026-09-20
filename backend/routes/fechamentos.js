@@ -10,6 +10,7 @@ const frete = require('../lib/frete');
 const notif = require('../lib/notificacoes');
 const indicacoes = require('../lib/indicacoes');
 const midia = require('../lib/midia');
+const arquivos = require('../lib/arquivos');
 
 // Quem é o motorista, do ponto de vista do pagamento: em que operação ele
 // está, se é Last ou First, e (no First) de que hub ele sai.
@@ -433,7 +434,9 @@ router.get('/fechamentos/:id', autenticar, exigirLeituraDinheiro, async (req, re
          FROM fechamento_itens i WHERE i.id_fechamento = $1
         ORDER BY i.data_viagem, i.num_rota`,
       [fech.id]
-    )).map(i => ({ ...i, valor_calculado: totalDaLinha(i) }));
+    )).map(i => arquivos.camposParaCliente(
+      { ...i, valor_calculado: totalDaLinha(i) }, ['comprovante_pedagio'], req.user
+    ));
 
     fech.ajustes = await all(
       `SELECT a.*, a.valor_original::float, a.valor_ajustado::float, a.criado_em::text,
@@ -974,7 +977,8 @@ router.post('/fechamentos/:id/anexos', autenticar, async (req, res) => {
       `INSERT INTO fechamento_anexos (id_fechamento, id_ajuste, tipo, descricao, nome_arquivo, arquivo, enviado_por)
        VALUES ($1,$2,$3,$4,$5,$6,$7)
        RETURNING id, id_ajuste, tipo, descricao, nome_arquivo, enviado_por, criado_em::text`,
-      [ac.fech.id, idAjuste, tipo, descricao || null, nome, arquivo, ac.quem]
+      [ac.fech.id, idAjuste, tipo, descricao || null, nome,
+       await arquivos.guardar(arquivo, { prefixo: 'anexo' }), ac.quem]
     );
 
     // Quem lançou o fechamento precisa saber que chegou prova nova, senão o
@@ -1010,7 +1014,7 @@ router.get('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
     if (!anexo) return res.status(404).json({ erro: 'Comprovante não encontrado.' });
     const ac = await acessoAoAnexo(req, anexo.id_fechamento);
     if (ac.erro) return res.status(ac.http).json({ erro: ac.erro });
-    res.json(anexo);
+    res.json(arquivos.camposParaCliente(anexo, ['arquivo'], req.user));
   } catch (e) {
     console.error('GET /fechamentos/anexos/:anexoId:', e.message);
     res.status(500).json({ erro: e.message });
@@ -1037,7 +1041,11 @@ router.delete('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
         return res.status(400).json({ erro: 'Este fechamento já foi encerrado.' });
       }
     }
+    // O arquivo some junto: linha apagada e arquivo órfão no R2 é conta
+    // crescendo por um comprovante que ninguém mais alcança.
+    const comArquivo = await one('SELECT arquivo FROM fechamento_anexos WHERE id = $1', [anexo.id]);
     await run('DELETE FROM fechamento_anexos WHERE id = $1', [anexo.id]);
+    await arquivos.apagar(comArquivo?.arquivo);
     res.json({ mensagem: 'Comprovante removido.' });
   } catch (e) {
     console.error('DELETE /fechamentos/anexos/:anexoId:', e.message);
@@ -1269,7 +1277,10 @@ router.get('/descontos/:id/comprovante', autenticar, exigirLeituraDinheiro, asyn
     if (req.user.perfil === 'motorista' && (d.id_motorista !== req.user.id || d.status === 'cancelado')) {
       return res.status(404).json({ erro: 'Comprovante não encontrado.' });
     }
-    res.json({ comprovante: d.comprovante });
+    res.json({
+      comprovante: arquivos.paraCliente(d.comprovante, req.user),
+      comprovante_mime: arquivos.mimeDe(d.comprovante),
+    });
   } catch (e) {
     console.error('GET /descontos/:id/comprovante:', e.message);
     res.status(500).json({ erro: e.message });
@@ -1293,7 +1304,8 @@ router.post('/descontos', autenticar, exigir('financeiro'), async (req, res) => 
       `INSERT INTO descontos (id_motorista, id_fechamento, tipo, descricao, valor, data_ref, quinzena, comprovante, criado_por)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        RETURNING *, valor::float, data_ref::text, criado_em::text`,
-      [id_motorista, id_fechamento || null, tipo, texto, v, data_ref, quinzenaDe(data_ref), comprovante || null, req.user.id]
+      [id_motorista, id_fechamento || null, tipo, texto, v, data_ref, quinzenaDe(data_ref),
+       comprovante ? await arquivos.guardar(comprovante, { prefixo: 'desconto' }) : null, req.user.id]
     );
 
     await notif.avisarMotorista(id_motorista, 'desconto_lancado',
@@ -1447,7 +1459,11 @@ router.get('/espelhos/:id/arquivo', autenticar, exigirLeituraDinheiro, async (re
     if (req.user.perfil === 'motorista' && esp.id_motorista !== req.user.id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    res.json({ titulo: esp.titulo, arquivo_pdf: esp.arquivo_pdf });
+    res.json({
+      titulo: esp.titulo,
+      arquivo_pdf: arquivos.paraCliente(esp.arquivo_pdf, req.user),
+      arquivo_pdf_mime: arquivos.mimeDe(esp.arquivo_pdf),
+    });
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
@@ -1461,11 +1477,14 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
       return res.status(400).json({ erro: 'Motorista, título e arquivo são obrigatórios.' });
     }
     if (!midia.exigirMidia(res, arquivo_pdf, { rotulo: 'Espelho', pdf: true })) return;
+    // O tamanho é medido AQUI, antes de guardar: se o arquivo for para o R2, o
+    // que fica na coluna é a referência, e `LENGTH` dela não diz nada.
     const tamanhoKb = Math.round((arquivo_pdf.length * 0.75) / 1024);
     const esp = await one(
       `INSERT INTO espelhos_pagamento (id_motorista, titulo, arquivo_pdf, tamanho_kb, enviado_por)
        VALUES ($1,$2,$3,$4,$5) RETURNING id, titulo, tamanho_kb, criado_em, id_motorista`,
-      [id_motorista, titulo.trim(), arquivo_pdf, tamanhoKb, req.user.id]
+      [id_motorista, titulo.trim(), await arquivos.guardar(arquivo_pdf, { prefixo: 'espelho' }),
+       tamanhoKb, req.user.id]
     );
     res.status(201).json(esp);
   } catch (e) {
@@ -1477,7 +1496,9 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
 // DELETE /api/espelhos/:id — admin remove
 router.delete('/espelhos/:id', autenticar, exigir('espelhos'), async (req, res) => {
   try {
+    const esp = await one('SELECT arquivo_pdf FROM espelhos_pagamento WHERE id = $1', [req.params.id]);
     await run('DELETE FROM espelhos_pagamento WHERE id = $1', [req.params.id]);
+    await arquivos.apagar(esp?.arquivo_pdf);
     res.json({ mensagem: 'Removido.' });
   } catch (e) {
     res.status(500).json({ erro: e.message });

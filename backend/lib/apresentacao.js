@@ -5,6 +5,15 @@
 
 const seg = require('./seguranca');
 const { podeVerCompleto } = require('./acesso');
+const arquivos = require('./arquivos');
+
+/**
+ * As colunas do motorista que guardam arquivo. Quando o arquivo está fora do
+ * banco, o que existe na coluna é uma referência (`r2://…`) e não a imagem: é
+ * aqui, no mesmo lugar que já decide o que sai da API, que ela vira o endereço
+ * que a tela consegue abrir.
+ */
+const COLUNAS_DE_ARQUIVO = ['cartao_foto_frente', 'foto_treinamento_logistic'];
 
 // CPF, telefone e CNH voltam inteiros só para admin e para o próprio dono.
 // Para todo o resto vão mascarados. `_completo` avisa o frontend do que recebeu.
@@ -26,7 +35,7 @@ function prepararMotorista(m, user) {
   if ('numero_cnh' in m || cnh) out.numero_cnh = completo ? cnh : seg.mascararCnh(cnh);
   out.cpf_ult4  = cpf ? String(cpf).slice(-4) : null;   // confere identidade sem expor o número
   out._completo = completo;
-  return out;
+  return arquivos.camposParaCliente(out, COLUNAS_DE_ARQUIVO, user);
 }
 
 // Colunas sensíveis a pedir no SELECT. Listagens nunca usam `m.*` — é assim que

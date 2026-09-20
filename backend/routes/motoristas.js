@@ -8,6 +8,7 @@ const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
 const { exigir } = require('../lib/permissoes');
 const notif = require('../lib/notificacoes');
 const midia = require('../lib/midia');
+const arquivos = require('../lib/arquivos');
 const indicacoes = require('../lib/indicacoes');
 
 // Módulos de treinamento em vigor — usado tanto no progresso quanto no cálculo
@@ -395,6 +396,7 @@ router.delete('/motoristas/:id', autenticar, exigir('motoristas_excluir'), async
   if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
 
   let nome = null;
+  const fotosDoExcluido = [];
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -402,13 +404,15 @@ router.delete('/motoristas/:id', autenticar, exigir('motoristas_excluir'), async
     // FOR UPDATE segura a linha até o fim: uma rota lançada para este
     // motorista no meio da conferência espera, em vez de ser apagada junto.
     const { rows: [m] } = await client.query(
-      'SELECT id, nome, status FROM motoristas WHERE id = $1 FOR UPDATE', [id]
+      `SELECT id, nome, status, cartao_foto_frente, foto_treinamento_logistic
+         FROM motoristas WHERE id = $1 FOR UPDATE`, [id]
     );
     if (!m) {
       await client.query('ROLLBACK');
       return res.status(404).json({ erro: 'Motorista não encontrado.' });
     }
     nome = m.nome;
+    fotosDoExcluido.push(m.cartao_foto_frente, m.foto_treinamento_logistic);
 
     // Os nomes de tabela vêm da constante acima, nunca da requisição.
     const contagem = HISTORICO_QUE_IMPEDE
@@ -453,6 +457,10 @@ router.delete('/motoristas/:id', autenticar, exigir('motoristas_excluir'), async
   // Depois do COMMIT e fora da transação: a exclusão já aconteceu, e a
   // auditoria é best-effort por desenho — não pode desfazer nem travar nada.
   await auditar(req, 'motorista_excluido', { alvo_tipo: 'motorista', alvo_id: id, detalhe: nome });
+  // As fotos que estavam fora do banco também saem. Falhar aqui não desfaz a
+  // exclusão: o cadastro já foi, e o que sobra é um arquivo órfão — anotado no
+  // log, e não um erro na cara de quem excluiu.
+  for (const ref of fotosDoExcluido) await arquivos.apagar(ref);
   res.json({ ok: true });
 });
 
@@ -534,7 +542,9 @@ router.get('/motoristas/:id/cartao', autenticar, async (req, res) => {
        FROM motoristas WHERE id = $1`, [id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
-    res.json(m);
+    // Esta rota devolve o registro direto, sem passar por `prepararMotorista`;
+    // a conversão da foto precisa ser feita aqui.
+    res.json(arquivos.camposParaCliente(m, ['cartao_foto_frente'], req.user));
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
@@ -553,15 +563,17 @@ router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) =>
     // coluna TEXT. A tela encolhe a foto antes de subir, mas quem chama a API
     // com o token na mão não passa pela tela.
     if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do cartão' })) return;
+    // Fora do banco quando houver R2 configurado; do jeito de sempre quando não.
+    const guardado = await arquivos.guardar(foto, { prefixo: 'cartao' });
     const m = await one(
       `UPDATE motoristas SET cartao_foto_frente=$1, cartao_confirmado_em=NOW(),
               cartao_foto_status='em_analise', cartao_foto_obs=NULL, cartao_foto_avaliado_em=NULL,
               atualizado_em=NOW()
        WHERE id=$2 RETURNING id, cartao_foto_frente, cartao_confirmado_em::text`,
-      [foto, id]
+      [guardado, id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
-    res.json(m);
+    res.json(arquivos.camposParaCliente(m, ['cartao_foto_frente'], req.user));
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
@@ -619,12 +631,13 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
     const { foto } = req.body;
     if (!foto) return res.status(400).json({ erro: 'Envie a foto do treinamento.' });
     if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do comprovante' })) return;
+    const guardado = await arquivos.guardar(foto, { prefixo: 'treinamento' });
     const m = await one(
       `UPDATE motoristas SET foto_treinamento_logistic=$1, foto_treinamento_enviada_em=NOW(),
               treino_logistic_status='em_analise', treino_logistic_obs=NULL,
               treino_logistic_avaliado_em=NULL, atualizado_em=NOW()
        WHERE id=$2 RETURNING id, foto_treinamento_enviada_em::text, treino_logistic_status`,
-      [foto, id]
+      [guardado, id]
     );
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(m);
