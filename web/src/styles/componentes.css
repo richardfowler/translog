@@ -1801,3 +1801,144 @@ button.slide-story-dot {
 }
 
 .bloco-titulo-linha .bloco-titulo { margin-bottom: 0; }
+
+/* ══ MODO DE ALTERAÇÃO ═════════════════════════════════════════════════
+   O botão do canto superior direito que troca a tela entre consultar e
+   alterar, e o que aparece quando ela está em modo de alteração. */
+
+.modo-edicao { flex-shrink: 0; }
+
+/* Editor de conteúdo: campo à esquerda, prévia à direita. Em tela estreita
+   a prévia desce — ela é a confirmação do que foi escrito, e ver o campo
+   importa mais que ver as duas coisas juntas. */
+.editor-conteudo {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .editor-conteudo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.editor-conteudo-campo textarea { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+
+.editor-conteudo-ajuda {
+  margin: 4px 0 12px;
+  font-size: 12.5px;
+  color: var(--txt-sec);
+}
+
+.editor-conteudo-ajuda summary { cursor: pointer; color: var(--verde-txt); }
+.editor-conteudo-ajuda ul { margin: 8px 0 0; padding-left: 18px; }
+.editor-conteudo-ajuda li { margin-bottom: 4px; }
+
+.editor-conteudo-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.editor-conteudo-aviso { font-size: 12.5px; color: var(--laranja-txt); }
+
+/* O fundo é o `--card`, e não o `--surface`: é a superfície em que esse
+   texto REALMENTE aparece na tela do motorista. Medido no tema escuro, o
+   rodapé em cinza sobre `--surface` dava 4,4:1 — abaixo do mínimo — e sobre
+   o card passa. Prévia fiel e contraste certo eram, aqui, a mesma coisa. */
+.editor-conteudo-previa {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  background: var(--card);
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.editor-conteudo-previa-topo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--txt-sec);
+}
+
+/* ── Tabela de valores editável ────────────────────────────────────────
+   Mesma grade do cabeçalho e das linhas, para as colunas baterem. A última
+   coluna é o botão de remover, com largura fixa. */
+.card-editando { border-color: var(--verde-txt); }
+
+.tabela-valores-edicao {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tve-cabecalho,
+.tve-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 40px;
+  gap: 8px;
+  align-items: center;
+}
+
+.tve-cabecalho {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--txt-sec);
+}
+
+.tve-campo { display: block; min-width: 0; }
+
+/* No desktop quem nomeia a coluna é o cabeçalho; aqui o rótulo é repetição. */
+.tve-campo > span { display: none; }
+
+.tve-linha input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--txt);
+  font-size: 13.5px;
+}
+
+.tve-linha input:focus-visible {
+  outline: 2px solid var(--verde-txt);
+  outline-offset: 1px;
+}
+
+/* Em 375px quatro colunas viram quatro caixas de 60px. A linha passa a ter
+   o perfil em cima e os dois valores embaixo, com o remover ao lado. */
+@media (max-width: 599px) {
+  .tve-cabecalho { display: none; }
+  .tve-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px;
+    grid-template-areas: 'perfil perfil remover' 'fixo diaria remover';
+    row-gap: 10px;
+  }
+  .tve-perfil { grid-area: perfil; }
+  .tve-fixo   { grid-area: fixo; }
+  .tve-diaria { grid-area: diaria; }
+  .tve-linha button { grid-area: remover; align-self: end; }
+
+  /* Sem o cabeçalho, o rótulo de cada caixa é a única pista de qual valor
+     vai ali. */
+  .tve-campo > span {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--txt-sec);
+  }
+}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { EditorConteudo } from '@/components/EditorConteudo';
+import { BotaoModoEdicao } from '@/components/ModoEdicao';
 import { CampoArea, CampoTexto } from '@/components/ui/Campo';
 import { Carregando } from '@/components/ui/Estado';
 import { Modal } from '@/components/ui/Modal';
@@ -46,6 +48,10 @@ export function Operacoes() {
   const [erro, setErro] = useState('');
   const [passo, setPasso] = useState<Passo>({ tela: 'grupos' });
   const [editando, setEditando] = useState<OperacaoComSubnome | null>(null);
+  // O editor do texto que o motorista lê ficava sempre aberto no pé da
+  // página, abaixo da malha do First. Agora ele é a outra face da tela,
+  // ligada pelo botão do canto — e some quando ninguém está editando.
+  const [modoEdicao, setModoEdicao] = useState(false);
 
   const carregar = useCallback(async () => {
     setErro('');
@@ -98,6 +104,12 @@ export function Operacoes() {
     <section className="sec ativa">
       <div className="sec-header">
         <h2 className="titulo"><Icone nome="workflow" /> Operações</h2>
+        <BotaoModoEdicao
+          ativo={modoEdicao}
+          aoAlternar={setModoEdicao}
+          recurso="treinamentos"
+          oQue="o conteúdo que o motorista lê"
+        />
       </div>
 
       {erro ? (
@@ -189,7 +201,7 @@ export function Operacoes() {
         />
       )}
 
-      <ConteudoParaMotoristas />
+      {modoEdicao && <ConteudoParaMotoristas />}
 
       <ModalEditarOperacao
         operacao={editando}
@@ -510,61 +522,29 @@ const ABAS_CONTEUDO: Array<{ valor: ChaveConteudo; rotulo: string }> = [
   { valor: 'sobre_empresa', rotulo: 'Sobre a Empresa' },
 ];
 
+/** Onde cada texto aparece para o motorista — quem edita precisa saber. */
+const ONDE_APARECE: Record<ChaveConteudo, string> = {
+  treinamentos: 'Aparece em Treinamentos, no bloco “Resumo em texto”.',
+  politica_valores_last: 'Aparece em Política de Valores, para quem está no Last.',
+  politica_valores_first: 'Aparece em Política de Valores, para quem está no First.',
+  sobre_empresa: 'Aparece na tela Sobre a Empresa.',
+};
+
 function ConteudoParaMotoristas() {
-  const toast = useToast();
   const [chave, setChave] = useState<ChaveConteudo>('treinamentos');
-  const [texto, setTexto] = useState('');
-  const [carregando, setCarregando] = useState(true);
-  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
-
-  useEffect(() => {
-    let vivo = true;
-    setCarregando(true);
-    setMsg(null);
-    operacoesApi
-      .conteudo(chave)
-      .then(({ valor }) => vivo && setTexto(valor || ''))
-      .catch((e: unknown) => {
-        if (!vivo) return;
-        setTexto('');
-        toast('erro', e instanceof Error ? e.message : 'Não consegui carregar o conteúdo.');
-      })
-      .finally(() => vivo && setCarregando(false));
-    return () => {
-      vivo = false;
-    };
-  }, [chave, toast]);
-
-  async function salvar() {
-    setMsg(null);
-    try {
-      await operacoesApi.salvarConteudo(chave, texto);
-      setMsg({ ok: true, texto: 'Conteúdo salvo.' });
-    } catch (e) {
-      setMsg({ ok: false, texto: e instanceof Error ? e.message : 'Não consegui salvar.' });
-    }
-  }
 
   return (
     <div className="bloco">
       <h2 className="titulo titulo-menor">Conteúdo para motoristas</h2>
+      <p className="texto-secundario margem-baixo-menor">
+        O texto abaixo é o que o motorista lê no sistema. Salvou, ele já vê.
+      </p>
       <Tabs abas={ABAS_CONTEUDO} valor={chave} aoTrocar={setChave} />
 
-      <CampoArea
-        id="conteudo-texto"
-        label="Texto"
-        rows={10}
-        value={carregando ? 'Carregando…' : texto}
-        onChange={(e) => setTexto(e.target.value)}
-        disabled={carregando}
-        dica="Este texto aparece nas telas do motorista."
-      />
-
-      {msg && <div className={`alerta ${msg.ok ? 'ok' : 'erro'}`}>{msg.texto}</div>}
-
-      <button type="button" className="btn primario sm" onClick={() => void salvar()}>
-        <Icone nome="save" tamanho={15} /> Salvar conteúdo
-      </button>
+      {/* `key` obriga o editor a nascer de novo ao trocar de aba: sem isso o
+          texto de uma política ficaria no campo enquanto a outra carrega, e
+          um clique em salvar gravaria o conteúdo errado na chave errada. */}
+      <EditorConteudo key={chave} chave={chave} ondeAparece={ONDE_APARECE[chave]} />
     </div>
   );
 }

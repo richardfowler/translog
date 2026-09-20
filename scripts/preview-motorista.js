@@ -493,9 +493,64 @@ const BLOCOS_SOBRE = [
 
 const SOBRE = BLOCOS_SOBRE.map((b) => b.join(String.fromCharCode(10))).join(String.fromCharCode(10, 10, 10));
 
+// O conteúdo editável agora é gravável no harness: o modo de alteração de
+// Treinamentos e de Operações precisa de ida e volta para ser percorrido.
+const CONTEUDOS = { sobre_empresa: SOBRE };
 app.get('/api/conteudo/:chave', (req, res) => {
-  if (req.params.chave === 'sobre_empresa') return res.json({ valor: SOBRE });
+  if (CONTEUDOS[req.params.chave] !== undefined) return res.json({ valor: CONTEUDOS[req.params.chave] });
   res.json({ valor: 'TREINAMENTOS — LAST MILE IMEDIATO NEXWAY' });
+});
+app.patch('/api/conteudo/:chave', (req, res) => {
+  CONTEUDOS[req.params.chave] = String(req.body?.valor || '');
+  res.json({ mensagem: 'Conteúdo salvo.' });
+});
+
+// ── Operações e os valores por perfil (Tabela de Valores em modo de alteração) ──
+let operacoes = [
+  { id: 'op-1', nome: 'Last - Ribeirão Preto', local: 'CD Ribeirão Preto', tipo: 'last', ativo: true,
+    horario_manha: '06:00', horario_tarde: '13:00', sla_minimo: '95%', regras: 'Uso obrigatório de EPI.',
+    valores: [
+      { id: 'v-1', perfil_veiculo: 'Fiorino', valor_fixo_mensal: 4200, valor_diaria: 210 },
+      { id: 'v-2', perfil_veiculo: 'VUC', valor_fixo_mensal: 6800, valor_diaria: 340 },
+    ] },
+  { id: 'op-2', nome: 'First - Malha nacional', local: null, tipo: 'first', ativo: true,
+    total_hubs: 48, km_maximo: 1500, valores: [] },
+];
+let seqValor = 3;
+app.get('/api/operacoes', (_req, res) => res.json(operacoes));
+app.patch('/api/operacoes/:id', (req, res) => {
+  const op = operacoes.find((o) => o.id === req.params.id);
+  if (!op) return res.status(404).json({ erro: 'Operação não encontrada.' });
+  Object.assign(op, req.body || {});
+  res.json(op);
+});
+app.post('/api/operacoes/:id/valores', (req, res) => {
+  const op = operacoes.find((o) => o.id === req.params.id);
+  if (!op) return res.status(404).json({ erro: 'Operação não encontrada.' });
+  const v = { id: 'v-' + seqValor++, perfil_veiculo: req.body?.perfil_veiculo,
+              valor_fixo_mensal: req.body?.valor_fixo_mensal ? Number(req.body.valor_fixo_mensal) : null,
+              valor_diaria: Number(req.body?.valor_diaria) };
+  op.valores.push(v);
+  res.status(201).json(v);
+});
+app.patch('/api/operacoes/valores/:valorId', (req, res) => {
+  for (const op of operacoes) {
+    const v = op.valores.find((x) => x.id === req.params.valorId);
+    if (v) {
+      Object.assign(v, { perfil_veiculo: req.body?.perfil_veiculo,
+        valor_fixo_mensal: req.body?.valor_fixo_mensal ? Number(req.body.valor_fixo_mensal) : null,
+        valor_diaria: Number(req.body?.valor_diaria) });
+      return res.json(v);
+    }
+  }
+  res.status(404).json({ erro: 'Valor não encontrado.' });
+});
+app.delete('/api/operacoes/valores/:valorId', (req, res) => {
+  for (const op of operacoes) {
+    const i = op.valores.findIndex((x) => x.id === req.params.valorId);
+    if (i >= 0) { op.valores.splice(i, 1); return res.json({ mensagem: 'Removido.' }); }
+  }
+  res.status(404).json({ erro: 'Valor não encontrado.' });
 });
 /* As telas que esperam um OBJETO, não uma lista.
    O curinga lá embaixo devolve `[]`, e `[].indicacoes` é undefined: a tela

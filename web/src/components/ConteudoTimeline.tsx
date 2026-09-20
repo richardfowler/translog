@@ -62,27 +62,41 @@ export function ConteudoTimeline({
           <p className="texto-secundario">{vazio}</p>
         )
       ) : (
-        <>
-          {estado.dados.intro && <p className="conteudo-intro">{estado.dados.intro}</p>}
-          <div className="timeline">
-            {estado.dados.itens.map((item, i) => (
-              <div key={`${i}-${item.titulo}`} className="timeline-item marco">
-                <div className="timeline-dot">{i + 1}</div>
-                <div className="timeline-card">
-                  <div className="timeline-title">{item.titulo}</div>
-                  <div className="timeline-body">
-                    {item.corpo.map((b, j) => (
-                      <Bloco key={j} bloco={b} />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          {estado.dados.rodape && <p className="conteudo-rodape">{estado.dados.rodape}</p>}
-        </>
+        <DesenhoConteudo dados={estado.dados} />
       )}
     </div>
+  );
+}
+
+/**
+ * O desenho, separado da busca.
+ *
+ * Existe porque duas telas precisam do MESMO resultado a partir de origens
+ * diferentes: esta, que busca o texto salvo, e o editor, que precisa mostrar
+ * como vai ficar enquanto a pessoa ainda está digitando — antes de existir
+ * qualquer coisa salva para buscar.
+ */
+export function DesenhoConteudo({ dados }: { dados: Conteudo }) {
+  return (
+    <>
+      {dados.intro && <p className="conteudo-intro">{dados.intro}</p>}
+      <div className="timeline">
+        {dados.itens.map((item, i) => (
+          <div key={`${i}-${item.titulo}`} className="timeline-item marco">
+            <div className="timeline-dot">{i + 1}</div>
+            <div className="timeline-card">
+              <div className="timeline-title">{item.titulo}</div>
+              <div className="timeline-body">
+                {item.corpo.map((b, j) => (
+                  <Bloco key={j} bloco={b} />
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {dados.rodape && <p className="conteudo-rodape">{dados.rodape}</p>}
+    </>
   );
 }
 

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { BotaoModoEdicao } from '@/components/ModoEdicao';
 import { Carregando, Vazio } from '@/components/ui/Estado';
 import { Modal } from '@/components/ui/Modal';
+import { useToast } from '@/contexts/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import * as operacoesApi from '@/services/operacoes';
 import type { HubFirst, Operacao, TabelaFrete } from '@/services/operacoes';
@@ -29,6 +31,12 @@ interface OperacaoTabela extends Operacao {
 export function TabelaValores() {
   const navigate = useNavigate();
 
+  /**
+   * A mesma tela, duas faces: consultar o que se paga e alterar o que se
+   * paga. Antes, alterar significava sair daqui e reencontrar a operação
+   * dentro de Operações — e a tabela que se estava olhando ficava para trás.
+   */
+  const [modoEdicao, setModoEdicao] = useState(false);
   const [operacoes, setOperacoes] = useState<OperacaoTabela[] | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
@@ -61,10 +69,20 @@ export function TabelaValores() {
     <section className="sec ativa">
       <div className="sec-header">
         <h2 className="titulo">Tabela de Valores</h2>
-        <button type="button" className="btn ghost sm" onClick={() => navigate('/operacoes')}>
-          <Icone nome="pencil" tamanho={15} /> Editar em Operações
-        </button>
+        <BotaoModoEdicao
+          ativo={modoEdicao}
+          aoAlternar={setModoEdicao}
+          recurso="operacoes_valores"
+          oQue="os valores pagos por operação"
+        />
       </div>
+
+      {modoEdicao && (
+        <div className="alerta info margem-baixo-media">
+          <Icone nome="pencil" tamanho={15} /> Modo de alteração. Mexa nos valores direto na tabela
+          e salve o card. O que você salvar aqui é o que o motorista vê na tela dele.
+        </div>
+      )}
 
       <div className="filtros">
         <input
@@ -90,12 +108,19 @@ export function TabelaValores() {
               <CardFirst
                 key={op.id}
                 op={op}
+                modoEdicao={modoEdicao}
                 aoVerTabela={setTabelaAberta}
                 aoVerRegioes={() => setRegioesAbertas(true)}
                 aoEditar={() => navigate('/operacoes')}
               />
             ) : (
-              <CardLast key={op.id} op={op} aoEditar={() => navigate('/operacoes')} />
+              <CardLast
+                key={op.id}
+                op={op}
+                modoEdicao={modoEdicao}
+                aoSalvar={() => void carregar()}
+                aoEditar={() => setModoEdicao(true)}
+              />
             )
           )
         )}
@@ -109,8 +134,21 @@ export function TabelaValores() {
 
 // ── Last: fixo mensal + diária, dentro do card ─────────────────────────────
 
-function CardLast({ op, aoEditar }: { op: OperacaoTabela; aoEditar: () => void }) {
+function CardLast({
+  op,
+  modoEdicao,
+  aoEditar,
+  aoSalvar,
+}: {
+  op: OperacaoTabela;
+  modoEdicao: boolean;
+  aoEditar: () => void;
+  aoSalvar: () => void;
+}) {
   const valores = op.valores ?? [];
+
+  if (modoEdicao) return <CardLastEditavel op={op} aoSalvar={aoSalvar} />;
+
   return (
     <div className="card">
       <div className="card-h">
@@ -157,15 +195,208 @@ function CardLast({ op, aoEditar }: { op: OperacaoTabela; aoEditar: () => void }
   );
 }
 
+/**
+ * O mesmo card do Last, com os valores editáveis na própria tabela.
+ *
+ * Só grava o que mudou: cada linha guarda o valor com que chegou e é
+ * comparada na hora de salvar. Sem isso, salvar um card de sete perfis eram
+ * sete PATCHs a cada clique — e sete linhas de auditoria para uma vírgula
+ * corrigida.
+ *
+ * Linha nova sem perfil ou sem diária numérica é ignorada, a mesma regra do
+ * editor de Operações; remover uma linha chama a API, e por isso pede
+ * confirmação — diária apagada é rota que passa a ser paga por outro valor.
+ */
+function CardLastEditavel({ op, aoSalvar }: { op: OperacaoTabela; aoSalvar: () => void }) {
+  const toast = useToast();
+  const [linhas, setLinhas] = useState<LinhaEditavel[]>(() => linhasDaOperacao(op));
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  // Recarregar a lista lá em cima devolve uma operação nova: as linhas
+  // precisam acompanhar, senão o card continua mostrando o que foi digitado
+  // antes de salvar.
+  useEffect(() => {
+    setLinhas(linhasDaOperacao(op));
+  }, [op]);
+
+  function mudar(i: number, campo: 'perfil_veiculo' | 'valor_fixo_mensal' | 'valor_diaria', valor: string) {
+    setLinhas((atuais) => atuais.map((l, j) => (j === i ? { ...l, [campo]: valor } : l)));
+  }
+
+  async function remover(i: number) {
+    const linha = linhas[i];
+    if (linha.id) {
+      if (!confirm(`Remover o valor de ${linha.perfil_veiculo || 'este perfil'} em ${op.nome}?`)) return;
+      try {
+        await operacoesApi.removerValor(linha.id);
+      } catch (e) {
+        setErro(e instanceof Error ? e.message : 'Não consegui remover.');
+        return;
+      }
+    }
+    setLinhas((atuais) => atuais.filter((_, j) => j !== i));
+    if (linha.id) aoSalvar();
+  }
+
+  async function salvar() {
+    setErro('');
+    setSalvando(true);
+    try {
+      let gravadas = 0;
+      for (const l of linhas) {
+        const perfil = l.perfil_veiculo.trim();
+        const diaria = parseFloat(l.valor_diaria);
+        if (!perfil || Number.isNaN(diaria)) continue;
+        const mudou =
+          perfil !== l.original.perfil_veiculo ||
+          l.valor_diaria !== l.original.valor_diaria ||
+          l.valor_fixo_mensal !== l.original.valor_fixo_mensal;
+        if (l.id && !mudou) continue;
+
+        const corpo = {
+          perfil_veiculo: perfil,
+          valor_diaria: diaria,
+          valor_fixo_mensal: l.valor_fixo_mensal.trim() || null,
+        };
+        if (l.id) await operacoesApi.atualizarValor(l.id, corpo);
+        else await operacoesApi.criarValor(op.id, corpo);
+        gravadas++;
+      }
+      toast('ok', gravadas ? `${gravadas} valor(es) salvo(s) em ${op.nome}.` : 'Nada mudou neste card.');
+      if (gravadas) aoSalvar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não consegui salvar.');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="card card-editando">
+      <div className="card-h">
+        <div>
+          <div className="card-nome"><Icone nome="map-pin" tamanho={13} /> {op.nome}</div>
+          <div className="card-sub">{op.local || 'Local não definido'}</div>
+        </div>
+      </div>
+
+      <div className="tabela-valores-edicao">
+        <div className="tve-cabecalho">
+          <span>Veículo</span>
+          <span>Fixo mensal</span>
+          <span>Diária</span>
+          <span />
+        </div>
+
+        {linhas.length === 0 && (
+          <p className="texto-secundario">Nenhum valor cadastrado nesta operação.</p>
+        )}
+
+        {linhas.map((l, i) => (
+          <div className="tve-linha" key={l.id ?? `nova-${i}`}>
+            {/* O rótulo fica dentro da própria linha e só aparece no celular,
+                onde o cabeçalho de colunas não cabe. Sem ele, o que se via
+                eram duas caixas com "4200" e "225" — e errar qual é a diária
+                é errar o pagamento do mês. */}
+            <label className="tve-campo tve-perfil">
+              <span>Veículo</span>
+              <input
+                type="text"
+                placeholder="Perfil do veículo"
+                value={l.perfil_veiculo}
+                onChange={(e) => mudar(i, 'perfil_veiculo', e.target.value)}
+              />
+            </label>
+            <label className="tve-campo tve-fixo">
+              <span>Fixo mensal</span>
+              <input
+                type="number"
+                step={0.01}
+                min={0}
+                placeholder="—"
+                value={l.valor_fixo_mensal}
+                onChange={(e) => mudar(i, 'valor_fixo_mensal', e.target.value)}
+              />
+            </label>
+            <label className="tve-campo tve-diaria">
+              <span>Diária</span>
+              <input
+                type="number"
+                step={0.01}
+                min={0}
+                placeholder="0,00"
+                value={l.valor_diaria}
+                onChange={(e) => mudar(i, 'valor_diaria', e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => void remover(i)}
+              aria-label={`Remover ${l.perfil_veiculo || 'esta linha'}`}
+            >
+              <Icone nome="trash-2" tamanho={15} />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {erro && <div className="alerta erro margem-topo-menor">{erro}</div>}
+
+      <div className="card-acoes">
+        <button
+          type="button"
+          className="btn ghost sm"
+          onClick={() =>
+            setLinhas((a) => [
+              ...a,
+              { perfil_veiculo: '', valor_fixo_mensal: '', valor_diaria: '',
+                original: { perfil_veiculo: '', valor_fixo_mensal: '', valor_diaria: '' } },
+            ])
+          }
+        >
+          <Icone nome="plus" tamanho={14} /> Adicionar perfil
+        </button>
+        <button type="button" className="btn primario sm" onClick={() => void salvar()} disabled={salvando}>
+          <Icone nome="save" tamanho={14} /> {salvando ? 'Salvando…' : 'Salvar valores'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface LinhaEditavel {
+  id?: string;
+  perfil_veiculo: string;
+  valor_fixo_mensal: string;
+  valor_diaria: string;
+  /** Como a linha chegou — é o que diz se ela mudou. */
+  original: { perfil_veiculo: string; valor_fixo_mensal: string; valor_diaria: string };
+}
+
+function linhasDaOperacao(op: OperacaoTabela): LinhaEditavel[] {
+  return (op.valores ?? []).map((v) => {
+    const base = {
+      perfil_veiculo: v.perfil_veiculo,
+      valor_fixo_mensal: v.valor_fixo_mensal != null ? String(v.valor_fixo_mensal) : '',
+      valor_diaria: String(v.valor_diaria ?? ''),
+    };
+    return { id: v.id, ...base, original: base };
+  });
+}
+
 // ── First: sem diária, o valor sai da tabela de frete ──────────────────────
 
 function CardFirst({
   op,
+  modoEdicao,
   aoVerTabela,
   aoVerRegioes,
   aoEditar,
 }: {
   op: OperacaoTabela;
+  modoEdicao: boolean;
   aoVerTabela: (t: 'geral' | 'mg') => void;
   aoVerRegioes: () => void;
   aoEditar: () => void;
@@ -189,6 +420,17 @@ function CardFirst({
         <strong>tabela por faixa de KM</strong>, medindo do 1º cliente até o CD e{' '}
         <strong>dobrando</strong> (ida + volta). A tabela vale até {op.km_maximo || 1500} km rodados.
       </div>
+
+      {/* Dizer o que NÃO dá para fazer aqui vale mais que esconder o card no
+          modo de alteração: a tabela de frete do First não é editável pelo
+          sistema — ela vem da planilha da operação, carregada no banco. */}
+      {modoEdicao && (
+        <div className="alerta aviso margem-topo-menor">
+          A tabela de frete do First não se edita por aqui: ela é a planilha da operação. O que dá
+          para alterar nesta operação são os dados de local, horário e regras, em{' '}
+          <strong>Operações</strong>.
+        </div>
+      )}
 
       <div className="card-acoes">
         <button type="button" className="btn primario sm" onClick={() => aoVerTabela('geral')}>
