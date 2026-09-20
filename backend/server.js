@@ -128,6 +128,7 @@ app.use('/api',       require('./routes/motoristas'));
 app.use('/api',       require('./routes/dados'));
 app.use('/api',       require('./routes/fechamentos'));
 app.use('/api',       require('./routes/indicacoes'));
+app.use('/api',       require('./routes/agenda'));
 
 // ── Health check ──────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

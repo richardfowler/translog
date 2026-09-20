@@ -36,6 +36,7 @@
 @import "./dashboard.css";
 @import "./login.css";
 @import "./conteudo.css";
+@import "./calendario.css";
 /* Telas de erro (404, falha, fora do ar). Fixam os próprios tokens escuros,
    então não dependem da ordem em relação ao tema. */
 @import "./erro.css";

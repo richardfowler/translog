@@ -254,10 +254,16 @@
    juntas, sem nenhuma delas saber da existência do botão.
 
    A transição vai nas três, e é o que faz o painel "abrir" enquanto o menu
-   encolhe, em vez de a tela saltar de um estado para o outro. */
-:root[data-menu='reduzido'] { --sidebar: 78px; }
+   encolhe, em vez de a tela saltar de um estado para o outro.
 
+   TUDO isto vale só a partir de 1024px. Medido no celular: com a variável
+   mudando em qualquer largura, a gaveta virava uma faixa de 78px, os
+   rótulos continuavam inteiros (o resto da regra é desta media query) e
+   `translateX(-100%)` passava a esconder 78px em vez de 256 — sobrava
+   texto do menu fechado aparecendo na borda da tela. */
 @media (min-width: 1024px) {
+  :root[data-menu='reduzido'] { --sidebar: 78px; }
+
   .sidebar { transition: width .26s var(--ease-saida); }
   .main    { transition: margin-left .26s var(--ease-saida); }
   .topbar  { transition: padding-left .26s var(--ease-saida); }
@@ -289,7 +295,15 @@
      disponível em vez de vazar. */
   :root[data-menu='reduzido'] .sidebar { padding-left: 8px; padding-right: 8px; }
   :root[data-menu='reduzido'] .sidebar-logo { padding: 18px 2px 12px; align-items: center; }
-  :root[data-menu='reduzido'] .sidebar-logo-link { width: 100%; }
+  /* O logo encolhe junto com a coluna, mas a área de clique não pode
+     encolher com ele: medido, ele ficava com 23px de altura, abaixo dos
+     24px de alvo mínimo. O `min-height` devolve o alvo sem esticar a
+     imagem. */
+  :root[data-menu='reduzido'] .sidebar-logo-link {
+    width: 100%;
+    min-height: 28px;
+    align-items: center;
+  }
   :root[data-menu='reduzido'] .sidebar-logo-img { height: auto; width: 100%; }
 
   /* O bloco de suporte vira só o botão, com o ícone no lugar da palavra. */
@@ -298,6 +312,9 @@
     font-size: 0;
     justify-content: center;
     gap: 0;
+    /* Sem altura própria o botão seguia o tamanho da letra — que aqui é
+       zero — e virava uma faixa de 18px. */
+    height: 38px;
     padding: 0;
   }
   :root[data-menu='reduzido'] .suporte-botao svg { width: 18px; height: 18px; }

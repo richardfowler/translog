@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { AppLayout } from '@/layouts/AppLayout';
 import { NAVEGACAO } from '@/navegacao';
+import { Calendario } from '@/pages/Calendario';
 import { Dashboard } from '@/pages/Dashboard';
 import { EmMigracao } from '@/pages/EmMigracao';
 import { Login } from '@/pages/Login';
@@ -59,6 +60,7 @@ const TELAS: Record<string, () => React.ReactNode> = {
   '/indique-e-ganhe': IndiqueEGanhe,
   '/configuracoes': Configuracoes,
   '/minha-operacao': MinhaOperacao,
+  '/calendario': Calendario,
   '/operacoes': Operacoes,
   '/tabela-valores': TabelaValores,
   '/financeiro': Financeiro,

@@ -1,0 +1,217 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Calendário dos acontecimentos.
+
+   Uma grade de 7 colunas e 6 semanas, sempre com a mesma altura: mês que
+   muda de tamanho faz a página inteira pular a cada troca.
+
+   No celular a grade continua sendo 7 colunas — calendário empilhado em
+   uma coluna deixa de ser calendário. O que encolhe é o quadrado: os
+   eventos viram pontos, e o detalhe abre embaixo, no bloco do dia.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.cal-mes {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cal-mes-nome {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: var(--tr-titulo);
+  color: var(--txt);
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.cal-mes-nome span { color: var(--txt-sec); font-weight: 500; }
+
+.cal-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--txt-sec);
+}
+
+.cal-legenda li { display: flex; align-items: center; gap: 6px; }
+
+/* ── A grade ─────────────────────────────────────────────────────────── */
+
+.cal-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cal-cabecalho {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--txt-sec);
+  text-align: center;
+  padding-bottom: 4px;
+}
+
+.cal-dia {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 82px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--tr-rapida), background var(--tr-rapida), transform var(--tr-rapida);
+}
+
+.cal-dia:hover { border-color: var(--verde-txt); transform: translateY(-1px); }
+.cal-dia:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
+
+/* Dia de outro mês continua na grade — tirar a semana emenda quebra a
+   leitura de "a semana que vem" — mas recua para o fundo. */
+.cal-dia.fora { background: transparent; opacity: .45; }
+
+.cal-dia.hoje { border-color: var(--verde-fundo); }
+.cal-dia.hoje .cal-dia-num {
+  background: var(--verde-fundo);
+  color: #fff;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cal-dia.aberto {
+  border-color: var(--verde-txt);
+  background: var(--verde-dim);
+}
+
+.cal-dia-num {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt);
+}
+
+.cal-dia-marcas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 8px;
+}
+
+.cal-ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--txt-sec);
+}
+
+/* As cores são as mesmas dos estados do sistema — verde é dinheiro que
+   entra e fechamento, laranja é ocorrência, vermelho é o que vence. */
+.cal-ponto.verde    { background: var(--verde-fundo); }
+.cal-ponto.azul     { background: var(--azul-txt); }
+.cal-ponto.laranja  { background: var(--laranja-txt); }
+.cal-ponto.vermelho { background: var(--verm-fundo); }
+
+.cal-mais {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--txt-sec);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── O dia aberto ────────────────────────────────────────────────────── */
+
+.cal-detalhe { margin-top: 16px; }
+
+.cal-lista {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.cal-evento {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--tr-rapida), transform var(--tr-rapida);
+}
+
+.cal-evento:hover { border-color: var(--verde-txt); transform: translateX(2px); }
+.cal-evento:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
+
+.cal-evento-ic {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--hover);
+  color: var(--txt-sec);
+}
+
+.cal-evento-ic.verde    { background: var(--verde-dim); color: var(--verde-txt); }
+.cal-evento-ic.azul     { background: var(--azul-dim);  color: var(--azul-txt); }
+.cal-evento-ic.laranja  { background: var(--lar-dim);   color: var(--laranja-txt); }
+.cal-evento-ic.vermelho { background: var(--verm-dim);  color: var(--verm-txt); }
+
+.cal-evento-txt { flex: 1; min-width: 0; }
+
+.cal-evento-titulo {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.cal-evento-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-top: 2px;
+}
+
+@media (max-width: 719px) {
+  .cal-grade { gap: 4px; }
+  .cal-dia { min-height: 58px; padding: 6px 4px; align-items: center; }
+  .cal-dia-marcas { justify-content: center; }
+  .cal-ponto { width: 6px; height: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-dia:hover,
+  .cal-evento:hover { transform: none; }
+}

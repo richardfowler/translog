@@ -347,6 +347,42 @@ app.get('/api/frete-first', (_req, res) => res.json({ tabelas: [], linhas: [] })
 // Endpoints que devolvem OBJETO e nao lista. O catch-all abaixo responde []
 // e as telas que fazem `resposta.campo.length` quebravam com ele.
 app.get('/api/descontos', (_req, res) => res.json({ total: 0, descontos: [] }));
+// ── Agenda (calendário) ────────────────────────────────────────────────
+// Eventos espalhados pelo mês corrente, um de cada tipo, para a grade, a
+// legenda e o dia aberto poderem ser conferidos.
+app.get('/api/agenda', (req, res) => {
+  const hoje = new Date();
+  const dia = (n) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth(), n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const doEscritorio = perfil === 'escritorio';
+  const eventos = [
+    { tipo: 'rota', id: 'r1', data: dia(3), titulo: 'Guarulhos → Campinas',
+      detalhe: 'ABC-1D23', status: 'entregue', id_motorista: 'mot-1', motorista_nome: doEscritorio ? 'Richard Benetti Fowler' : null },
+    { tipo: 'rota', id: 'r2', data: dia(12), titulo: 'Campinas → Sorocaba',
+      detalhe: 'ABC-1D23', status: 'agendada', id_motorista: 'mot-1', motorista_nome: doEscritorio ? 'Richard Benetti Fowler' : null },
+    { tipo: 'rota', id: 'r3', data: dia(12), titulo: 'Sorocaba → Jundiaí',
+      detalhe: 'XYZ-9K87', status: 'agendada', id_motorista: 'mot-2', motorista_nome: doEscritorio ? 'Ana Paula Ribeiro' : null },
+    { tipo: 'ocorrencia', id: 'o1', data: dia(8), titulo: 'Ocorrência: avaria',
+      detalhe: 'media', status: 'aberta', id_motorista: 'mot-1', motorista_nome: null },
+    { tipo: 'fechamento', id: 'f1', data: dia(15), titulo: 'Fechamento 1ª quinzena',
+      detalhe: null, status: 'enviado', valor: 8432.9, id_motorista: 'mot-1', motorista_nome: null },
+    { tipo: 'documento', id: 'cnh-mot-1', data: dia(22), titulo: doEscritorio ? 'CNH de Ana Paula Ribeiro vence' : 'Sua CNH vence',
+      detalhe: null, status: 'vence', id_motorista: 'mot-1', motorista_nome: null },
+  ];
+  if (doEscritorio) {
+    eventos.push(
+      { tipo: 'despesa', id: 'd1', data: dia(5), titulo: 'Pagamento de fechamento',
+        detalhe: 'pagamento · Richard Benetti Fowler', status: 'pendente', valor: 8432.9,
+        id_motorista: 'mot-1', motorista_nome: 'Richard Benetti Fowler' },
+      { tipo: 'receita', id: 'rc1', data: dia(15), titulo: 'Repasse da operação',
+        detalhe: 'operacao', status: 'pago', valor: 41200, id_motorista: null, motorista_nome: null },
+    );
+  }
+  res.json({ de: req.query.de, ate: req.query.ate, eventos });
+});
+
 // ── Espelhos e os pedidos deles ────────────────────────────────────────
 // Guardados em memória, para os dois lados da conversa poderem ser
 // percorridos: o motorista pede, o escritório atende ou recusa.
