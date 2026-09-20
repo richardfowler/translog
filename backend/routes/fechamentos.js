@@ -9,6 +9,8 @@ const { podeVerCompleto } = require('../lib/acesso');
 const frete = require('../lib/frete');
 const notif = require('../lib/notificacoes');
 const indicacoes = require('../lib/indicacoes');
+const midia = require('../lib/midia');
+const arquivos = require('../lib/arquivos');
 
 // Quem é o motorista, do ponto de vista do pagamento: em que operação ele
 // está, se é Last ou First, e (no First) de que hub ele sai.
@@ -25,9 +27,6 @@ async function contextoDoMotorista(idMotorista) {
   );
 }
 
-// ~3MB de arquivo em base64 (3MB × 4/3 ≈ 4MB, mais o cabeçalho do data URL).
-// Era ~5MB, mas a Vercel recusa requisição acima de 4,5MB antes de chegar aqui.
-const MAX_ANEXO_CHARS = 4.2 * 1024 * 1024;
 
 function mesAtual() {
   const d = new Date();
@@ -435,7 +434,9 @@ router.get('/fechamentos/:id', autenticar, exigirLeituraDinheiro, async (req, re
          FROM fechamento_itens i WHERE i.id_fechamento = $1
         ORDER BY i.data_viagem, i.num_rota`,
       [fech.id]
-    )).map(i => ({ ...i, valor_calculado: totalDaLinha(i) }));
+    )).map(i => arquivos.camposParaCliente(
+      { ...i, valor_calculado: totalDaLinha(i) }, ['comprovante_pedagio'], req.user
+    ));
 
     fech.ajustes = await all(
       `SELECT a.*, a.valor_original::float, a.valor_ajustado::float, a.criado_em::text,
@@ -651,9 +652,8 @@ router.post('/fechamentos/:id/itens', autenticar, exigir('fechamentos'), async (
     const { fech, erro, status } = await fechamentoEditavel(req.params.id);
     if (erro) return res.status(status).json({ erro });
 
-    if (req.body.comprovante_pedagio && req.body.comprovante_pedagio.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Comprovante muito grande (máx. 3MB).' });
-    }
+    if (req.body.comprovante_pedagio &&
+        !midia.exigirMidia(res, req.body.comprovante_pedagio, { rotulo: 'Comprovante', pdf: true })) return;
 
     const l = normalizarLinha(req.body);
     const problema = validarLinha(l);
@@ -947,12 +947,9 @@ router.post('/fechamentos/:id/anexos', autenticar, async (req, res) => {
     }
 
     const arquivo = String(req.body?.arquivo || '');
-    if (!arquivo.startsWith('data:')) {
-      return res.status(400).json({ erro: 'Anexe um arquivo (imagem ou PDF).' });
-    }
-    if (arquivo.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Arquivo muito grande (máx. 3MB).' });
-    }
+    // Tipo e tamanho na mesma conferência: `startsWith('data:')` deixava
+    // passar qualquer data URL, inclusive um `text/html` inteiro.
+    if (!midia.exigirMidia(res, arquivo, { rotulo: 'Anexo', pdf: true })) return;
     const tipo = TIPOS_ANEXO.includes(req.body?.tipo) ? req.body.tipo : 'outro';
     const descricao = val.limpar(req.body?.descricao || '', 300);
     const nome = val.limpar(req.body?.nome_arquivo || '', 160) || null;
@@ -980,7 +977,8 @@ router.post('/fechamentos/:id/anexos', autenticar, async (req, res) => {
       `INSERT INTO fechamento_anexos (id_fechamento, id_ajuste, tipo, descricao, nome_arquivo, arquivo, enviado_por)
        VALUES ($1,$2,$3,$4,$5,$6,$7)
        RETURNING id, id_ajuste, tipo, descricao, nome_arquivo, enviado_por, criado_em::text`,
-      [ac.fech.id, idAjuste, tipo, descricao || null, nome, arquivo, ac.quem]
+      [ac.fech.id, idAjuste, tipo, descricao || null, nome,
+       await arquivos.guardar(arquivo, { prefixo: 'anexo' }), ac.quem]
     );
 
     // Quem lançou o fechamento precisa saber que chegou prova nova, senão o
@@ -1016,7 +1014,7 @@ router.get('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
     if (!anexo) return res.status(404).json({ erro: 'Comprovante não encontrado.' });
     const ac = await acessoAoAnexo(req, anexo.id_fechamento);
     if (ac.erro) return res.status(ac.http).json({ erro: ac.erro });
-    res.json(anexo);
+    res.json(arquivos.camposParaCliente(anexo, ['arquivo'], req.user));
   } catch (e) {
     console.error('GET /fechamentos/anexos/:anexoId:', e.message);
     res.status(500).json({ erro: e.message });
@@ -1043,7 +1041,11 @@ router.delete('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
         return res.status(400).json({ erro: 'Este fechamento já foi encerrado.' });
       }
     }
+    // O arquivo some junto: linha apagada e arquivo órfão no R2 é conta
+    // crescendo por um comprovante que ninguém mais alcança.
+    const comArquivo = await one('SELECT arquivo FROM fechamento_anexos WHERE id = $1', [anexo.id]);
     await run('DELETE FROM fechamento_anexos WHERE id = $1', [anexo.id]);
+    await arquivos.apagar(comArquivo?.arquivo);
     res.json({ mensagem: 'Comprovante removido.' });
   } catch (e) {
     console.error('DELETE /fechamentos/anexos/:anexoId:', e.message);
@@ -1275,7 +1277,10 @@ router.get('/descontos/:id/comprovante', autenticar, exigirLeituraDinheiro, asyn
     if (req.user.perfil === 'motorista' && (d.id_motorista !== req.user.id || d.status === 'cancelado')) {
       return res.status(404).json({ erro: 'Comprovante não encontrado.' });
     }
-    res.json({ comprovante: d.comprovante });
+    res.json({
+      comprovante: arquivos.paraCliente(d.comprovante, req.user),
+      comprovante_mime: arquivos.mimeDe(d.comprovante),
+    });
   } catch (e) {
     console.error('GET /descontos/:id/comprovante:', e.message);
     res.status(500).json({ erro: e.message });
@@ -1292,16 +1297,15 @@ router.post('/descontos', autenticar, exigir('financeiro'), async (req, res) => 
     const v = Number(valor);
     if (!isFinite(v) || v <= 0) return res.status(400).json({ erro: 'O valor precisa ser maior que zero.' });
     if (!val.validarData(data_ref)) return res.status(400).json({ erro: 'Informe a data de referência.' });
-    if (comprovante && comprovante.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Comprovante muito grande (máx. 3MB).' });
-    }
+    if (comprovante && !midia.exigirMidia(res, comprovante, { rotulo: 'Comprovante', pdf: true })) return;
     if (id_fechamento && !val.validarUUID(id_fechamento)) return res.status(400).json({ erro: 'Fechamento inválido.' });
 
     const d = await one(
       `INSERT INTO descontos (id_motorista, id_fechamento, tipo, descricao, valor, data_ref, quinzena, comprovante, criado_por)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
        RETURNING *, valor::float, data_ref::text, criado_em::text`,
-      [id_motorista, id_fechamento || null, tipo, texto, v, data_ref, quinzenaDe(data_ref), comprovante || null, req.user.id]
+      [id_motorista, id_fechamento || null, tipo, texto, v, data_ref, quinzenaDe(data_ref),
+       comprovante ? await arquivos.guardar(comprovante, { prefixo: 'desconto' }) : null, req.user.id]
     );
 
     await notif.avisarMotorista(id_motorista, 'desconto_lancado',
@@ -1455,7 +1459,11 @@ router.get('/espelhos/:id/arquivo', autenticar, exigirLeituraDinheiro, async (re
     if (req.user.perfil === 'motorista' && esp.id_motorista !== req.user.id) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
-    res.json({ titulo: esp.titulo, arquivo_pdf: esp.arquivo_pdf });
+    res.json({
+      titulo: esp.titulo,
+      arquivo_pdf: arquivos.paraCliente(esp.arquivo_pdf, req.user),
+      arquivo_pdf_mime: arquivos.mimeDe(esp.arquivo_pdf),
+    });
   } catch (e) {
     res.status(500).json({ erro: e.message });
   }
@@ -1468,14 +1476,15 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
     if (!id_motorista || !titulo || !arquivo_pdf) {
       return res.status(400).json({ erro: 'Motorista, título e arquivo são obrigatórios.' });
     }
-    if (arquivo_pdf.length > MAX_ANEXO_CHARS) {
-      return res.status(400).json({ erro: 'Arquivo muito grande (máx. 3MB).' });
-    }
+    if (!midia.exigirMidia(res, arquivo_pdf, { rotulo: 'Espelho', pdf: true })) return;
+    // O tamanho é medido AQUI, antes de guardar: se o arquivo for para o R2, o
+    // que fica na coluna é a referência, e `LENGTH` dela não diz nada.
     const tamanhoKb = Math.round((arquivo_pdf.length * 0.75) / 1024);
     const esp = await one(
       `INSERT INTO espelhos_pagamento (id_motorista, titulo, arquivo_pdf, tamanho_kb, enviado_por)
        VALUES ($1,$2,$3,$4,$5) RETURNING id, titulo, tamanho_kb, criado_em, id_motorista`,
-      [id_motorista, titulo.trim(), arquivo_pdf, tamanhoKb, req.user.id]
+      [id_motorista, titulo.trim(), await arquivos.guardar(arquivo_pdf, { prefixo: 'espelho' }),
+       tamanhoKb, req.user.id]
     );
     res.status(201).json(esp);
   } catch (e) {
@@ -1487,9 +1496,201 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
 // DELETE /api/espelhos/:id — admin remove
 router.delete('/espelhos/:id', autenticar, exigir('espelhos'), async (req, res) => {
   try {
+    const esp = await one('SELECT arquivo_pdf FROM espelhos_pagamento WHERE id = $1', [req.params.id]);
     await run('DELETE FROM espelhos_pagamento WHERE id = $1', [req.params.id]);
+    await arquivos.apagar(esp?.arquivo_pdf);
     res.json({ mensagem: 'Removido.' });
   } catch (e) {
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// ══════════════════ PEDIDO DE ESPELHO ══════════════════
+//
+// O motorista pede o espelho de um mês; o financeiro atende (anexando o PDF
+// pelo caminho de sempre) ou recusa, dizendo por quê. Antes isso acontecia
+// por WhatsApp e não ficava registrado em lugar nenhum: ninguém sabia quantos
+// pedidos estavam abertos, nem há quanto tempo.
+
+/** "AAAA-MM", nunca no futuro e não antes de 2020 (o sistema não tem dado). */
+function referenciaValida(v) {
+  const s = String(v || '').trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) return null;
+  if (s < '2020-01' || s > mesAtual()) return null;
+  return s;
+}
+
+const COLUNAS_SOLIC = `s.id, s.id_motorista, s.referencia, s.observacao, s.status,
+                       s.resposta, s.id_espelho, s.atendida_em::text, s.criado_em::text`;
+
+/** Pendências demais é sinal de engano, não de necessidade. */
+const MAX_PEDIDOS_ABERTOS = 6;
+
+// POST /api/espelhos/solicitacoes — só o motorista pede, e só para si
+router.post('/espelhos/solicitacoes', autenticar, async (req, res) => {
+  try {
+    if (req.user.perfil !== 'motorista') {
+      return res.status(403).json({ erro: 'Só o motorista pede o próprio espelho.' });
+    }
+
+    const referencia = referenciaValida(req.body?.referencia);
+    if (!referencia) {
+      return res.status(400).json({ erro: 'Informe um mês válido, de 2020 até o mês atual.' });
+    }
+
+    const abertos = await one(
+      `SELECT COUNT(*)::int AS n FROM solicitacoes_espelho
+        WHERE id_motorista = $1 AND status = 'pendente'`,
+      [req.user.id]
+    );
+    if ((abertos?.n || 0) >= MAX_PEDIDOS_ABERTOS) {
+      return res.status(400).json({
+        erro: `Você já tem ${abertos.n} pedidos aguardando resposta. Espere o financeiro responder antes de pedir outro.`,
+      });
+    }
+
+    const observacao = req.body?.observacao ? val.limpar(req.body.observacao, 400) : null;
+
+    let pedido;
+    try {
+      pedido = await one(
+        `INSERT INTO solicitacoes_espelho (id_motorista, referencia, observacao)
+         VALUES ($1,$2,$3)
+         RETURNING id, referencia, observacao, status, criado_em::text`,
+        [req.user.id, referencia, observacao]
+      );
+    } catch (e) {
+      // O índice parcial impede dois pedidos abertos do mesmo mês. Sem esta
+      // tradução, o motorista recebia um 500 com a mensagem do Postgres.
+      if (e.code === '23505') {
+        return res.status(409).json({ erro: 'Você já pediu o espelho desse mês e ele ainda está aguardando resposta.' });
+      }
+      throw e;
+    }
+
+    // Quem cuida do dinheiro precisa saber que há um pedido esperando.
+    const equipe = await all(
+      `SELECT id FROM usuarios WHERE ativo = true AND perfil = ANY($1::text[])`,
+      [['admin', 'colaborador']]
+    );
+    const motorista = await one('SELECT nome FROM motoristas WHERE id = $1', [req.user.id]);
+    for (const u of equipe) {
+      await notif.avisar({
+        dono_id: u.id, dono_tipo: 'usuario', tipo: 'espelho_solicitado',
+        titulo: `${motorista?.nome || 'Um motorista'} pediu o espelho de ${referencia}`,
+        mensagem: observacao || null,
+        secao: 'financeiro',
+      });
+    }
+
+    await auditar(req, 'espelho_solicitado', {
+      alvo_tipo: 'motorista', alvo_id: req.user.id, detalhe: referencia,
+    });
+
+    res.status(201).json(pedido);
+  } catch (e) {
+    console.error('POST /espelhos/solicitacoes:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// GET /api/espelhos/solicitacoes — motorista: os seus; escritório: todos
+router.get('/espelhos/solicitacoes', autenticar, exigirLeituraDinheiro, async (req, res) => {
+  try {
+    const params = [];
+    const conds = [];
+
+    if (req.user.perfil === 'motorista') {
+      params.push(req.user.id);
+      conds.push(`s.id_motorista = $${params.length}`);
+    } else if (req.query.id_motorista) {
+      params.push(req.query.id_motorista);
+      conds.push(`s.id_motorista = $${params.length}`);
+    }
+    if (req.query.status) {
+      params.push(String(req.query.status));
+      conds.push(`s.status = $${params.length}`);
+    }
+
+    const lista = await all(
+      `SELECT ${COLUNAS_SOLIC}, m.nome AS motorista_nome
+         FROM solicitacoes_espelho s
+         JOIN motoristas m ON m.id = s.id_motorista
+        ${conds.length ? 'WHERE ' + conds.join(' AND ') : ''}
+        ORDER BY s.status = 'pendente' DESC, s.criado_em DESC
+        LIMIT 200`,
+      params
+    );
+    res.json(lista);
+  } catch (e) {
+    console.error('GET /espelhos/solicitacoes:', e.message);
+    res.status(500).json({ erro: e.message });
+  }
+});
+
+// PATCH /api/espelhos/solicitacoes/:id — o financeiro responde
+router.patch('/espelhos/solicitacoes/:id', autenticar, exigir('espelhos'), async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'Pedido inválido.' });
+
+    const status = String(req.body?.status || '');
+    if (!['atendida', 'recusada'].includes(status)) {
+      return res.status(400).json({ erro: 'Responda com "atendida" ou "recusada".' });
+    }
+
+    const resposta = req.body?.resposta ? val.limpar(req.body.resposta, 400) : null;
+    if (status === 'recusada' && !resposta) {
+      return res.status(400).json({ erro: 'Diga o motivo da recusa — o motorista precisa saber o que fazer.' });
+    }
+
+    const pedido = await one('SELECT * FROM solicitacoes_espelho WHERE id = $1', [req.params.id]);
+    if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+    if (pedido.status !== 'pendente') {
+      return res.status(409).json({ erro: 'Este pedido já foi respondido.' });
+    }
+
+    // O espelho anexado, quando houver, tem de ser do MESMO motorista —
+    // senão um clique errado manda o pagamento de um para a tela de outro.
+    let idEspelho = null;
+    if (req.body?.id_espelho) {
+      if (!val.validarUUID(req.body.id_espelho)) {
+        return res.status(400).json({ erro: 'Espelho inválido.' });
+      }
+      const esp = await one('SELECT id, id_motorista FROM espelhos_pagamento WHERE id = $1', [req.body.id_espelho]);
+      if (!esp) return res.status(404).json({ erro: 'Espelho não encontrado.' });
+      if (esp.id_motorista !== pedido.id_motorista) {
+        return res.status(400).json({ erro: 'Esse espelho é de outro motorista.' });
+      }
+      idEspelho = esp.id;
+    }
+
+    const atualizado = await one(
+      `UPDATE solicitacoes_espelho
+          SET status = $2, resposta = $3, id_espelho = $4,
+              atendida_por = $5, atendida_em = NOW()
+        WHERE id = $1
+        RETURNING id, referencia, status, resposta, id_espelho, atendida_em::text`,
+      [pedido.id, status, resposta, idEspelho, req.user.id]
+    );
+
+    await notif.avisarMotorista(
+      pedido.id_motorista,
+      status === 'atendida' ? 'espelho_enviado' : 'espelho_recusado',
+      status === 'atendida'
+        ? `O espelho de ${pedido.referencia} está disponível`
+        : `O pedido do espelho de ${pedido.referencia} não foi atendido`,
+      resposta,
+      'faturamento'
+    );
+
+    await auditar(req, 'espelho_solicitacao_respondida', {
+      alvo_tipo: 'motorista', alvo_id: pedido.id_motorista,
+      detalhe: `${pedido.referencia} → ${status}`,
+    });
+
+    res.json(atualizado);
+  } catch (e) {
+    console.error('PATCH /espelhos/solicitacoes/:id:', e.message);
     res.status(500).json({ erro: e.message });
   }
 });

@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import * as fin from '@/services/financeiro';
 import type { AnexoFechamento, FechamentoDetalhe, TipoAnexo } from '@/services/financeiro';
-import type { ArquivoPreparado } from '@/utils/arquivos';
+import { ehArquivoPdf, type ArquivoPreparado } from '@/utils/arquivos';
 import { fDataHora } from '@/utils/formato';
 import { ICONE_ANEXO, ROTULO_ANEXO, TIPOS_ANEXO } from './rotulos';
 import { Icone } from '@/components/layout/Icone';
@@ -53,7 +53,10 @@ export function AnexosFechamento({
         return;
       }
       const titulo = a.descricao || a.nome_arquivo || 'Comprovante';
-      const ehPdf = String(a.arquivo).startsWith('data:application/pdf');
+      // O tipo vem do servidor (`arquivo_mime`) porque o endereço do serviço
+      // de arquivos é um token e não diz o que é. Para o que está guardado no
+      // banco, continua saindo do próprio data URL.
+      const ehPdf = ehArquivoPdf(a.arquivo, a.arquivo_mime);
       // A janela é escrita com DOM, não com innerHTML: o arquivo é base64 que
       // veio do banco e o título é texto de quem enviou.
       const doc = janela.document;

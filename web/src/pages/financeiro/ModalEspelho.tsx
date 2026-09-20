@@ -8,15 +8,29 @@ import * as fin from '@/services/financeiro';
 import * as motoristasApi from '@/services/motoristas';
 import type { Motorista } from '@/types/motorista';
 import type { ArquivoPreparado } from '@/utils/arquivos';
+import { mesPorExtenso } from '@/utils/formato';
 import { fCpf } from '@/utils/rotulos';
 
-/** O escritório envia o PDF do espelho de pagamento para um motorista. */
+/**
+ * O escritório envia o PDF do espelho de pagamento para um motorista.
+ *
+ * Quando vem de um PEDIDO do motorista, o modal já chega com o destinatário
+ * e o título prontos, e o motorista não pode ser trocado: o arquivo anexado
+ * ali responde àquele pedido, e trocar o destino no meio do caminho é o
+ * jeito mais fácil de mandar o pagamento de um para a tela de outro.
+ */
 export function ModalEspelho({
   aberto,
   aoFechar,
+  pedido,
+  aoEnviar,
 }: {
   aberto: boolean;
   aoFechar: () => void;
+  /** Pedido que este envio responde. */
+  pedido?: { id_motorista: string; motorista_nome?: string; referencia: string } | null;
+  /** Chamado com o espelho recém-criado, para quem precisa ligá-lo ao pedido. */
+  aoEnviar?: (espelho: { id: string }) => void | Promise<void>;
 }) {
   const toast = useToast();
   const [motoristas, setMotoristas] = useState<Motorista[] | null>(null);
@@ -28,9 +42,17 @@ export function ModalEspelho({
 
   useEffect(() => {
     if (!aberto) return;
-    setTitulo('');
+    setTitulo(pedido ? `Espelho de ${mesPorExtenso(pedido.referencia)}` : '');
     setArquivo(null);
     setErro('');
+
+    // Vindo de um pedido, o destinatário já está decidido: nem carrega a
+    // lista de motoristas, que são 500 nomes para escolher um só.
+    if (pedido) {
+      setIdMotorista(pedido.id_motorista);
+      setMotoristas(null);
+      return;
+    }
 
     let vivo = true;
     setMotoristas(null);
@@ -49,7 +71,7 @@ export function ModalEspelho({
     return () => {
       vivo = false;
     };
-  }, [aberto, toast]);
+  }, [aberto, pedido, toast]);
 
   async function enviar() {
     setErro('');
@@ -59,11 +81,14 @@ export function ModalEspelho({
     }
     setSalvando(true);
     try {
-      await fin.enviarEspelho({
+      const espelho = await fin.enviarEspelho({
         id_motorista: idMotorista,
         titulo: titulo.trim(),
         arquivo_pdf: arquivo.dados,
       });
+      // Ligar o espelho ao pedido é parte do envio: se falhar, o arquivo já
+      // está no ar e quem chamou precisa saber que o pedido continua aberto.
+      if (aoEnviar) await aoEnviar(espelho);
       toast('ok', 'Espelho enviado!');
       aoFechar();
     } catch (e) {
@@ -75,22 +100,29 @@ export function ModalEspelho({
 
   return (
     <Modal aberto={aberto} aoFechar={aoFechar} titulo="Enviar espelho de pagamento" larguraMaxima={460}>
-      <CampoSelect
-        id="esp-mot"
-        label="Motorista"
-        value={idMotorista}
-        onChange={(e) => setIdMotorista(e.target.value)}
-      >
-        {motoristas === null ? (
-          <option value="">Carregando…</option>
-        ) : (
-          motoristas.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nome} — {fCpf(m.cpf)}
-            </option>
-          ))
-        )}
-      </CampoSelect>
+      {pedido ? (
+        <div className="alerta info margem-baixo-menor">
+          Respondendo ao pedido de <strong>{pedido.motorista_nome || 'motorista'}</strong> para o
+          mês de <strong>{mesPorExtenso(pedido.referencia)}</strong>.
+        </div>
+      ) : (
+        <CampoSelect
+          id="esp-mot"
+          label="Motorista"
+          value={idMotorista}
+          onChange={(e) => setIdMotorista(e.target.value)}
+        >
+          {motoristas === null ? (
+            <option value="">Carregando…</option>
+          ) : (
+            motoristas.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome} — {fCpf(m.cpf)}
+              </option>
+            ))
+          )}
+        </CampoSelect>
+      )}
 
       <CampoTexto
         id="esp-titulo"

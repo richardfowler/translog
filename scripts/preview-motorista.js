@@ -195,7 +195,65 @@ app.get('/api/rotas/dashboard', (_req, res) => res.json({
     sem_operacao: [],
   },
 }));
-app.get('/api/notificacoes', (_req, res) => res.json({ nao_lidas: 0, notificacoes: [] }));
+// ── Sino ───────────────────────────────────────────────────────────────
+// Com lista vazia não dava para ver o painel: nem o contador, nem o aviso
+// sumindo depois de visto, nem a aba das já lidas. /notificacoes/zerar
+// devolve as quatro ao estado de não lidas.
+const NOTIFICACOES_BASE = () => ([
+  { id: 'n1', tipo: 'fechamento_aprovado', titulo: 'Fechamento de agosto aprovado',
+    mensagem: 'O valor entra no próximo pagamento.', secao: 'meu-faturamento', lida: false,
+    criado_em: new Date(Date.now() - 3600e3).toISOString() },
+  { id: 'n2', tipo: 'ocorrencia_respondida', titulo: 'Sua ocorrência foi respondida',
+    mensagem: 'Veja o que o escritório respondeu sobre a caixa amassada.', secao: 'ocorrencias',
+    lida: false, criado_em: new Date(Date.now() - 26 * 3600e3).toISOString() },
+  { id: 'n3', tipo: 'comprovante_reprovado', titulo: 'Comprovante do treinamento reprovado',
+    mensagem: 'A foto saiu cortada — envie de novo.', secao: 'treinamentos', lida: false,
+    criado_em: new Date(Date.now() - 3 * 86400e3).toISOString() },
+  { id: 'n4', tipo: 'cadastro_aprovado', titulo: 'Cadastro aprovado',
+    mensagem: null, secao: 'dashboard', lida: true,
+    criado_em: new Date(Date.now() - 20 * 86400e3).toISOString() },
+]);
+let notificacoes = NOTIFICACOES_BASE();
+app.get('/notificacoes/zerar', (_req, res) => {
+  notificacoes = NOTIFICACOES_BASE();
+  res.json({ ok: true, nao_lidas: notificacoes.filter((n) => !n.lida).length });
+});
+app.get('/api/notificacoes', (_req, res) =>
+  res.json({ nao_lidas: notificacoes.filter((n) => !n.lida).length, notificacoes }));
+app.post('/api/notificacoes/lidas', (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : null;
+  notificacoes = notificacoes.map((n) => (!ids || ids.includes(n.id) ? { ...n, lida: true } : n));
+  res.json({ nao_lidas: notificacoes.filter((n) => !n.lida).length });
+});
+
+// ── Entrar ─────────────────────────────────────────────────────────────
+// O harness não tinha login: só dava para ver a tela, nunca atravessá-la.
+// Qualquer senha entra. E-mail com "2fa" cai no passo do código, para as
+// seis casas poderem ser testadas; lá, qualquer 6 dígitos passam.
+const SESSAO = () => ({
+  token: 'preview-token',
+  usuario: {
+    ...(perfil === 'escritorio' ? { ...USUARIO, perfil: 'admin', permissoes: PERMISSOES_ADMIN } : USUARIO),
+    dois_fatores: SITUACAO_2FA[estado2fa],
+    politica: { aceita: politicaAceita, versao_atual: '2026-09-1', versao_aceita: politicaAceita ? '2026-09-1' : null },
+  },
+});
+app.post('/api/auth/login', (req, res) => {
+  const email = String(req.body?.email || '');
+  if (!email || !req.body?.senha) return res.status(400).json({ erro: 'Preencha e-mail e senha.' });
+  if (/2fa/i.test(email)) {
+    return res.json({ etapa: '2fa', token_parcial: 'parcial', nome: 'Richard Benetti Fowler', dias_confianca: 30 });
+  }
+  res.json(SESSAO());
+});
+app.post('/api/auth/login/2fa', (req, res) => {
+  const codigo = String(req.body?.codigo || '');
+  if (!/^\d{6}$/.test(codigo) && !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(codigo)) {
+    return res.status(401).json({ erro: 'Código inválido.' });
+  }
+  res.json(SESSAO());
+});
+app.get('/api/auth/microsoft/status', (_req, res) => res.json({ ativo: false }));
 
 app.get('/api/fechamentos/meus', (_req, res) =>
   cenario === 'falha' ? quebrar(res) : res.json(FECHAMENTOS[cenario] ?? []));
@@ -289,7 +347,93 @@ app.get('/api/frete-first', (_req, res) => res.json({ tabelas: [], linhas: [] })
 // Endpoints que devolvem OBJETO e nao lista. O catch-all abaixo responde []
 // e as telas que fazem `resposta.campo.length` quebravam com ele.
 app.get('/api/descontos', (_req, res) => res.json({ total: 0, descontos: [] }));
-app.get('/api/espelhos', (_req, res) => res.json([]));
+// ── Agenda (calendário) ────────────────────────────────────────────────
+// Eventos espalhados pelo mês corrente, um de cada tipo, para a grade, a
+// legenda e o dia aberto poderem ser conferidos.
+app.get('/api/agenda', (req, res) => {
+  const hoje = new Date();
+  const dia = (n) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth(), n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const doEscritorio = perfil === 'escritorio';
+  const eventos = [
+    { tipo: 'rota', id: 'r1', data: dia(3), titulo: 'Guarulhos → Campinas',
+      detalhe: 'ABC-1D23', status: 'entregue', id_motorista: 'mot-1', motorista_nome: doEscritorio ? 'Richard Benetti Fowler' : null },
+    { tipo: 'rota', id: 'r2', data: dia(12), titulo: 'Campinas → Sorocaba',
+      detalhe: 'ABC-1D23', status: 'agendada', id_motorista: 'mot-1', motorista_nome: doEscritorio ? 'Richard Benetti Fowler' : null },
+    { tipo: 'rota', id: 'r3', data: dia(12), titulo: 'Sorocaba → Jundiaí',
+      detalhe: 'XYZ-9K87', status: 'agendada', id_motorista: 'mot-2', motorista_nome: doEscritorio ? 'Ana Paula Ribeiro' : null },
+    { tipo: 'ocorrencia', id: 'o1', data: dia(8), titulo: 'Ocorrência: avaria',
+      detalhe: 'media', status: 'aberta', id_motorista: 'mot-1', motorista_nome: null },
+    { tipo: 'fechamento', id: 'f1', data: dia(15), titulo: 'Fechamento 1ª quinzena',
+      detalhe: null, status: 'enviado', valor: 8432.9, id_motorista: 'mot-1', motorista_nome: null },
+    { tipo: 'documento', id: 'cnh-mot-1', data: dia(22), titulo: doEscritorio ? 'CNH de Ana Paula Ribeiro vence' : 'Sua CNH vence',
+      detalhe: null, status: 'vence', id_motorista: 'mot-1', motorista_nome: null },
+  ];
+  if (doEscritorio) {
+    eventos.push(
+      { tipo: 'despesa', id: 'd1', data: dia(5), titulo: 'Pagamento de fechamento',
+        detalhe: 'pagamento · Richard Benetti Fowler', status: 'pendente', valor: 8432.9,
+        id_motorista: 'mot-1', motorista_nome: 'Richard Benetti Fowler' },
+      { tipo: 'receita', id: 'rc1', data: dia(15), titulo: 'Repasse da operação',
+        detalhe: 'operacao', status: 'pago', valor: 41200, id_motorista: null, motorista_nome: null },
+    );
+  }
+  res.json({ de: req.query.de, ate: req.query.ate, eventos });
+});
+
+// ── Espelhos e os pedidos deles ────────────────────────────────────────
+// Guardados em memória, para os dois lados da conversa poderem ser
+// percorridos: o motorista pede, o escritório atende ou recusa.
+let espelhos = [];
+let pedidosEspelho = [
+  { id: 'pe-1', id_motorista: 'mot-2', motorista_nome: 'Ana Paula Ribeiro', referencia: '2026-07',
+    observacao: 'Preciso para o financiamento do veículo.', status: 'pendente',
+    resposta: null, id_espelho: null, atendida_em: null,
+    criado_em: new Date(Date.now() - 2 * 86400e3).toISOString() },
+];
+app.get('/api/espelhos', (_req, res) => res.json(espelhos));
+app.post('/api/espelhos', (req, res) => {
+  const esp = {
+    id: 'esp-' + (espelhos.length + 1),
+    titulo: req.body?.titulo || 'Espelho',
+    id_motorista: req.body?.id_motorista || 'mot-1',
+    tamanho_kb: Math.round(String(req.body?.arquivo_pdf || '').length * 0.75 / 1024),
+    criado_em: new Date().toISOString(),
+  };
+  espelhos = [esp, ...espelhos];
+  res.status(201).json(esp);
+});
+app.get('/api/espelhos/solicitacoes', (_req, res) =>
+  res.json(perfil === 'escritorio' ? pedidosEspelho : pedidosEspelho.filter((p) => p.id_motorista === 'mot-1')));
+app.post('/api/espelhos/solicitacoes', (req, res) => {
+  const referencia = String(req.body?.referencia || '');
+  if (pedidosEspelho.some((p) => p.id_motorista === 'mot-1' && p.referencia === referencia && p.status === 'pendente')) {
+    return res.status(409).json({ erro: 'Você já pediu o espelho desse mês e ele ainda está aguardando resposta.' });
+  }
+  const pedido = {
+    id: 'pe-' + (pedidosEspelho.length + 1), id_motorista: 'mot-1',
+    motorista_nome: USUARIO.nome, referencia, observacao: req.body?.observacao || null,
+    status: 'pendente', resposta: null, id_espelho: null, atendida_em: null,
+    criado_em: new Date().toISOString(),
+  };
+  pedidosEspelho = [pedido, ...pedidosEspelho];
+  res.status(201).json(pedido);
+});
+app.patch('/api/espelhos/solicitacoes/:id', (req, res) => {
+  const pedido = pedidosEspelho.find((p) => p.id === req.params.id);
+  if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado.' });
+  if (pedido.status !== 'pendente') return res.status(409).json({ erro: 'Este pedido já foi respondido.' });
+  if (req.body?.status === 'recusada' && !req.body?.resposta) {
+    return res.status(400).json({ erro: 'Diga o motivo da recusa — o motorista precisa saber o que fazer.' });
+  }
+  Object.assign(pedido, {
+    status: req.body?.status, resposta: req.body?.resposta || null,
+    id_espelho: req.body?.id_espelho || null, atendida_em: new Date().toISOString(),
+  });
+  res.json(pedido);
+});
 app.get('/api/fechamentos', (_req, res) => res.json([]));
 
 
@@ -349,9 +493,64 @@ const BLOCOS_SOBRE = [
 
 const SOBRE = BLOCOS_SOBRE.map((b) => b.join(String.fromCharCode(10))).join(String.fromCharCode(10, 10, 10));
 
+// O conteúdo editável agora é gravável no harness: o modo de alteração de
+// Treinamentos e de Operações precisa de ida e volta para ser percorrido.
+const CONTEUDOS = { sobre_empresa: SOBRE };
 app.get('/api/conteudo/:chave', (req, res) => {
-  if (req.params.chave === 'sobre_empresa') return res.json({ valor: SOBRE });
+  if (CONTEUDOS[req.params.chave] !== undefined) return res.json({ valor: CONTEUDOS[req.params.chave] });
   res.json({ valor: 'TREINAMENTOS — LAST MILE IMEDIATO NEXWAY' });
+});
+app.patch('/api/conteudo/:chave', (req, res) => {
+  CONTEUDOS[req.params.chave] = String(req.body?.valor || '');
+  res.json({ mensagem: 'Conteúdo salvo.' });
+});
+
+// ── Operações e os valores por perfil (Tabela de Valores em modo de alteração) ──
+let operacoes = [
+  { id: 'op-1', nome: 'Last - Ribeirão Preto', local: 'CD Ribeirão Preto', tipo: 'last', ativo: true,
+    horario_manha: '06:00', horario_tarde: '13:00', sla_minimo: '95%', regras: 'Uso obrigatório de EPI.',
+    valores: [
+      { id: 'v-1', perfil_veiculo: 'Fiorino', valor_fixo_mensal: 4200, valor_diaria: 210 },
+      { id: 'v-2', perfil_veiculo: 'VUC', valor_fixo_mensal: 6800, valor_diaria: 340 },
+    ] },
+  { id: 'op-2', nome: 'First - Malha nacional', local: null, tipo: 'first', ativo: true,
+    total_hubs: 48, km_maximo: 1500, valores: [] },
+];
+let seqValor = 3;
+app.get('/api/operacoes', (_req, res) => res.json(operacoes));
+app.patch('/api/operacoes/:id', (req, res) => {
+  const op = operacoes.find((o) => o.id === req.params.id);
+  if (!op) return res.status(404).json({ erro: 'Operação não encontrada.' });
+  Object.assign(op, req.body || {});
+  res.json(op);
+});
+app.post('/api/operacoes/:id/valores', (req, res) => {
+  const op = operacoes.find((o) => o.id === req.params.id);
+  if (!op) return res.status(404).json({ erro: 'Operação não encontrada.' });
+  const v = { id: 'v-' + seqValor++, perfil_veiculo: req.body?.perfil_veiculo,
+              valor_fixo_mensal: req.body?.valor_fixo_mensal ? Number(req.body.valor_fixo_mensal) : null,
+              valor_diaria: Number(req.body?.valor_diaria) };
+  op.valores.push(v);
+  res.status(201).json(v);
+});
+app.patch('/api/operacoes/valores/:valorId', (req, res) => {
+  for (const op of operacoes) {
+    const v = op.valores.find((x) => x.id === req.params.valorId);
+    if (v) {
+      Object.assign(v, { perfil_veiculo: req.body?.perfil_veiculo,
+        valor_fixo_mensal: req.body?.valor_fixo_mensal ? Number(req.body.valor_fixo_mensal) : null,
+        valor_diaria: Number(req.body?.valor_diaria) });
+      return res.json(v);
+    }
+  }
+  res.status(404).json({ erro: 'Valor não encontrado.' });
+});
+app.delete('/api/operacoes/valores/:valorId', (req, res) => {
+  for (const op of operacoes) {
+    const i = op.valores.findIndex((x) => x.id === req.params.valorId);
+    if (i >= 0) { op.valores.splice(i, 1); return res.json({ mensagem: 'Removido.' }); }
+  }
+  res.status(404).json({ erro: 'Valor não encontrado.' });
 });
 /* As telas que esperam um OBJETO, não uma lista.
    O curinga lá embaixo devolve `[]`, e `[].indicacoes` é undefined: a tela

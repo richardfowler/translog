@@ -648,8 +648,17 @@ button.resumo-card:active,
 .sub-titulo > svg { width: 15px; height: 15px; flex-shrink: 0; }
 
 /* Alerta é parágrafo com um ícone à esquerda: alinhar pelo topo, porque o
-   texto pode ter três linhas e o ícone não deve centralizar nelas. */
-.alerta {
+   texto pode ter três linhas e o ícone não deve centralizar nelas.
+
+   O `:has(> svg)` conserta um defeito antigo e bem visível: em `display:
+   flex` TODO filho vira item de flex, inclusive um <strong> no meio da
+   frase. Onde o alerta tinha ênfase no texto — "o frete sai da **tabela por
+   faixa de KM**", na Tabela de Valores — a frase se quebrava em colunas, com
+   o trecho em negrito saltando para o próprio bloco.
+
+   Só quem tem ícone direto precisa da linha flex; o resto volta a ser
+   parágrafo, e o texto corre normalmente. */
+.alerta:has(> svg) {
   display: flex;
   align-items: flex-start;
   gap: 9px;

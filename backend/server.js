@@ -128,12 +128,20 @@ app.use('/api',       require('./routes/motoristas'));
 app.use('/api',       require('./routes/dados'));
 app.use('/api',       require('./routes/fechamentos'));
 app.use('/api',       require('./routes/indicacoes'));
+app.use('/api',       require('./routes/agenda'));
+app.use('/api',       require('./routes/arquivos'));
 
 // ── Health check ──────────────────────────────────────────
 app.get('/api/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', db: 'connected', ts: new Date().toISOString() });
+    res.json({
+      status: 'ok', db: 'connected', ts: new Date().toISOString(),
+      // Onde os arquivos estão indo parar. Sem isto, um R2 mal configurado
+      // ficaria invisível: as fotos continuariam a cair no banco e ninguém
+      // saberia — a descoberta seria pelo tamanho do banco, meses depois.
+      arquivos: require('./lib/arquivos').configurado() ? 'r2' : 'banco',
+    });
   } catch (e) {
     res.status(503).json({ status: 'error', db: e.message });
   }

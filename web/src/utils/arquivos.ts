@@ -146,6 +146,28 @@ export async function prepararArquivo(
   return { dados, nome: arquivo.name, bytes: arquivo.size, encolhido: null };
 }
 
+/**
+ * É PDF?
+ *
+ * Duas origens possíveis para o mesmo arquivo: o data URL guardado no banco,
+ * que diz o tipo no começo da string, e o endereço do serviço de arquivos
+ * (`/api/arquivos/<token>`), que não diz nada — para esse, o servidor manda o
+ * tipo num campo ao lado. Quem chama passa os dois e não precisa saber de
+ * onde veio.
+ */
+export const ehArquivoPdf = (valor: string | null | undefined, mime?: string | null): boolean =>
+  String(mime || '').includes('application/pdf') ||
+  String(valor || '').startsWith('data:application/pdf');
+
+/**
+ * Acrescenta ao endereço do serviço de arquivos o pedido de download com nome.
+ * Num data URL não há o que acrescentar: `<a download>` já resolve.
+ */
+export function comoDownload(valor: string, nome: string): string {
+  if (!valor.startsWith('/api/arquivos/')) return valor;
+  return `${valor}?baixar=1&nome=${encodeURIComponent(nome)}`;
+}
+
 /** O rótulo que a caixa de upload mostra depois de receber o arquivo. */
 export const rotuloDoArquivo = (nome: string, r: ArquivoPreparado): string =>
   r.encolhido

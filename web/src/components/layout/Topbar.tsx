@@ -23,6 +23,9 @@ interface TopbarProps {
   aoAlternarMenu: () => void;
   aoAbrirPerfil: () => void;
   aoSair: () => void;
+  /** Menu lateral reduzido a ícones (só no desktop). */
+  menuReduzido: boolean;
+  aoReduzirMenu: () => void;
 }
 
 /**
@@ -52,7 +55,14 @@ function BotaoTema() {
   );
 }
 
-export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: TopbarProps) {
+export function Topbar({
+  titulo,
+  aoAlternarMenu,
+  aoAbrirPerfil,
+  aoSair,
+  menuReduzido,
+  aoReduzirMenu,
+}: TopbarProps) {
   const { usuario } = useAuth();
   const navegar = useNavigate();
   const inicial = usuario?.nome?.[0]?.toUpperCase() ?? '';
@@ -70,6 +80,20 @@ export function Topbar({ titulo, aoAlternarMenu, aoAbrirPerfil, aoSair }: Topbar
         aria-label="Abrir menu"
       >
         <Icone nome="menu" tamanho={20} />
+      </button>
+
+      {/* No desktop o menu não abre e fecha — ele encolhe. Reduzido, sobra
+          só a coluna de ícones e o conteúdo ganha os 180px de largura que
+          faltavam nas tabelas mais largas do sistema. */}
+      <button
+        type="button"
+        className="btn-reduzir"
+        onClick={aoReduzirMenu}
+        aria-pressed={menuReduzido}
+        aria-label={menuReduzido ? 'Expandir o menu lateral' : 'Reduzir o menu lateral'}
+        title={menuReduzido ? 'Expandir o menu' : 'Reduzir o menu'}
+      >
+        <Icone nome={menuReduzido ? 'panel-left-open' : 'panel-left-close'} tamanho={18} />
       </button>
 
       {/* O logo leva ao Dashboard, como o da sidebar. Antes ele abria o menu —

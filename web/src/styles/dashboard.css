@@ -597,9 +597,51 @@
   color: var(--txt);
 }
 
+/* ── O dashboard entrando ──────────────────────────────────────────────
+   Os cartões sobem em cascata, na ordem de leitura. É a mesma entrada da
+   tela de login, com a mesma medida curta: 60ms entre cartões. O ganho não
+   é enfeite — é que o olho tem por onde começar numa tela que abre com
+   quatro blocos de números ao mesmo tempo.
+
+   `both` mantém o estado inicial durante o atraso; sem ele o cartão pisca
+   na posição final antes de começar. */
+.metricas > *,
+.acoes > * {
+  animation: entraCartao .42s var(--ease-saida) backwards;
+}
+
+.metricas > :nth-child(1), .acoes > :nth-child(1) { animation-delay: .04s; }
+.metricas > :nth-child(2), .acoes > :nth-child(2) { animation-delay: .10s; }
+.metricas > :nth-child(3), .acoes > :nth-child(3) { animation-delay: .16s; }
+.metricas > :nth-child(4), .acoes > :nth-child(4) { animation-delay: .22s; }
+.metricas > :nth-child(n + 5),
+.acoes > :nth-child(n + 5) { animation-delay: .28s; }
+
+@keyframes entraCartao {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Reordenar as colunas quando a janela encolhe é mudança de grade, e grade
+   não interpola. O que dá continuidade é o cartão levar a própria mudança
+   de tamanho numa transição — sem isso, reduzir a janela reposiciona tudo
+   num quadro só. */
+.metrica,
+.acao {
+  transition:
+    transform var(--tr-media),
+    box-shadow var(--tr-media),
+    border-color var(--tr-media),
+    width .24s var(--ease-saida),
+    padding .24s var(--ease-saida);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .metrica:hover, .metrica:active,
   .acao:hover, .acao:active { transform: none; }
+  .metricas > *,
+  .acoes > * { animation: none; }
+  .metrica, .acao { transition: none; }
 }
 
 /* Mesma correção de fluxo do casca.css, pelo mesmo motivo: <span> dentro de

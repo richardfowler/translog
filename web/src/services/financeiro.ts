@@ -222,9 +222,18 @@ export const anexar = (
   corpo: { tipo: TipoAnexo; descricao?: string; nome_arquivo?: string; arquivo: string }
 ) => post<AnexoFechamento>(`/fechamentos/${id}/anexos`, corpo);
 
-/** O conteúdo do anexo, sob demanda: `{ ...dados, arquivo: 'data:...' }`. */
+/**
+ * O conteúdo do anexo, sob demanda.
+ *
+ * `arquivo` é o data URL de sempre quando o arquivo está no banco, ou um
+ * endereço `/api/arquivos/…` quando ele mora no serviço de arquivos. Nos dois
+ * casos serve direto em `src`; `arquivo_mime` é quem diz se é PDF, porque o
+ * endereço sozinho não diz.
+ */
 export const anexo = (idAnexo: string) =>
-  get<AnexoFechamento & { arquivo: string }>(`/fechamentos/anexos/${idAnexo}`);
+  get<AnexoFechamento & { arquivo: string; arquivo_mime?: string }>(
+    `/fechamentos/anexos/${idAnexo}`
+  );
 
 export const removerAnexo = (idAnexo: string) =>
   del<{ mensagem?: string }>(`/fechamentos/anexos/${idAnexo}`);
@@ -271,7 +280,7 @@ export const descontos = (p?: ParametrosQuery) =>
   get<{ total: number; descontos: Desconto[] }>('/descontos?' + query(p));
 
 export const comprovanteDesconto = (id: string) =>
-  get<{ comprovante: string }>(`/descontos/${id}/comprovante`);
+  get<{ comprovante: string; comprovante_mime?: string }>(`/descontos/${id}/comprovante`);
 
 export const criarDesconto = (corpo: {
   id_motorista: string;
@@ -306,7 +315,9 @@ export interface Espelho {
 export const espelhos = (p?: ParametrosQuery) => get<Espelho[]>('/espelhos?' + query(p));
 
 export const espelhoArquivo = (id: string) =>
-  get<{ titulo: string; arquivo_pdf: string }>(`/espelhos/${id}/arquivo`);
+  get<{ titulo: string; arquivo_pdf: string; arquivo_pdf_mime?: string }>(
+    `/espelhos/${id}/arquivo`
+  );
 
 export const enviarEspelho = (corpo: {
   id_motorista: string;
@@ -315,3 +326,35 @@ export const enviarEspelho = (corpo: {
 }) => post<Espelho>('/espelhos', corpo);
 
 export const removerEspelho = (id: string) => del<{ mensagem?: string }>(`/espelhos/${id}`);
+
+// ── Pedido de espelho ──────────────────────────────────────────────────────
+// O motorista pede o espelho de um mês; o financeiro atende ou recusa. O
+// pedido é um registro com dono, data e desfecho — antes era uma mensagem de
+// WhatsApp que ninguém conseguia acompanhar.
+
+export interface SolicitacaoEspelho {
+  id: string;
+  id_motorista: string;
+  /** Competência pedida, no formato "AAAA-MM". */
+  referencia: string;
+  observacao: string | null;
+  status: 'pendente' | 'atendida' | 'recusada';
+  /** O que o financeiro respondeu — obrigatório quando recusa. */
+  resposta: string | null;
+  id_espelho: string | null;
+  atendida_em: string | null;
+  criado_em: string;
+  /** Só vem para o escritório, que vê os pedidos de todo mundo. */
+  motorista_nome?: string;
+}
+
+export const solicitacoesEspelho = (p?: ParametrosQuery) =>
+  get<SolicitacaoEspelho[]>('/espelhos/solicitacoes?' + query(p));
+
+export const pedirEspelho = (corpo: { referencia: string; observacao?: string }) =>
+  post<SolicitacaoEspelho>('/espelhos/solicitacoes', corpo);
+
+export const responderPedidoEspelho = (
+  id: string,
+  corpo: { status: 'atendida' | 'recusada'; resposta?: string; id_espelho?: string }
+) => patch<SolicitacaoEspelho>(`/espelhos/solicitacoes/${id}`, corpo);

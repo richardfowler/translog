@@ -558,6 +558,74 @@
   outline-offset: 2px;
 }
 
+/* ── Aceite da LGPD ───────────────────────────────────────────────────
+   Mesma caixa do "Lembrar e-mail", mas alinhada pelo topo: o texto tem duas
+   linhas em tela estreita e, centralizado, o tique descia junto. */
+.login-termos {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 14px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--txt-sec);
+  cursor: pointer;
+}
+
+.login-termos input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  margin: 1px 0 0;
+  border: 1.5px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  cursor: pointer;
+  transition: background var(--tr-rapida), border-color var(--tr-rapida);
+}
+
+.login-termos input[type='checkbox']:checked {
+  background: var(--verde-fundo) var(--tique) center / 13px no-repeat;
+  border-color: var(--verde-fundo);
+}
+
+.login-termos input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--verde-txt);
+  outline-offset: 2px;
+}
+
+/* O link herda o tamanho do texto ao redor; sem isto ele sai com o corpo do
+   botão e quebra a linha no meio da frase. */
+.login-termos .link-verde {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* O texto da Política dentro do modal. Altura limitada para o modal não virar
+   uma página de rolagem infinita numa tela de notebook. */
+.login-termos-texto {
+  max-height: min(56vh, 460px);
+  overflow-y: auto;
+  padding-right: 6px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--txt-sec);
+}
+
+.login-termos-texto h2 {
+  margin: 18px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.login-termos-texto section:first-child h2 { margin-top: 0; }
+.login-termos-texto p { margin: 0 0 10px; }
+.login-termos-texto ul { margin: 0 0 10px; padding-left: 18px; }
+.login-termos-texto li { margin-bottom: 4px; }
+
 /* O tique é SVG embutido: uma imagem de 13px a mais na rede, numa tela que
    todo mundo abre, não se paga. */
 .login-painel {
@@ -594,6 +662,22 @@
 /* A seta não deve espremer quando o rótulo cresce em outra língua. */
 .login-card .btn.bloco svg { flex-shrink: 0; }
 
+/* Botão travado precisa PARECER travado. Sem isto, o ENTRAR continuava
+   verde e aceso enquanto o aceite não estava marcado: clicar e não
+   acontecer nada lê-se como sistema quebrado, não como "falta marcar". */
+.login-card .btn.bloco:disabled,
+.login-card .btn.bloco[data-disabled='true'] {
+  opacity: .45;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.login-card .btn.bloco:disabled:hover,
+.login-card .btn.bloco[data-disabled='true']:hover {
+  box-shadow: none;
+  transform: none;
+}
+
 /* O botão principal ganha o degradê da marca e um brilho que atravessa no
    hover — o único movimento decorativo desta tela, e só onde ela pede a
    ação. */
@@ -627,11 +711,156 @@
 
 .login-footer { text-align: left; margin-top: 24px; }
 
+/* ── As seis casas do código de verificação ────────────────────────────
+   O campo era um só, de 26px e letra espaçada, e a pessoa não tinha como
+   saber quantos dígitos faltavam sem contar na tela. Agora são seis casas
+   desenhadas; quem digita continua sendo o input, invisível por cima.
+
+   Em modo de recuperação (`.recuperacao`) as casas somem e o campo volta a
+   ser o de antes — um código como "A1B2-C3D4" não cabe em seis casas. */
+
+.codigo-2fa-palco { position: relative; }
+
+.codigo-2fa-casas {
+  display: flex;
+  gap: 8px;
+}
+
+.codigo-2fa-casa {
+  flex: 1;
+  min-width: 0;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--txt);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 11px;
+  transition: border-color var(--tr-rapida), background var(--tr-rapida), transform var(--tr-rapida);
+}
+
+/* O dígito recém-digitado dá um pulo curto: é a confirmação de que a tecla
+   entrou, que num campo de senha escondido ninguém tem. */
+.codigo-2fa-casa.preenchida {
+  border-color: var(--verde-fundo);
+  animation: casaPreenche .2s var(--ease-saida);
+}
+
+@keyframes casaPreenche {
+  from { transform: scale(.9); }
+  60%  { transform: scale(1.06); }
+  to   { transform: scale(1); }
+}
+
+/* A casa da vez só se acende quando o campo está com o foco — fora dele,
+   um cursor piscando numa tela parada é ruído. */
+.codigo-2fa-palco:focus-within .codigo-2fa-casa.ativa {
+  border-color: var(--verde-fundo);
+  background: var(--verde-dim);
+}
+
+.codigo-2fa-palco:focus-within .codigo-2fa-casa.ativa::after {
+  content: '';
+  width: 2px;
+  height: 26px;
+  background: var(--verde-fundo);
+  border-radius: 2px;
+  animation: cursorPisca 1.05s steps(1, end) infinite;
+}
+
+@keyframes cursorPisca {
+  50% { opacity: 0; }
+}
+
+/* Enquanto o servidor confere, as casas correm em onda: a espera passa a
+   ter forma, em vez de o botão simplesmente travar. */
+.codigo-2fa.verificando .codigo-2fa-casa {
+  animation: casaConfere 1s ease-in-out infinite;
+}
+
+.codigo-2fa.verificando .codigo-2fa-casa:nth-child(2) { animation-delay: .08s; }
+.codigo-2fa.verificando .codigo-2fa-casa:nth-child(3) { animation-delay: .16s; }
+.codigo-2fa.verificando .codigo-2fa-casa:nth-child(4) { animation-delay: .24s; }
+.codigo-2fa.verificando .codigo-2fa-casa:nth-child(5) { animation-delay: .32s; }
+.codigo-2fa.verificando .codigo-2fa-casa:nth-child(6) { animation-delay: .40s; }
+
+@keyframes casaConfere {
+  0%, 100% { border-color: var(--border); }
+  50%      { border-color: var(--verde-fundo); background: var(--verde-dim); }
+}
+
+/* O input fica por cima, transparente: ele recebe o foco, o teclado e a
+   colagem; as casas mostram o resultado. */
+.campo.codigo-2fa:not(.recuperacao) input.campo-codigo-2fa {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: text;
+}
+
+/* ── A tela entrando ───────────────────────────────────────────────────
+   O cartão já subia inteiro. O que faltava era o de dentro: com tudo
+   aparecendo no mesmo quadro, a tela "pisca" pronta e o olho não tem por
+   onde começar. Em cascata, ele desce pelo formulário na ordem em que a
+   pessoa vai usá-lo.
+
+   A cascata é curta de propósito — 60ms entre blocos, 7 blocos, 420ms do
+   primeiro ao último. Entrada que se faz notar atrasa quem só quer digitar
+   a senha.
+
+   Os delays vão em `:nth-child` porque os filhos do cartão mudam conforme
+   a etapa (login, 2FA, redefinir senha), e assim cada tela ganha a cascata
+   sem precisar marcar nada no JSX. */
+.login-card > * { animation: entraBloco .42s var(--ease-saida) backwards; }
+.login-card > :nth-child(1) { animation-delay: .10s; }
+.login-card > :nth-child(2) { animation-delay: .16s; }
+.login-card > :nth-child(3) { animation-delay: .22s; }
+.login-card > :nth-child(4) { animation-delay: .28s; }
+.login-card > :nth-child(5) { animation-delay: .34s; }
+.login-card > :nth-child(6) { animation-delay: .40s; }
+.login-card > :nth-child(n + 7) { animation-delay: .46s; }
+
+@keyframes entraBloco {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* A foto aparece por fusão, não por movimento: quem se move é o ::before,
+   que pertence à paralaxe do mouse e não pode receber outra transformação
+   por cima. */
+.login-foto { animation: entraFoto .9s var(--ease-saida) backwards; }
+
+@keyframes entraFoto {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* A marca e os selos entram depois da foto, na mesma cascata curta. */
+.login-marca > * { animation: entraBloco .5s var(--ease-saida) backwards; }
+.login-marca > :nth-child(1) { animation-delay: .22s; }
+.login-marca > :nth-child(2) { animation-delay: .32s; }
+.login-marca > :nth-child(3) { animation-delay: .40s; }
+.login-marca > :nth-child(4) { animation-delay: .48s; }
+
 @media (prefers-reduced-motion: reduce) {
   .login-malha { animation: none; }
   .login-foto::before { transition: none; }
   .login-card { animation: none; }
   .login-card .btn.primario:hover::after { animation: none; }
+  .login-card > *,
+  .login-foto,
+  .login-marca > * { animation: none; }
+  .codigo-2fa-casa,
+  .codigo-2fa.verificando .codigo-2fa-casa,
+  .codigo-2fa-palco:focus-within .codigo-2fa-casa.ativa::after { animation: none; }
 }
 
 /* ── O painel no celular ───────────────────────────────────────────────

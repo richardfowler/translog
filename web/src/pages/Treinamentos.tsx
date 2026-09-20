@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Comprovante } from '@/components/Comprovante';
+import { EditorConteudo } from '@/components/EditorConteudo';
+import { BotaoModoEdicao } from '@/components/ModoEdicao';
 import { Icone } from '@/components/layout/Icone';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
@@ -283,6 +285,11 @@ function TreinamentosDoMotorista() {
 function TreinamentosDoEscritorio() {
   const toast = useToast();
 
+  // O escritório acompanha o progresso; com um clique no canto, a mesma tela
+  // passa a editar o material que o motorista lê. Antes, alterar esse texto
+  // só era possível por dentro de Operações, no fim da página — longe de
+  // quem cuida de treinamento.
+  const [modoEdicao, setModoEdicao] = useState(false);
   const [lista, setLista] = useState<ProgressoTreinamento[] | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
@@ -322,10 +329,31 @@ function TreinamentosDoEscritorio() {
 
   return (
     <section className="sec ativa">
-      <h2 className="titulo">
-        <Icone nome="graduation-cap" /> Treinamentos
-      </h2>
+      <div className="sec-header">
+        <h2 className="titulo">
+          <Icone nome="graduation-cap" /> Treinamentos
+        </h2>
+        <BotaoModoEdicao
+          ativo={modoEdicao}
+          aoAlternar={setModoEdicao}
+          recurso="treinamentos"
+          oQue="o material de treinamento"
+        />
+      </div>
 
+      {modoEdicao ? (
+        <>
+          <p className="texto-secundario margem-baixo-media">
+            Este é o material que o motorista lê na tela de Treinamentos, abaixo dos módulos.
+            Salvou, ele já vê.
+          </p>
+          <EditorConteudo
+            chave="treinamentos"
+            ondeAparece="Aparece em Treinamentos, no bloco “Resumo em texto”."
+          />
+        </>
+      ) : (
+      <>
       <div className="filtros">
         <input
           type="text"
@@ -405,6 +433,8 @@ function TreinamentosDoEscritorio() {
           })
         )}
       </div>
+      </>
+      )}
     </section>
   );
 }

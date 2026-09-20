@@ -117,6 +117,15 @@ export const NAVEGACAO: ItemNavegacao[] = [
     secaoLegada: 'tabela-valores',
   },
 
+  {
+    caminho: '/calendario',
+    rotulo: 'Calendário',
+    titulo: 'Calendário',
+    icone: 'calendar-days',
+    publico: 'ambos',
+    secaoLegada: 'calendario',
+  },
+
   // ── Telas que os dois públicos abrem, cada um com a sua visão ────────────
   // No Vanilla, Ocorrências e Feedbacks já eram a MESMA seção para os dois
   // perfis; Cartões, Treinamentos e Configurações eram seções separadas
@@ -264,13 +273,13 @@ export function caminhoDaSecaoLegada(secao: string): string | null {
  * público via, na mesma sequência. Mudar a ordem aqui muda o menu.
  */
 const ORDEM_INTERNO = [
-  '/', '/motoristas', '/veiculos', '/rotas', '/prospeccao', '/financeiro',
+  '/', '/motoristas', '/veiculos', '/rotas', '/calendario', '/prospeccao', '/financeiro',
   '/operacoes', '/tabela-valores', '/ocorrencias', '/feedbacks',
   '/treinamentos', '/cartoes', '/indicacoes', '/configuracoes',
 ];
 
 const ORDEM_MOTORISTA = [
-  '/', '/faturamento', '/indique-e-ganhe', '/minha-operacao', '/ocorrencias',
+  '/', '/faturamento', '/indique-e-ganhe', '/minha-operacao', '/calendario', '/ocorrencias',
   '/feedbacks', '/cartoes', '/treinamentos', '/politica-valores',
   '/sobre-empresa', '/duvidas', '/configuracoes',
 ];
