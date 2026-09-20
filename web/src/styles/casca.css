@@ -62,55 +62,6 @@
 .sidebar-logo-link:active { transform: scale(.97); }
 .sidebar-logo-link:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
 
-.marca-bloco {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  margin-top: 18px;
-  padding: 8px;
-  border-radius: var(--raio-pilula);
-  background: transparent;
-  border: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--tr-rapida);
-}
-
-.marca-bloco:hover { background: rgba(255, 255, 255, .06); }
-.marca-bloco:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
-
-.marca-txt { flex: 1; min-width: 0; }
-
-.marca-nome {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: -.01em;
-  line-height: 1.2;
-}
-
-.marca-sub {
-  font-size: 11.5px;
-  color: rgba(255, 255, 255, .55);
-  margin-top: 1px;
-}
-
-.marca-seta {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, .08);
-  color: rgba(255, 255, 255, .8);
-}
-
 /* ── Itens ─────────────────────────────────────────────────────────────
    A faixa de 3px à esquerda do legado sai; entra a pílula. O ativo é
    preenchimento verde com branco por cima — e por isso usa o verde de
@@ -297,6 +248,67 @@
   .main   { margin-left: var(--sidebar); }
 }
 
+/* ══ MENU REDUZIDO ════════════════════════════════════════════════════
+   Reduzir é mudar UMA variável: `--sidebar`. A sidebar usa-a na largura, a
+   topbar no recuo e a área de conteúdo na margem — então as três andam
+   juntas, sem nenhuma delas saber da existência do botão.
+
+   A transição vai nas três, e é o que faz o painel "abrir" enquanto o menu
+   encolhe, em vez de a tela saltar de um estado para o outro. */
+:root[data-menu='reduzido'] { --sidebar: 78px; }
+
+@media (min-width: 1024px) {
+  .sidebar { transition: width .26s var(--ease-saida); }
+  .main    { transition: margin-left .26s var(--ease-saida); }
+  .topbar  { transition: padding-left .26s var(--ease-saida); }
+
+  /* O rótulo some, o ícone fica centrado e o item vira um quadrado. */
+  :root[data-menu='reduzido'] .mi-txt,
+  :root[data-menu='reduzido'] .suporte-topo,
+  :root[data-menu='reduzido'] .sidebar-footer { display: none; }
+
+  :root[data-menu='reduzido'] .mi {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+    gap: 0;
+  }
+
+  /* O contador não some junto com o rótulo: ele é a razão de alguém olhar
+     o menu. Vira um ponto no canto do ícone. */
+  :root[data-menu='reduzido'] .mi-contador {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    margin: 0;
+  }
+
+  :root[data-menu='reduzido'] .mi { position: relative; }
+
+  /* O lockup é largo (716×223); na coluna estreita ele acompanha a largura
+     disponível em vez de vazar. */
+  :root[data-menu='reduzido'] .sidebar { padding-left: 8px; padding-right: 8px; }
+  :root[data-menu='reduzido'] .sidebar-logo { padding: 18px 2px 12px; align-items: center; }
+  :root[data-menu='reduzido'] .sidebar-logo-link { width: 100%; }
+  :root[data-menu='reduzido'] .sidebar-logo-img { height: auto; width: 100%; }
+
+  /* O bloco de suporte vira só o botão, com o ícone no lugar da palavra. */
+  :root[data-menu='reduzido'] .sidebar-suporte { padding: 10px 4px; }
+  :root[data-menu='reduzido'] .suporte-botao {
+    font-size: 0;
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+  :root[data-menu='reduzido'] .suporte-botao svg { width: 18px; height: 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .main,
+  .topbar { transition: none; }
+}
+
 /* No desktop o título da tela sai da topbar: a referência dá esse espaço
    para a busca, e o título já é dito pelo item ativo do menu e pelo
    cabeçalho da própria página. No celular ele volta, porque lá o menu está
@@ -480,6 +492,27 @@
    ícone. `--brand-blue` é o mesmo azul nos dois temas. */
 .sino-contador { border: 2px solid var(--casca-fundo); }
 
+/* Aviso que acabou de ser lido com o painel aberto. Ele perde o destaque de
+   "novo" na hora — é o sinal de que foi visto — mas continua legível e
+   clicável até o painel fechar. */
+/* `--tr-media` não serve aqui: ele já vem com a curva embutida, e numa
+   declaração de `animation` isso viraria duas funções de tempo. */
+.sino-item.ja-lida {
+  background: transparent;
+  animation: sino-esmaece .28s var(--ease-saida) both;
+}
+
+.sino-item.ja-lida .sino-titulo { font-weight: 500; }
+
+@keyframes sino-esmaece {
+  from { background: var(--verde-dim); }
+  to   { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sino-item.ja-lida { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mi:hover,
   .mi:active,
@@ -489,11 +522,9 @@
 
 /* ── Correção de fluxo ─────────────────────────────────────────────────
    Estes rótulos são <span> dentro de <span>, e span é inline: sem isto o
-   título e o subtítulo saem colados na mesma linha ("NexwaySistema de
-   Logística"). São <span> e não <div> de propósito — vários deles vivem
-   dentro de <button>, e <div> dentro de botão é markup inválido. */
-.marca-nome,
-.marca-sub,
+   nome e o papel saem colados na mesma linha ("Maria SilvaOperador"). São
+   <span> e não <div> de propósito — vários deles vivem dentro de <button>,
+   e <div> dentro de botão é markup inválido. */
 .perfil-nome,
 .perfil-papel,
 .suporte-titulo,
@@ -532,6 +563,29 @@
 .btn-menu:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
 
 @media (min-width: 1024px) { .btn-menu { display: none; } }
+
+/* ── Reduzir o menu ────────────────────────────────────────────────────
+   O botão aparece só onde o menu é uma coluna fixa. No celular ele não faz
+   sentido: lá o menu já é uma gaveta que abre e fecha. */
+.btn-reduzir {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--tr-rapida);
+}
+
+.btn-reduzir:hover { background: rgba(255, 255, 255, .14); }
+.btn-reduzir:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
+
+@media (min-width: 1024px) { .btn-reduzir { display: flex; } }
 
 @media (max-width: 1023px) {
   /* O lockup sai; quem abre o menu é o botão. */

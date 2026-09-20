@@ -13,6 +13,7 @@ import { Exigir2fa } from '@/pages/Exigir2fa';
 import { AceitePrivacidade } from '@/pages/politica/AceitePrivacidade';
 import { Icone } from '@/components/layout/Icone';
 import { LimiteDeErro } from '@/components/LimiteDeErro';
+import * as armazenamento from '@/services/armazenamento';
 
 /**
  * A moldura de tudo que está logado: topbar, menu lateral, área de conteúdo e
@@ -34,6 +35,19 @@ export function AppLayout() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [tutorialAberto, setTutorialAberto] = useState(false);
+  // Menu reduzido a ícones, no desktop. A preferência volta com a pessoa.
+  const [menuReduzido, setMenuReduzido] = useState(() => armazenamento.getMenuReduzido());
+
+  /**
+   * Quem muda de largura é a variável `--sidebar`, no elemento raiz: a
+   * sidebar, a topbar e a área de conteúdo já a usam, e por isso as três se
+   * ajustam juntas — com a transição declarada no CSS, o painel "abre"
+   * enquanto o menu encolhe, em vez de saltar.
+   */
+  useEffect(() => {
+    document.documentElement.dataset.menu = menuReduzido ? 'reduzido' : '';
+    armazenamento.setMenuReduzido(menuReduzido);
+  }, [menuReduzido]);
 
   // O tutorial abre sozinho no primeiro acesso; depois, só pelo menu. Os 900ms
   // são do original: dão tempo de a tela montar antes de a janela cobrir tudo.
@@ -78,6 +92,8 @@ export function AppLayout() {
            segurança e os aparelhos lembrados, que é o que a seta promete. */
         aoAbrirPerfil={() => navegar('/configuracoes')}
         aoSair={() => setConfirmarSaida(true)}
+        menuReduzido={menuReduzido}
+        aoReduzirMenu={() => setMenuReduzido((v) => !v)}
       />
 
       <Sidebar

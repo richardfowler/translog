@@ -195,7 +195,65 @@ app.get('/api/rotas/dashboard', (_req, res) => res.json({
     sem_operacao: [],
   },
 }));
-app.get('/api/notificacoes', (_req, res) => res.json({ nao_lidas: 0, notificacoes: [] }));
+// ── Sino ───────────────────────────────────────────────────────────────
+// Com lista vazia não dava para ver o painel: nem o contador, nem o aviso
+// sumindo depois de visto, nem a aba das já lidas. /notificacoes/zerar
+// devolve as quatro ao estado de não lidas.
+const NOTIFICACOES_BASE = () => ([
+  { id: 'n1', tipo: 'fechamento_aprovado', titulo: 'Fechamento de agosto aprovado',
+    mensagem: 'O valor entra no próximo pagamento.', secao: 'meu-faturamento', lida: false,
+    criado_em: new Date(Date.now() - 3600e3).toISOString() },
+  { id: 'n2', tipo: 'ocorrencia_respondida', titulo: 'Sua ocorrência foi respondida',
+    mensagem: 'Veja o que o escritório respondeu sobre a caixa amassada.', secao: 'ocorrencias',
+    lida: false, criado_em: new Date(Date.now() - 26 * 3600e3).toISOString() },
+  { id: 'n3', tipo: 'comprovante_reprovado', titulo: 'Comprovante do treinamento reprovado',
+    mensagem: 'A foto saiu cortada — envie de novo.', secao: 'treinamentos', lida: false,
+    criado_em: new Date(Date.now() - 3 * 86400e3).toISOString() },
+  { id: 'n4', tipo: 'cadastro_aprovado', titulo: 'Cadastro aprovado',
+    mensagem: null, secao: 'dashboard', lida: true,
+    criado_em: new Date(Date.now() - 20 * 86400e3).toISOString() },
+]);
+let notificacoes = NOTIFICACOES_BASE();
+app.get('/notificacoes/zerar', (_req, res) => {
+  notificacoes = NOTIFICACOES_BASE();
+  res.json({ ok: true, nao_lidas: notificacoes.filter((n) => !n.lida).length });
+});
+app.get('/api/notificacoes', (_req, res) =>
+  res.json({ nao_lidas: notificacoes.filter((n) => !n.lida).length, notificacoes }));
+app.post('/api/notificacoes/lidas', (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : null;
+  notificacoes = notificacoes.map((n) => (!ids || ids.includes(n.id) ? { ...n, lida: true } : n));
+  res.json({ nao_lidas: notificacoes.filter((n) => !n.lida).length });
+});
+
+// ── Entrar ─────────────────────────────────────────────────────────────
+// O harness não tinha login: só dava para ver a tela, nunca atravessá-la.
+// Qualquer senha entra. E-mail com "2fa" cai no passo do código, para as
+// seis casas poderem ser testadas; lá, qualquer 6 dígitos passam.
+const SESSAO = () => ({
+  token: 'preview-token',
+  usuario: {
+    ...(perfil === 'escritorio' ? { ...USUARIO, perfil: 'admin', permissoes: PERMISSOES_ADMIN } : USUARIO),
+    dois_fatores: SITUACAO_2FA[estado2fa],
+    politica: { aceita: politicaAceita, versao_atual: '2026-09-1', versao_aceita: politicaAceita ? '2026-09-1' : null },
+  },
+});
+app.post('/api/auth/login', (req, res) => {
+  const email = String(req.body?.email || '');
+  if (!email || !req.body?.senha) return res.status(400).json({ erro: 'Preencha e-mail e senha.' });
+  if (/2fa/i.test(email)) {
+    return res.json({ etapa: '2fa', token_parcial: 'parcial', nome: 'Richard Benetti Fowler', dias_confianca: 30 });
+  }
+  res.json(SESSAO());
+});
+app.post('/api/auth/login/2fa', (req, res) => {
+  const codigo = String(req.body?.codigo || '');
+  if (!/^\d{6}$/.test(codigo) && !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(codigo)) {
+    return res.status(401).json({ erro: 'Código inválido.' });
+  }
+  res.json(SESSAO());
+});
+app.get('/api/auth/microsoft/status', (_req, res) => res.json({ ativo: false }));
 
 app.get('/api/fechamentos/meus', (_req, res) =>
   cenario === 'falha' ? quebrar(res) : res.json(FECHAMENTOS[cenario] ?? []));

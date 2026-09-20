@@ -3,12 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icone } from '@/components/layout/Icone';
 import { Button } from '@/components/ui/Button';
 import { CampoSenha } from '@/components/ui/CampoSenha';
+import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { SECOES } from '@/pages/politica/textoPrivacidade';
 import * as armazenamento from '@/services/armazenamento';
 import * as authApi from '@/services/auth';
-import { precisa2fa, type LoginPrecisa2fa } from '@/types/dominio';
+import { precisa2fa, type LoginConcluido, type LoginPrecisa2fa } from '@/types/dominio';
 import { mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
 
 /**
@@ -204,6 +206,78 @@ export function Alerta({ tipo, children }: { tipo: 'erro' | 'ok'; children: Reac
   return <div className={`alerta ${tipo}`}>{children}</div>;
 }
 
+// ── Aceite da LGPD, na porta de entrada ────────────────────────────────────
+
+/**
+ * Registra no servidor a ciência da Política com o aceite dado na tela de
+ * login, antes de a sessão começar.
+ *
+ * Sem isto, quem marcasse a caixa no login cairia mesmo assim na tela cheia
+ * de ciência logo depois — duas vezes a mesma pergunta. O aceite continua
+ * gravado do mesmo jeito de sempre (`POST /auth/politica/aceitar`, com
+ * auditoria e versão do texto): o que muda é ONDE ele é dado, não o registro.
+ *
+ * O token precisa existir antes da chamada, porque ela é autenticada. Se ela
+ * falhar, nada quebra: a sessão entra e o portão de dentro do sistema pede a
+ * ciência como pedia antes.
+ */
+async function comCienciaRegistrada(resp: LoginConcluido): Promise<LoginConcluido> {
+  const politica = resp.usuario.politica;
+  if (!politica || politica.aceita) return resp;
+
+  armazenamento.setToken(resp.token);
+  try {
+    const r = await authApi.aceitarPolitica();
+    return {
+      ...resp,
+      usuario: {
+        ...resp.usuario,
+        politica: {
+          ...politica,
+          aceita: true,
+          versao_aceita: r.versao_atual,
+          aceita_em: r.aceita_em,
+        },
+      },
+    };
+  } catch {
+    return resp;
+  }
+}
+
+/** O texto inteiro da Política, aberto a partir do link do aceite. */
+function ModalTermos({
+  aberto,
+  aoFechar,
+  aoAceitar,
+}: {
+  aberto: boolean;
+  aoFechar: () => void;
+  aoAceitar: () => void;
+}) {
+  return (
+    <Modal aberto={aberto} aoFechar={aoFechar} titulo="Termos de Uso e Política de Privacidade">
+      <div className="login-termos-texto">
+        {SECOES.map((s) => (
+          <section key={s.titulo}>
+            <h2>{s.titulo}</h2>
+            {s.corpo}
+          </section>
+        ))}
+      </div>
+
+      <div className="modal-acoes">
+        <button type="button" className="btn ghost" onClick={aoFechar}>
+          Fechar
+        </button>
+        <button type="button" className="btn primario" onClick={aoAceitar}>
+          Li e aceito
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 // ── Tela ───────────────────────────────────────────────────────────────────
 
 type Tela = 'login' | '2fa' | 'esqueci';
@@ -223,6 +297,10 @@ export function Login() {
   const [senha, setSenha] = useState('');
   const [lembrarEmail, setLembrarEmail] = useState(() => !!armazenamento.getEmailLembrado());
   const [msDisponivel, setMsDisponivel] = useState(false);
+  // O aceite da LGPD nasce desmarcado a cada visita: caixa que já vem marcada
+  // não é aceite, é uma caixa marcada.
+  const [aceitouTermos, setAceitouTermos] = useState(false);
+  const [termosAbertos, setTermosAbertos] = useState(false);
 
   const refEmail = useRef<HTMLInputElement>(null);
   const refSenha = useRef<HTMLInputElement>(null);
@@ -260,6 +338,10 @@ export function Login() {
       setErro('Preencha e-mail e senha.');
       return;
     }
+    if (!aceitouTermos) {
+      falhar('Para entrar, aceite os Termos de Uso e a Política de Privacidade.');
+      return;
+    }
 
     setErro('');
     setEnviando(true);
@@ -277,7 +359,7 @@ export function Login() {
       }
 
       toast('ok', `Bem-vindo, ${resp.usuario.nome}!`);
-      entrar(resp);
+      entrar(await comCienciaRegistrada(resp));
     } catch (e) {
       falhar(e instanceof Error ? e.message : 'Erro ao entrar.');
     } finally {
@@ -368,9 +450,35 @@ export function Login() {
         </button>
       </div>
 
+      {/* Aceite da LGPD na porta de entrada, como o cliente pediu. O texto
+          inteiro abre no link ao lado — o que a lei exige é acesso fácil à
+          informação (art. 9º), não uma caixa marcada no escuro. */}
+      <label className="login-termos">
+        <input
+          type="checkbox"
+          checked={aceitouTermos}
+          onChange={(e) => setAceitouTermos(e.target.checked)}
+        />
+        <span>
+          Li e aceito os{' '}
+          <button
+            type="button"
+            className="link-verde"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setTermosAbertos(true);
+            }}
+          >
+            Termos de Uso e a Política de Privacidade
+          </button>{' '}
+          (LGPD).
+        </span>
+      </label>
+
       <Alerta tipo="erro">{erro}</Alerta>
 
-      <Button bloco onPress={() => void fazerLogin()} isDisabled={enviando}>
+      <Button bloco onPress={() => void fazerLogin()} isDisabled={enviando || !aceitouTermos}>
         {enviando ? (
           <Spinner />
         ) : (
@@ -385,9 +493,14 @@ export function Login() {
           <div className="divisor-ou">
             <span>ou</span>
           </div>
+          {/* Entrar pela Microsoft sai desta página antes de haver sessão, e
+              por isso o aceite não tem como ser gravado aqui: quem vem por
+              esse caminho recebe a tela de ciência do lado de dentro, como
+              sempre foi. A caixa trava o botão do mesmo jeito. */}
           <button
             type="button"
             className="btn ms-btn bloco"
+            disabled={!aceitouTermos}
             onClick={() => {
               window.location.href = '/api/auth/microsoft';
             }}
@@ -408,6 +521,15 @@ export function Login() {
         <br />
         Imediato Nexway © 2025
       </p>
+
+      <ModalTermos
+        aberto={termosAbertos}
+        aoFechar={() => setTermosAbertos(false)}
+        aoAceitar={() => {
+          setAceitouTermos(true);
+          setTermosAbertos(false);
+        }}
+      />
     </Moldura>
   );
 }
@@ -442,7 +564,9 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
       const resp = await authApi.login2fa(pendente.token_parcial, limpo, lembrar);
       if (precisa2fa(resp)) return; // não acontece, mas mantém o tipo honesto
       toast('ok', `Bem-vindo, ${resp.usuario.nome}!`);
-      entrar(resp);
+      // O aceite foi dado no passo anterior, na tela de login — a verificação
+      // em duas etapas é continuação do mesmo fluxo.
+      entrar(await comCienciaRegistrada(resp));
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Código inválido.');
       setCodigo('');
@@ -463,6 +587,9 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
   }
 
   const primeiroNome = pendente.nome ? pendente.nome.split(' ')[0] : '';
+  // Letra ou hífen só aparecem no código de recuperação; o do autenticador é
+  // sempre numérico.
+  const ehRecuperacao = /[A-Za-z-]/.test(codigo);
 
   return (
     <>
@@ -473,23 +600,48 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
         </p>
       </div>
 
-      <div className="campo">
-        <label htmlFor="v2-codigo">Código</label>
-        <input
-          id="v2-codigo"
-          ref={refCodigo}
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={11}
-          placeholder="000000"
-          className="campo-codigo-2fa"
-          value={codigo}
-          onChange={(e) => aoDigitar(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void confirmar();
-          }}
-        />
+      {/* As seis casas são desenho: quem recebe o texto é o input de sempre,
+          invisível por cima delas. Assim o código continua colável de uma vez,
+          o autopreenchimento do SMS/autenticador segue funcionando, e o
+          código de RECUPERAÇÃO — que tem letra e hífen e não cabe em seis
+          casas — faz o campo voltar a ser um campo comum sozinho. */}
+      <div
+        className={`campo codigo-2fa${ehRecuperacao ? ' recuperacao' : ''}${
+          enviando ? ' verificando' : ''
+        }`}
+      >
+        <label htmlFor="v2-codigo">{ehRecuperacao ? 'Código de recuperação' : 'Código'}</label>
+        <div className="codigo-2fa-palco">
+          {!ehRecuperacao && (
+            <div className="codigo-2fa-casas" aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <span
+                  key={i}
+                  className={`codigo-2fa-casa${codigo[i] ? ' preenchida' : ''}${
+                    i === codigo.length && !enviando ? ' ativa' : ''
+                  }`}
+                >
+                  {codigo[i] ?? ''}
+                </span>
+              ))}
+            </div>
+          )}
+          <input
+            id="v2-codigo"
+            ref={refCodigo}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={11}
+            placeholder={ehRecuperacao ? 'XXXX-XXXX' : '000000'}
+            className="campo-codigo-2fa"
+            value={codigo}
+            onChange={(e) => aoDigitar(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void confirmar();
+            }}
+          />
+        </div>
       </div>
 
       <label className="login-lembrar login-lembrar-2fa">

@@ -35,12 +35,16 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
     <>
       <nav className={`sidebar${aberto ? ' aberto' : ''}`}>
         <div className="sidebar-logo">
-          {/* O arquivo do logo já É o lockup completo, com a palavra
-              "imediato nexway" desenhada dentro. Por isso o bloco abaixo diz
-              "Nexway" e não repete a marca inteira em texto. */}
-          {/* O logo leva ao Dashboard. É a convenção que quase todo sistema
-              segue, e a primeira coisa que as pessoas tentam antes de procurar
-              "Início" no menu. Botão de verdade, para funcionar no teclado. */}
+          {/* O arquivo do logo já É o lockup completo, com "imediato nexway"
+              desenhado dentro. Havia abaixo dele um segundo bloco escrito
+              "Nexway · Sistema de Logística", que repetia metade da marca em
+              texto e levava ao mesmo lugar: duas portas para o Dashboard,
+              coladas, uma delas escrevendo o nome errado da empresa.
+
+              Ficou só o logo, e ele leva ao Dashboard — a convenção que quase
+              todo sistema segue, e a primeira coisa que as pessoas tentam
+              antes de procurar "Início" no menu. Botão de verdade, para
+              funcionar no teclado. */}
           <button
             type="button"
             className="sidebar-logo-link"
@@ -51,24 +55,6 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
             aria-label="Imediato Nexway — ir para o Dashboard"
           >
             <img src={LOGO} alt="" className="sidebar-logo-img" />
-          </button>
-
-          <button
-            type="button"
-            className="marca-bloco"
-            onClick={() => {
-              aoFechar();
-              navigate('/');
-            }}
-            aria-label="Ir para o Dashboard"
-          >
-            <span className="marca-txt">
-              <span className="marca-nome">Nexway</span>
-              <span className="marca-sub">Sistema de Logística</span>
-            </span>
-            <span className="marca-seta" aria-hidden="true">
-              <Icone nome="chevron-right" tamanho={15} />
-            </span>
           </button>
         </div>
 
@@ -82,9 +68,14 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
                   end={item.caminho === '/'}
                   className={({ isActive }) => `mi${isActive ? ' ativo' : ''}`}
                   onClick={aoFechar}
+                  /* Com o menu reduzido sobra só o ícone; o título nativo é
+                     o que devolve o nome da tela a quem passa o mouse. */
+                  title={item.rotulo}
                 >
                   <Icone nome={item.icone} />
-                  {item.rotulo}
+                  {/* O rótulo precisa de um elemento próprio: com o menu
+                      reduzido a ícones, texto solto não teria como sumir. */}
+                  <span className="mi-txt">{item.rotulo}</span>
                   {pendentes > 0 && (
                     <span
                       className="mi-contador"
@@ -118,7 +109,7 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
               }}
             >
               <Icone nome="circle-help" />
-              Como usar o sistema
+              <span className="mi-txt">Como usar o sistema</span>
             </a>
           </li>
         </ul>

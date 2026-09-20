@@ -80,3 +80,16 @@ const CHAVE_EMAIL = 'tl_email';
 export const getEmailLembrado = (): string | null => ler(CHAVE_EMAIL);
 export const setEmailLembrado = (email: string): void => gravar(CHAVE_EMAIL, email);
 export const remEmailLembrado = (): void => apagar(CHAVE_EMAIL);
+
+/**
+ * Menu lateral reduzido a ícones. Fica no navegador, e não na conta: é
+ * preferência de tela — quem trabalha num monitor largo e num notebook quer
+ * coisas diferentes em cada um.
+ */
+const CHAVE_MENU = 'tl_menu_reduzido';
+
+export const getMenuReduzido = (): boolean => ler(CHAVE_MENU) === '1';
+export const setMenuReduzido = (v: boolean): void => {
+  if (v) gravar(CHAVE_MENU, '1');
+  else apagar(CHAVE_MENU);
+};
