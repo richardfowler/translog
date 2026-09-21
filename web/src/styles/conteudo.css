@@ -455,3 +455,167 @@
      logo abaixo. Nada fica sem caminho. */
   .slide-seta { display: none; }
 }
+
+/* ══ MATERIAL EM PDF ══════════════════════════════════════════════════
+   O escritório sobe o PDF pela própria tela e o motorista lê ali mesmo.
+   São duas faces do mesmo componente — a lista é a mesma nas duas; o que
+   muda é o punhado de botões que só quem edita enxerga. Por isso o estilo
+   é um só: se a linha ficasse diferente nos dois lados, quem sobe o
+   arquivo não estaria vendo o que o motorista vê. */
+
+.materiais-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.material-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--rm, 12px);
+  background: var(--surface);
+}
+
+.material-ic {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--verde-dim);
+  color: var(--verde-txt);
+}
+
+.material-corpo { flex: 1; min-width: 0; }
+
+.material-titulo {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--txt);
+  /* Título longo quebra em vez de empurrar os botões para fora da caixa. */
+  overflow-wrap: anywhere;
+}
+
+.material-desc {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--txt-sec);
+  overflow-wrap: anywhere;
+}
+
+.material-meta {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--txt-sec);
+}
+
+/* Os botões envolvem: no modo de alteração são seis, e numa tela média eles
+   não cabem em uma linha só. Envolver é melhor que encolher — botão de 28px
+   de largura não se acerta com o dedo. */
+.material-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+  align-items: flex-start;
+}
+
+/* `<a class="btn">` não herda o alinhamento que o `<button>` tem por padrão:
+   sem isto, o "Baixar" fica alguns pixels abaixo do "Abrir". */
+.material-acoes a.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+/* Botão de ícone sozinho (subir/descer): quadrado, com área de toque
+   inteira — o mínimo de 38px é o mesmo do resto do sistema. */
+.btn-icone {
+  min-width: 38px;
+  padding-left: 9px;
+  padding-right: 9px;
+  justify-content: center;
+}
+
+.material-renomear {
+  padding: 12px 14px;
+  border: 1px solid var(--verde-txt);
+  border-radius: var(--rm, 12px);
+  background: var(--surface);
+}
+
+/* A confirmação de apagar mora colada à linha que ela apaga: confirmação
+   longe do alvo é como se apaga a coisa errada. */
+.material-confirma {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.material-novo {
+  padding-top: 16px;
+  border-top: 1px dashed var(--border);
+}
+
+/* ── O PDF aberto dentro do sistema ──
+   O modal comum tem 520px e rola por dentro; um PDF nessa largura é ilegível.
+   Aqui ele ocupa a tela, e quem rola é o leitor de PDF do navegador, não o
+   modal — daí o `overflow: hidden`. */
+.modal-material {
+  max-width: min(1100px, 96vw);
+  height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.material-visor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.material-visor-img {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+@media (max-width: 640px) {
+  /* No celular a linha vira duas: a ficha em cima, os botões embaixo,
+     alinhados à esquerda como o texto. Lado a lado, o título sobrava em
+     três linhas para dar lugar a botões apertados. */
+  .material-item { flex-wrap: wrap; }
+  .material-corpo { flex-basis: calc(100% - 50px); }
+  .material-acoes { flex-basis: 100%; }
+
+  /* Tela cheia de verdade: o modal já sobe do rodapé nesta largura. */
+  .modal-material { height: 100%; max-height: 100%; border-radius: 0; }
+}
+
+/* De que módulo o material é, quando a lista de Treinamentos mistura o
+   material geral com o dos cinco módulos. Fica dentro do título porque é
+   parte dele: "EPIs · Cartilha de bolso" se lê como uma frase só. */
+.material-etiqueta {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--verde-dim);
+  color: var(--verde-txt);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  vertical-align: 1px;
+}

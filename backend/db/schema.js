@@ -663,6 +663,40 @@ async function initSchema() {
         ON solicitacoes_espelho(id_motorista, periodo_inicio, periodo_fim)
     `);
 
+    // ── Material em PDF, subido pelo escritório ─────────────
+    // O texto das abas já era editável (tabela `config`). O que continuava
+    // preso ao código era o MATERIAL: os slides dos cinco módulos são
+    // `/img/slides/<modulo>-<n>.jpg` versionados no repositório, e trocar um
+    // deles exigia commit e deploy. Esta tabela tira essa exigência: quem
+    // cuida do treinamento sobe o PDF pela própria tela.
+    //
+    // `arquivo` guarda a MESMA coisa que as colunas de foto do sistema — o
+    // data URL, ou `r2://chave` quando o R2 está configurado. É o que permite
+    // o material nascer já sabendo viver fora do banco, sem tratamento
+    // especial em lugar nenhum.
+    //
+    // Nada aqui substitui o material que já existe: o que está no repositório
+    // continua aparecendo. O PDF entra ao lado, e é isso que torna a mudança
+    // reversível — apagar o material devolve a tela ao que ela era.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS materiais (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        chave         TEXT NOT NULL,
+        titulo        TEXT NOT NULL,
+        descricao     TEXT,
+        arquivo       TEXT NOT NULL,
+        nome_arquivo  TEXT,
+        bytes         INTEGER,
+        ordem         INTEGER NOT NULL DEFAULT 0,
+        criado_por    UUID REFERENCES usuarios(id),
+        criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_materiais_chave ON materiais(chave, ordem, criado_em)
+    `);
+
     // ── Conteúdo inicial das abas do motorista (só grava se ainda não existir) ──
     const seedConteudo = [
       ['politica_valores_last', POLITICA_VALORES],

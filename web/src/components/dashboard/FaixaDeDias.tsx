@@ -1,9 +1,11 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Icone } from '@/components/layout/Icone';
 import * as agendaApi from '@/services/agenda';
 import type { EventoAgenda, TipoEvento } from '@/services/agenda';
+import { AFUNDA, CASCATA, ITEM_LATERAL, MOLA, SOBE } from '@/utils/movimento';
 
 /**
  * Os próximos dias correndo no dashboard.
@@ -41,6 +43,7 @@ const iso = (d: Date) =>
 
 export function FaixaDeDias() {
   const navigate = useNavigate();
+  const semMovimento = useReducedMotion();
   const trilho = useRef<HTMLDivElement>(null);
   const hoje = useRef<HTMLButtonElement>(null);
 
@@ -110,15 +113,25 @@ export function FaixaDeDias() {
         </p>
       )}
 
-      <div className="faixa-dias-trilho" ref={trilho}>
-        {dias.map((d, i) => {
+      {/* O pai orquestra a cascata; cada dia é um filho de `ITEM_LATERAL`.
+          Antes isto era `animation-delay` calculado no `style` — com o framer,
+          quem conta o tempo é o `staggerChildren`, e um dia a mais na janela
+          não exige mexer em aritmética nenhuma. */}
+      <motion.div
+        className="faixa-dias-trilho"
+        ref={trilho}
+        variants={CASCATA}
+        initial={semMovimento ? false : 'oculto'}
+        animate="visivel"
+      >
+        {dias.map((d) => {
           const chave = iso(d);
           const doDia = porDia.get(chave) ?? [];
           const ehHoje = chave === hojeIso;
           const passou = chave < hojeIso;
 
           return (
-            <button
+            <motion.button
               type="button"
               key={chave}
               ref={ehHoje ? hoje : undefined}
@@ -128,9 +141,10 @@ export function FaixaDeDias() {
                 (passou ? ' passou' : '') +
                 (doDia.length ? ' cheio' : '')
               }
-              // O atraso escalonado faz os dias entrarem correndo, um atrás do
-              // outro, em vez de a faixa inteira aparecer de uma vez.
-              style={{ animationDelay: `${i * 45}ms` }}
+              variants={ITEM_LATERAL}
+              whileHover={semMovimento ? undefined : SOBE}
+              whileTap={semMovimento ? undefined : AFUNDA}
+              transition={MOLA}
               onClick={() => navigate('/calendario')}
               aria-label={`${d.toLocaleDateString('pt-BR')} — ${doDia.length} evento(s)`}
             >
@@ -145,10 +159,10 @@ export function FaixaDeDias() {
                 ))}
                 {doDia.length > 2 && <span className="dia-mais">+{doDia.length - 2}</span>}
               </span>
-            </button>
+            </motion.button>
           );
         })}
-      </div>
+      </motion.div>
     </section>
   );
 }

@@ -1,6 +1,8 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import type { ReactNode } from 'react';
 
 import { Icone } from '@/components/layout/Icone';
+import { AFUNDA, MOLA, SOBE } from '@/utils/movimento';
 
 /**
  * O cartão de métrica do dashboard: ícone em chip, rótulo, valor grande e uma
@@ -59,6 +61,7 @@ export function CartaoMetrica({
   marca,
   aoClicar,
 }: PropsMetrica) {
+  const semMovimento = useReducedMotion();
   const vazio = valor === null || valor === undefined;
 
   const classesValor = [
@@ -113,8 +116,16 @@ export function CartaoMetrica({
   }
 
   return (
-    <button type="button" className="metrica" aria-busy={ocupado} onClick={aoClicar}>
+    <motion.button
+      type="button"
+      className="metrica"
+      aria-busy={ocupado}
+      onClick={aoClicar}
+      whileHover={semMovimento ? undefined : SOBE}
+      whileTap={semMovimento ? undefined : AFUNDA}
+      transition={MOLA}
+    >
       {conteudo}
-    </button>
+    </motion.button>
   );
 }

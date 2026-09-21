@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icone } from '@/components/layout/Icone';
@@ -12,6 +13,7 @@ import * as armazenamento from '@/services/armazenamento';
 import * as authApi from '@/services/auth';
 import { precisa2fa, type LoginConcluido, type LoginPrecisa2fa } from '@/types/dominio';
 import { mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
+import { MOLA } from '@/utils/movimento';
 
 /**
  * Telas de entrada do sistema: login, verificação em duas etapas e redefinir
@@ -566,6 +568,7 @@ export function Login() {
 function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () => void }) {
   const { entrar } = useAuth();
   const toast = useToast();
+  const semMovimento = useReducedMotion();
 
   /**
    * Seis casas, seis campos DE VERDADE — um por dígito.
@@ -714,13 +717,20 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
               backspace volta e colar o código espalha os números pelas casas. */}
           <div className="codigo-2fa-casas">
             {digitos.map((d, i) => (
-              <input
+              <motion.input
                 key={i}
                 id={`v2-casa-${i}`}
                 ref={(el) => {
                   casas.current[i] = el;
                 }}
                 className={`codigo-2fa-casa${d ? ' preenchida' : ''}`}
+                // O dígito pula ao ser escrito — passa de 0,88 a 1,06 e assenta
+                // em 1. É o que confirma, sem texto nenhum, que a casa pegou.
+                // Casa vazia fica sem `animate` de propósito: com um `animate`
+                // fixo em 1, o `whileFocus` seria desfeito no quadro seguinte.
+                animate={semMovimento || !d ? undefined : { scale: [0.88, 1.06, 1] }}
+                whileFocus={semMovimento ? undefined : { scale: 1.06 }}
+                transition={MOLA}
                 type="text"
                 inputMode="numeric"
                 // Só o primeiro recebe o preenchimento automático do código;

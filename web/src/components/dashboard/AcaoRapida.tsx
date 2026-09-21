@@ -1,4 +1,7 @@
+import { motion, useReducedMotion } from 'framer-motion';
+
 import { Icone } from '@/components/layout/Icone';
+import { AFUNDA, MOLA, SOBE } from '@/utils/movimento';
 
 /**
  * Um atalho da grade "Ações rápidas".
@@ -19,8 +22,17 @@ export function AcaoRapida({
   sub: string;
   aoClicar: () => void;
 }) {
+  const semMovimento = useReducedMotion();
+
   return (
-    <button type="button" className="acao" onClick={aoClicar}>
+    <motion.button
+      type="button"
+      className="acao"
+      onClick={aoClicar}
+      whileHover={semMovimento ? undefined : SOBE}
+      whileTap={semMovimento ? undefined : AFUNDA}
+      transition={MOLA}
+    >
       <span className={`acao-ic ${cor}`} aria-hidden="true">
         <Icone nome={icone} tamanho={19} />
       </span>
@@ -31,6 +43,6 @@ export function AcaoRapida({
       <span className="acao-seta" aria-hidden="true">
         <Icone nome="chevron-right" tamanho={17} />
       </span>
-    </button>
+    </motion.button>
   );
 }

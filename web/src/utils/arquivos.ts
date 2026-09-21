@@ -31,9 +31,15 @@ export function tamanhoDeDataUrl(dataUrl: string): number {
   return Math.round((base64.length * 3) / 4);
 }
 
-/** "1.4 MB" / "312 KB" — o `kb()` do original. */
-export const kb = (b: number): string =>
-  b >= 1024 * 1024 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`;
+/**
+ * "1.4 MB" / "312 KB" — o `kb()` do original, com uma correção: arquivo
+ * abaixo de 1 KB arredondava para "0 KB", que se lê como arquivo vazio.
+ */
+export const kb = (b: number): string => {
+  if (b >= 1024 * 1024) return `${(b / 1048576).toFixed(1)} MB`;
+  if (b < 1024) return '< 1 KB';
+  return `${Math.round(b / 1024)} KB`;
+};
 
 const lerComoDataUrl = (arquivo: File): Promise<string> =>
   new Promise((resolve, reject) => {

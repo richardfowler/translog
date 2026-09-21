@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { EditorConteudo } from '@/components/EditorConteudo';
+import { GerenciadorMateriais } from '@/components/GerenciadorMateriais';
 import { BotaoModoEdicao } from '@/components/ModoEdicao';
 import { CampoArea, CampoTexto } from '@/components/ui/Campo';
 import { Carregando } from '@/components/ui/Estado';
@@ -530,6 +531,14 @@ const ONDE_APARECE: Record<ChaveConteudo, string> = {
   sobre_empresa: 'Aparece na tela Sobre a Empresa.',
 };
 
+/** E onde cada PDF aparece — é outra lista porque é outro bloco na tela. */
+const ONDE_APARECE_PDF: Record<ChaveConteudo, string> = {
+  treinamentos: 'Aparece em Treinamentos, no bloco “Material em PDF”.',
+  politica_valores_last: 'Aparece na política do Last, no bloco “Política em PDF”.',
+  politica_valores_first: 'Aparece na política do First, no bloco “Política em PDF”.',
+  sobre_empresa: 'Aparece em Sobre a Empresa, no bloco “Apresentação em PDF”.',
+};
+
 function ConteudoParaMotoristas() {
   const [chave, setChave] = useState<ChaveConteudo>('treinamentos');
 
@@ -545,6 +554,15 @@ function ConteudoParaMotoristas() {
           texto de uma política ficaria no campo enquanto a outra carrega, e
           um clique em salvar gravaria o conteúdo errado na chave errada. */}
       <EditorConteudo key={chave} chave={chave} ondeAparece={ONDE_APARECE[chave]} />
+
+      {/* O PDF da mesma aba, no mesmo lugar do texto. Os slides por módulo
+          ficam em Treinamentos, onde estão os módulos. */}
+      <hr className="sep" />
+      <GerenciadorMateriais
+        key={`pdf-${chave}`}
+        chave={chave}
+        ondeAparece={ONDE_APARECE_PDF[chave]}
+      />
     </div>
   );
 }

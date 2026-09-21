@@ -1,7 +1,9 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
   Ban,
   Banknote,
   Bell,
@@ -43,6 +45,7 @@ import {
   HardHat,
   HeartPulse,
   Hourglass,
+  Image as ImagemLucide,
   IdCard,
   Import,
   Info,
@@ -140,8 +143,10 @@ import {
 
 const REGISTRO = {
   'alert-triangle': TriangleAlert,  // renomeado no Lucide desde a versão que o app Vanilla embutia
+  'arrow-down': ArrowDown,
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
+  'arrow-up': ArrowUp,
   'ban': Ban,
   'calculator': Calculator,
   'circle': Circle,
@@ -208,6 +213,7 @@ const REGISTRO = {
   'heart-pulse': HeartPulse,
   'hourglass': Hourglass,
   'id-card': IdCard,
+  'image': ImagemLucide,
   'layout-dashboard': LayoutDashboard,
   'layout-grid': LayoutGrid,
   'leaf': Leaf,
