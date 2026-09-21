@@ -515,6 +515,68 @@ app.patch('/api/conteudo/:chave', (req, res) => {
   res.json({ mensagem: 'Conteúdo salvo.' });
 });
 
+// ── Material em PDF (o mesmo contrato de backend/routes/materiais.js) ──
+// Guarda o data URL numa lista em memória e devolve o endereço do arquivo,
+// como o servidor de verdade faz. É o que permite percorrer o ciclo inteiro
+// no navegador: subir, abrir, renomear, mudar de lugar e apagar.
+let materiais = [];
+let seqMaterial = 1;
+const fichaDoMaterial = (m) => ({
+  id: m.id, chave: m.chave, titulo: m.titulo, descricao: m.descricao,
+  nome_arquivo: m.nome_arquivo, bytes: m.bytes, ordem: m.ordem,
+  criado_em: m.criado_em, atualizado_em: m.atualizado_em,
+  mime: (/^data:([^;,]+)[;,]/.exec(m.arquivo) || [])[1] || '',
+  url: `/api/materiais/arquivo/${m.id}`,
+});
+const emOrdem = (a, b) => a.ordem - b.ordem;
+
+app.get('/api/materiais', (_req, res) => {
+  const porChave = {};
+  for (const m of [...materiais].sort(emOrdem)) (porChave[m.chave] ||= []).push(fichaDoMaterial(m));
+  res.json(porChave);
+});
+app.get('/api/materiais/arquivo/:id', (req, res) => {
+  const m = materiais.find((x) => x.id === req.params.id);
+  if (!m) return res.status(404).json({ erro: 'Material não encontrado.' });
+  const [, tipo, b64] = /^data:([^;,]+);base64,(.*)$/s.exec(m.arquivo) || [];
+  res.setHeader('Content-Type', tipo || 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.end(Buffer.from(b64 || '', 'base64'));
+});
+app.get('/api/materiais/:chave', (req, res) => {
+  res.json(materiais.filter((m) => m.chave === req.params.chave).sort(emOrdem).map(fichaDoMaterial));
+});
+app.post('/api/materiais/:chave', (req, res) => {
+  const { titulo, descricao, arquivo, nome_arquivo } = req.body || {};
+  if (!String(titulo || '').trim()) return res.status(400).json({ erro: 'Dê um título ao material.' });
+  if (!/^data:(application\/pdf|image\/)/.test(String(arquivo || ''))) {
+    return res.status(400).json({ erro: 'Material precisa ser uma imagem ou um PDF.' });
+  }
+  const daChave = materiais.filter((m) => m.chave === req.params.chave);
+  const novo = {
+    id: 'mat-' + seqMaterial++, chave: req.params.chave, titulo: String(titulo).trim(),
+    descricao: String(descricao || '').trim() || null, arquivo, nome_arquivo: nome_arquivo || null,
+    bytes: Math.round(((String(arquivo).split(',')[1] || '').length * 3) / 4),
+    ordem: daChave.length ? Math.max(...daChave.map((m) => m.ordem)) + 1 : 0,
+    criado_em: new Date().toISOString(), atualizado_em: new Date().toISOString(),
+  };
+  materiais.push(novo);
+  res.status(201).json(fichaDoMaterial(novo));
+});
+app.patch('/api/materiais/:id', (req, res) => {
+  const m = materiais.find((x) => x.id === req.params.id);
+  if (!m) return res.status(404).json({ erro: 'Material não encontrado.' });
+  if (req.body?.titulo !== undefined) m.titulo = String(req.body.titulo).trim();
+  if (req.body?.descricao !== undefined) m.descricao = String(req.body.descricao).trim() || null;
+  if (req.body?.ordem !== undefined) m.ordem = Number(req.body.ordem);
+  m.atualizado_em = new Date().toISOString();
+  res.json(fichaDoMaterial(m));
+});
+app.delete('/api/materiais/:id', (req, res) => {
+  materiais = materiais.filter((x) => x.id !== req.params.id);
+  res.json({ mensagem: 'Material removido.' });
+});
+
 // ── Operações e os valores por perfil (Tabela de Valores em modo de alteração) ──
 let operacoes = [
   { id: 'op-1', nome: 'Last - Ribeirão Preto', local: 'CD Ribeirão Preto', tipo: 'last', ativo: true,

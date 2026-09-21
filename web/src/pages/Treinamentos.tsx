@@ -2,12 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Comprovante } from '@/components/Comprovante';
 import { EditorConteudo } from '@/components/EditorConteudo';
+import { GerenciadorMateriais } from '@/components/GerenciadorMateriais';
+import { LinhaMaterial, VisorMaterial } from '@/components/MateriaisPublicados';
 import { BotaoModoEdicao } from '@/components/ModoEdicao';
 import { Icone } from '@/components/layout/Icone';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { SlideStory } from '@/components/ui/SlideStory';
+import { Tabs } from '@/components/ui/Tabs';
 import { VisualizadorSlides } from '@/components/ui/VisualizadorSlides';
 import { ConteudoTimeline } from '@/components/ConteudoTimeline';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,6 +19,8 @@ import { useAnimacaoModulos, useParalaxeDecorativa } from '@/hooks/useAnimacaoSc
 import { useDebounce } from '@/hooks/useDebounce';
 import * as cartoesApi from '@/services/cartoes';
 import type { MeuProgresso, ProgressoTreinamento } from '@/services/cartoes';
+import * as materiaisApi from '@/services/materiais';
+import type { ChaveMaterial, Material } from '@/services/materiais';
 import * as motoristasApi from '@/services/motoristas';
 import type { Motorista } from '@/types/motorista';
 import { casaBusca, fDataHora, normalizar, urlSegura } from '@/utils/formato';
@@ -56,6 +61,10 @@ function TreinamentosDoMotorista() {
   const [ficha, setFicha] = useState<Motorista | null>(null);
   const [slides, setSlides] = useState<{ imagens: string[]; titulo: string } | null>(null);
   const [ampliada, setAmpliada] = useState<string | null>(null);
+  // O material em PDF que o escritório subiu, por aba e por módulo. Numa
+  // chamada só: seis chaves dariam seis requisições para desenhar a tela.
+  const [materiais, setMateriais] = useState<Record<string, Material[]>>({});
+  const [materialAberto, setMaterialAberto] = useState<Material | null>(null);
 
   const [foto, setFoto] = useState<string | null>(null);
   const [erroEnvio, setErroEnvio] = useState('');
@@ -77,6 +86,19 @@ function TreinamentosDoMotorista() {
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  useEffect(() => {
+    let vivo = true;
+    materiaisApi
+      .listarTudo()
+      .then((r) => vivo && setMateriais(r))
+      // Material é apoio: se falhar, a tela segue com os módulos do sistema,
+      // que é exatamente o que ela mostrava antes de o PDF existir.
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, []);
 
   const vistos = progresso?.modulos_vistos ?? [];
   const pct = Math.round((vistos.length / MODULOS.length) * 100);
@@ -118,6 +140,19 @@ function TreinamentosDoMotorista() {
   const reprovado = situacao === 'reprovado';
   const jaEnviou = !!enviadoEm && !reprovado;
   const urlComprovante = urlSegura(ficha?.foto_treinamento_logistic);
+
+  /**
+   * Todo o material de treinamento numa lista só: o da aba, sem etiqueta, e
+   * o de cada módulo, etiquetado com o nome do módulo. Junto e não separado
+   * em seis blocos porque quem procura uma cartilha procura "o PDF", não a
+   * gaveta em que ele foi guardado.
+   */
+  const materiaisDoTreino: Array<{ m: Material; modulo: string | null }> = [
+    ...(materiais.treinamentos ?? []).map((m) => ({ m, modulo: null })),
+    ...MODULOS.flatMap((mod) =>
+      (materiais[`treinamentos_${mod.id}`] ?? []).map((m) => ({ m, modulo: mod.titulo }))
+    ),
+  ];
 
   return (
     <section className="sec ativa secao-decorada" ref={secao}>
@@ -262,11 +297,40 @@ function TreinamentosDoMotorista() {
         ))}
       </div>
 
+      {/* Os slides e as cartilhas que o escritório sobe pela própria tela.
+          Aba sem material não desenha nada: os módulos acima continuam sendo
+          o treinamento, e este bloco entra quando há o que baixar. */}
+      {materiaisDoTreino.length > 0 && (
+        <>
+          <hr className="sep" />
+          <div className="bloco">
+            <div className="bloco-titulo">
+              <Icone nome="file-text" /> Material em PDF
+            </div>
+            <p className="texto-secundario texto-menor margem-baixo-media">
+              O mesmo conteúdo dos módulos, para ler fora do sistema ou imprimir.
+            </p>
+            <div className="materiais-lista">
+              {materiaisDoTreino.map(({ m, modulo }) => (
+                <LinhaMaterial
+                  key={m.id}
+                  m={m}
+                  etiqueta={modulo ?? undefined}
+                  aoAbrir={() => setMaterialAberto(m)}
+                />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
       <hr className="sep" />
       <div className="bloco-titulo">Resumo em texto</div>
       <div className="bloco">
         <ConteudoTimeline chave="treinamentos" vazio="Nenhum treinamento publicado ainda." />
       </div>
+
+      <VisorMaterial material={materialAberto} aoFechar={() => setMaterialAberto(null)} />
 
       <VisualizadorSlides
         aberto={slides !== null}
@@ -351,6 +415,9 @@ function TreinamentosDoEscritorio() {
             chave="treinamentos"
             ondeAparece="Aparece em Treinamentos, no bloco “Resumo em texto”."
           />
+
+          <hr className="sep" />
+          <MaterialDoTreinamento />
         </>
       ) : (
       <>
@@ -436,5 +503,44 @@ function TreinamentosDoEscritorio() {
       </>
       )}
     </section>
+  );
+}
+
+/**
+ * O material em PDF do treinamento, dentro do modo de alteração.
+ *
+ * Uma aba por lugar onde o PDF pode entrar: a geral, que aparece na tela de
+ * Treinamentos, e uma por módulo — é ali que estão "os slides", que até aqui
+ * eram imagens versionadas no repositório e só mudavam com um deploy.
+ *
+ * O `key` no gerenciador é o mesmo cuidado do editor de texto: sem ele, a
+ * lista de um módulo ficaria na tela enquanto a do outro carrega, e o arquivo
+ * escolhido seria publicado na aba errada.
+ */
+function MaterialDoTreinamento() {
+  const [chave, setChave] = useState<string>('treinamentos');
+
+  const abas = [
+    { valor: 'treinamentos', rotulo: 'Geral' },
+    ...MODULOS.map((m) => ({ valor: `treinamentos_${m.id}`, rotulo: m.titulo })),
+  ];
+
+  const onde =
+    chave === 'treinamentos'
+      ? 'Aparece em Treinamentos, no bloco “Material em PDF”.'
+      : `Aparece em Treinamentos, no bloco “Material em PDF”, marcado como ${
+          MODULOS.find((m) => `treinamentos_${m.id}` === chave)?.titulo ?? ''
+        }.`;
+
+  return (
+    <>
+      <h3 className="titulo titulo-menor">Material em PDF</h3>
+      <p className="texto-secundario margem-baixo-menor">
+        Os slides de cada módulo em PDF, para o motorista baixar. Escolha o módulo e suba o
+        arquivo — nada precisa ser publicado no sistema.
+      </p>
+      <Tabs abas={abas} valor={chave} aoTrocar={setChave} />
+      <GerenciadorMateriais key={chave} chave={chave as ChaveMaterial} ondeAparece={onde} />
+    </>
   );
 }

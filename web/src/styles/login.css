@@ -746,28 +746,22 @@
   border: 1.5px solid var(--border);
   border-radius: 11px;
   caret-color: var(--verde-fundo);
-  transition: border-color var(--tr-rapida), background var(--tr-rapida), transform .2s var(--ease-mola);
+  /* Sem `transform`: o crescer no foco e o pulo do dígito são do framer, em
+     `whileFocus` e `animate`. Campo de texto casa com `:focus-visible` mesmo
+     quando o foco veio do mouse, então o `whileFocus` vale para os dois. */
+  transition: border-color var(--tr-rapida), background var(--tr-rapida);
 }
 
-/* A casa em foco cresce um tiquinho e acende: é ela que está recebendo a
-   tecla, e isso precisa ser óbvio sem precisar procurar o cursor. */
+/* A casa em foco acende: é ela que está recebendo a tecla, e isso precisa
+   ser óbvio sem precisar procurar o cursor. O crescer vem junto, do framer. */
 .codigo-2fa-casa:focus {
   outline: none;
   border-color: var(--verde-fundo);
   background: var(--verde-dim);
-  transform: scale(1.06);
 }
 
-/* O dígito recém-digitado dá um pulo curto: é a confirmação de que a tecla
-   entrou, que num campo grande e vazio ninguém tem. */
 .codigo-2fa-casa.preenchida {
   border-color: var(--verde-fundo);
-  animation: casaPreenche .2s var(--ease-mola);
-}
-
-@keyframes casaPreenche {
-  from { transform: scale(.88); }
-  to   { transform: scale(1); }
 }
 
 /* Enquanto o servidor confere, as casas correm em onda: a espera passa a
@@ -839,9 +833,9 @@
   .login-card > *,
   .login-foto,
   .login-marca > * { animation: none; }
-  .codigo-2fa-casa,
+  /* O pulo do dígito e o crescer no foco já saem desligados pelo
+     `useReducedMotion()` em `Login`; resta a onda de espera, que é cor. */
   .codigo-2fa.verificando .codigo-2fa-casa { animation: none; }
-  .codigo-2fa-casa:focus { transform: none; }
 }
 
 /* ── O painel no celular ───────────────────────────────────────────────

@@ -130,6 +130,7 @@ app.use('/api',       require('./routes/fechamentos'));
 app.use('/api',       require('./routes/indicacoes'));
 app.use('/api',       require('./routes/agenda'));
 app.use('/api',       require('./routes/arquivos'));
+app.use('/api',       require('./routes/materiais'));
 
 // ── Health check ──────────────────────────────────────────
 app.get('/api/health', async (req, res) => {

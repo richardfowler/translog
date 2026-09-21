@@ -30,6 +30,12 @@ router.get('/arquivos/:token', async (req, res) => {
     // Dez minutos é menos que o token, então nenhum cache sobrevive a ele.
     res.setHeader('Cache-Control', 'private, max-age=600');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Mesma razão de routes/materiais.js: o `frame-ancestors 'none'` da CSP
+    // do app vale para esta resposta também, e sem isto o PDF do comprovante
+    // não aparece dentro do `<iframe>` que a tela abre. Só passa a ser
+    // visível com o R2 ligado — sem ele o arquivo vai como `data:` URL, que
+    // não carrega cabeçalho nenhum, e por isso o problema estava dormindo.
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
     // Baixar em vez de abrir, quando a tela pedir (o PDF do espelho).
     if (req.query.baixar) {
       const nome = String(req.query.nome || 'arquivo').replace(/[^\w.\- ]/g, '') || 'arquivo';

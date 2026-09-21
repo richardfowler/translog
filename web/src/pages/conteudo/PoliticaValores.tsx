@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { MateriaisPublicados } from '@/components/MateriaisPublicados';
 import { Icone } from '@/components/layout/Icone';
 import { Badge, Carregando } from '@/components/ui/Estado';
 import { useAuth } from '@/contexts/AuthContext';
@@ -218,6 +219,8 @@ function PoliticaLast({ p }: { p: Politica }) {
         )}
       </div>
 
+      <MateriaisPublicados chave="politica_valores_last" titulo="Política em PDF" />
+
       <BlocoRegrasLast />
       <BlocoFluxoPagamento modo="last" />
       {p.epis && <BlocoEpis />}
@@ -304,6 +307,8 @@ function PoliticaFirst({ p }: { p: Politica }) {
           solicitado de acordo com o perfil do freteiro.
         </div>
       </div>
+
+      <MateriaisPublicados chave="politica_valores_first" titulo="Política em PDF" />
 
       <BlocoFluxoPagamento modo="first" />
       <BlocoDocumentacao modo="first" />

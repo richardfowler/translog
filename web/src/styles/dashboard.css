@@ -159,11 +159,13 @@
   transition: transform var(--tr-media), box-shadow var(--tr-media), border-color var(--tr-media);
 }
 
-/* -5px com mola, e não -3px com desaceleração: é o `whileHover={{ y: -5 }}`
-   da referência. A diferença que se sente é a curva — o cartão passa do
-   ponto e volta, em vez de frear. */
-.metrica:hover { transform: translateY(-5px); box-shadow: var(--elev-3); }
-.metrica:active { transform: translateY(-2px); transition-duration: .08s; }
+/* O -5px com mola saiu daqui e foi para o `whileHover` do framer, no
+   componente. Não é duplicado aqui de propósito: o framer escreve `transform`
+   no atributo `style`, e regra de folha de estilo perde para estilo inline —
+   uma segunda declaração de `transform` aqui não teria efeito nenhum e só
+   enganaria quem viesse ajustar o movimento por este arquivo.
+   A sombra continua no CSS, porque ela o framer não toca. */
+.metrica:hover { box-shadow: var(--elev-3); }
 .metrica:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
 
 .metrica-topo {
@@ -326,8 +328,8 @@
   transition: transform var(--tr-media), box-shadow var(--tr-media), border-color var(--tr-media);
 }
 
-.acao:hover { transform: translateY(-5px); box-shadow: var(--elev-3); border-color: var(--verde-txt); }
-.acao:active { transform: translateY(-2px); transition-duration: .08s; }
+/* Mesmo caso da `.metrica`: o movimento é do framer, a cor e a sombra são daqui. */
+.acao:hover { box-shadow: var(--elev-3); border-color: var(--verde-txt); }
 .acao:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
 
 .acao-ic {
@@ -628,11 +630,14 @@
 /* Reordenar as colunas quando a janela encolhe é mudança de grade, e grade
    não interpola. O que dá continuidade é o cartão levar a própria mudança
    de tamanho numa transição — sem isso, reduzir a janela reposiciona tudo
-   num quadro só. */
+   num quadro só.
+
+   `transform` NÃO entra nesta lista: quem anima o transform agora é o framer,
+   quadro a quadro no estilo inline, e uma transição de CSS sobre a mesma
+   propriedade atrasaria cada quadro — a mola ficaria arrastada. */
 .metrica,
 .acao {
   transition:
-    transform .22s var(--ease-mola),
     box-shadow var(--tr-media),
     border-color var(--tr-media),
     width .24s var(--ease-saida),
@@ -640,8 +645,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .metrica:hover, .metrica:active,
-  .acao:hover, .acao:active { transform: none; }
+  /* O hover e o toque já saem desligados pelo `useReducedMotion()` no
+     componente; aqui ficam a entrada em cascata e a transição de tamanho,
+     que continuam sendo CSS. */
   .metricas > *,
   .acoes > * { animation: none; }
   .metrica, .acao { transition: none; }
@@ -939,22 +945,16 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  /* `--ease-mola` passa do ponto e volta: é a mesma sensação do cartão que
-     sobe 5px sob o cursor na referência. */
-  transition: transform .22s var(--ease-mola), box-shadow var(--tr-media), border-color var(--tr-media);
-  animation: entraDia .42s var(--ease-saida) backwards;
+  /* Sem `transform` aqui: a entrada deslizando da direita (o "passando" da
+     faixa) e o subir sob o cursor são do framer, em `ITEM_LATERAL` e `SOBE`.
+     Pior que a regra morta do hover seria a `@keyframes` antiga: animação de
+     CSS vence até estilo inline, e os dois desenhariam o mesmo dia ao mesmo
+     tempo. */
+  transition: box-shadow var(--tr-media), border-color var(--tr-media);
 }
 
-.dia-cartao:hover { transform: translateY(-5px); box-shadow: var(--elev-3); }
-.dia-cartao:active { transform: translateY(-2px); transition-duration: .08s; }
+.dia-cartao:hover { box-shadow: var(--elev-3); }
 .dia-cartao:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
-
-/* Os dias entram deslizando da direita, um atrás do outro (o atraso vem do
-   JSX, por índice) — é o "passando" da faixa. */
-@keyframes entraDia {
-  from { opacity: 0; transform: translateX(26px); }
-  to   { opacity: 1; transform: none; }
-}
 
 /* O que já passou continua na faixa — ontem ainda importa — mas recuado. */
 .dia-cartao.passou { opacity: .55; }
@@ -1017,8 +1017,9 @@
 .dia-mais { font-size: 10.5px; font-weight: 600; color: var(--txt-sec); }
 
 @media (prefers-reduced-motion: reduce) {
-  .dia-cartao { animation: none; }
-  .dia-cartao:hover, .dia-cartao:active { transform: none; }
+  /* A faixa inteira — entrada e hover — já é decidida pelo `useReducedMotion()`
+     em `FaixaDeDias`; aqui só resta a transição de sombra. */
+  .dia-cartao { transition: none; }
 }
 
 /* O chip vermelho no tema claro: `--verm-txt` sobre `--verm-dim` composto dá

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { MateriaisPublicados } from '@/components/MateriaisPublicados';
 import { Icone, type NomeIcone } from '@/components/layout/Icone';
 import { ConteudoTimeline } from '@/components/ConteudoTimeline';
 import { Contador } from '@/components/ui/Contador';
@@ -127,6 +128,8 @@ export function SobreEmpresa() {
       ) : (
         <Identidade dados={dados} />
       )}
+
+      <MateriaisPublicados chave="sobre_empresa" titulo="Apresentação em PDF" />
 
       <Lightbox src={ampliada} galeria={TODAS_AS_FOTOS} aoFechar={() => setAmpliada(null)} />
     </section>
