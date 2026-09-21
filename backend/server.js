@@ -142,6 +142,12 @@ app.get('/api/health', async (req, res) => {
       // ficaria invisível: as fotos continuariam a cair no banco e ninguém
       // saberia — a descoberta seria pelo tamanho do banco, meses depois.
       arquivos: require('./lib/arquivos').configurado() ? 'r2' : 'banco',
+      // Qual frontend está no ar. Existe porque a queda para o Vanilla é
+      // SILENCIOSA: `frontend/dist` não vai no git, e se o deploy não rodar
+      // `npm run build` o servidor sobe inteiro, servindo a versão antiga —
+      // e quem olha a tela conclui que o deploy não pegou. Isso já custou
+      // uma ida e volta; agora se confere numa requisição, sem login.
+      frontend: temBuildReact ? 'react' : 'vanilla',
     });
   } catch (e) {
     res.status(503).json({ status: 'error', db: e.message });
