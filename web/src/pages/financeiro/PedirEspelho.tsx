@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { Icone } from '@/components/layout/Icone';
-import { CampoArea, CampoSelect } from '@/components/ui/Campo';
+import { CalendarioPeriodo } from '@/components/ui/CalendarioPeriodo';
+import { CampoArea } from '@/components/ui/Campo';
 import { Badge } from '@/components/ui/Estado';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/contexts/ToastContext';
@@ -10,40 +11,41 @@ import type { SolicitacaoEspelho } from '@/services/financeiro';
 import { fData, mesPorExtenso } from '@/utils/formato';
 
 /**
- * O motorista pede ao financeiro o espelho de um mês.
+ * O motorista pede ao financeiro o espelho de um PERÍODO.
  *
  * Existe porque o espelho só aparecia quando o escritório resolvia mandar.
- * Quem precisava de um mês antigo — financiamento, contador, conferir um
+ * Quem precisava de um período antigo — financiamento, contador, conferir um
  * desconto — pedia por WhatsApp, e o pedido não ficava registrado em lugar
  * nenhum: ninguém sabia quantos estavam abertos nem há quanto tempo.
  *
- * O que a tela NÃO faz: inventar meses. A lista vai do mês atual para trás,
- * até o mês em que o cadastro começou — pedir espelho de antes de existir
- * contrato não é pedido, é engano.
+ * A escolha é dia a dia, no calendário, porque é assim que o pagamento é
+ * partido na vida real: quinzena, semana, mês fechado. Os atalhos cobrem os
+ * casos de sempre em um clique, e o calendário cobre o resto.
  */
 
-/** Quantos meses para trás oferecer quando não se sabe desde quando ele é cadastrado. */
-const MESES_PADRAO = 18;
+const iso = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function mesDeHoje(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
+/** "2026-08-15" → "15/08/2026". Corta a string, não cria Date: sem fuso no meio. */
+const br = (d: string | null) => (d ? d.split('-').reverse().join('/') : '');
 
-/** Do mês atual para trás, parando no cadastro do motorista (se conhecido). */
-function mesesOferecidos(desde: string | null | undefined): string[] {
+/**
+ * Atalhos do mês PASSADO, que é o que se pede na prática — o mês corrente
+ * ainda não fechou. Cada um devolve o par de dias já pronto.
+ */
+function atalhos(): Array<{ rotulo: string; de: string; ate: string }> {
   const hoje = new Date();
-  const limite = desde && /^\d{4}-\d{2}/.test(String(desde)) ? String(desde).slice(0, 7) : null;
-  const lista: string[] = [];
-  for (let i = 0; i < 60; i++) {
-    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
-    const ref = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    if (ref < '2020-01') break;
-    lista.push(ref);
-    if (limite && ref <= limite) break;
-    if (!limite && lista.length >= MESES_PADRAO) break;
-  }
-  return lista;
+  const m = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
+  const ano = m.getFullYear();
+  const mes = m.getMonth();
+  const ultimo = new Date(ano, mes + 1, 0).getDate();
+  const nome = mesPorExtenso(`${ano}-${String(mes + 1).padStart(2, '0')}`);
+
+  return [
+    { rotulo: `1ª quinzena · ${nome}`, de: iso(new Date(ano, mes, 1)), ate: iso(new Date(ano, mes, 15)) },
+    { rotulo: `2ª quinzena · ${nome}`, de: iso(new Date(ano, mes, 16)), ate: iso(new Date(ano, mes, ultimo)) },
+    { rotulo: `${nome} inteiro`, de: iso(new Date(ano, mes, 1)), ate: iso(new Date(ano, mes, ultimo)) },
+  ];
 }
 
 const ROTULO_STATUS: Record<SolicitacaoEspelho['status'], string> = {
@@ -52,16 +54,22 @@ const ROTULO_STATUS: Record<SolicitacaoEspelho['status'], string> = {
   recusada: 'Não atendido',
 };
 
-const TOM_STATUS: Record<SolicitacaoEspelho['status'], 'pendente' | 'aprovado' | 'reprovado'> = {
+const TOM_STATUS: Record<SolicitacaoEspelho['status'], string> = {
   pendente: 'pendente',
   atendida: 'aprovado',
   recusada: 'reprovado',
 };
 
+/** O período do pedido, dito como a pessoa escolheu. Pedido antigo só tem mês. */
+function periodoDoPedido(p: SolicitacaoEspelho): string {
+  if (p.periodo_inicio && p.periodo_fim) return `${br(p.periodo_inicio)} a ${br(p.periodo_fim)}`;
+  return mesPorExtenso(p.referencia);
+}
+
 export function PedirEspelho({
-  /** Data de cadastro do motorista, para não oferecer mês anterior a ela. */
+  /** Data de cadastro do motorista: não dá para pedir de antes de existir contrato. */
   desde,
-  /** Avisa a tela de cima quando um pedido é atendido, para recarregar a lista de espelhos. */
+  /** Avisa a tela de cima quando um pedido é atendido, para recarregar os espelhos. */
   aoMudar,
 }: {
   desde?: string | null;
@@ -75,8 +83,8 @@ export function PedirEspelho({
     try {
       setPedidos(await fin.solicitacoesEspelho());
     } catch {
-      // Falhar aqui não pode esconder os espelhos que já chegaram: a lista
-      // de pedidos some, o resto da tela continua.
+      // Falhar aqui não pode esconder os espelhos que já chegaram: a lista de
+      // pedidos some, o resto da tela continua.
       setPedidos([]);
     }
   }, []);
@@ -85,16 +93,14 @@ export function PedirEspelho({
     void carregar();
   }, [carregar]);
 
-  const emAberto = (pedidos ?? []).filter((p) => p.status === 'pendente');
-
   return (
     <>
       <div className="linha-pedir-espelho">
         <p className="texto-secundario sem-margem">
-          Precisa do espelho de um mês que não está aqui? Peça ao financeiro.
+          Precisa do espelho de um período que não está aqui? Peça ao financeiro.
         </p>
         <button type="button" className="btn ghost sm" onClick={() => setAbrindo(true)}>
-          <Icone nome="mailbox" tamanho={15} /> Pedir espelho de um mês
+          <Icone nome="calendar-days" tamanho={15} /> Pedir espelho de um período
         </button>
       </div>
 
@@ -103,7 +109,7 @@ export function PedirEspelho({
           {pedidos.map((p) => (
             <li key={p.id} className={`pedido-espelho ${p.status}`}>
               <div className="pedido-espelho-txt">
-                <strong>{mesPorExtenso(p.referencia)}</strong>
+                <strong>{periodoDoPedido(p)}</strong>
                 <span className="texto-menor cor-secundaria">
                   Pedido em {fData(p.criado_em)}
                   {p.observacao ? ` · ${p.observacao}` : ''}
@@ -119,7 +125,6 @@ export function PedirEspelho({
       <ModalPedido
         aberto={abrindo}
         desde={desde}
-        jaPedidos={emAberto.map((p) => p.referencia)}
         aoFechar={() => setAbrindo(false)}
         aoPedir={() => {
           toast('ok', 'Pedido enviado ao financeiro.');
@@ -134,39 +139,46 @@ export function PedirEspelho({
 function ModalPedido({
   aberto,
   desde,
-  jaPedidos,
   aoFechar,
   aoPedir,
 }: {
   aberto: boolean;
   desde?: string | null;
-  /** Meses com pedido em aberto: aparecem marcados, e não dá para repetir. */
-  jaPedidos: string[];
   aoFechar: () => void;
   aoPedir: () => void;
 }) {
-  const [referencia, setReferencia] = useState(mesDeHoje());
+  const [de, setDe] = useState<string | null>(null);
+  const [ate, setAte] = useState<string | null>(null);
   const [observacao, setObservacao] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const meses = mesesOferecidos(desde);
+  const minimo = desde && /^\d{4}-\d{2}-\d{2}/.test(String(desde))
+    ? String(desde).slice(0, 10)
+    : '2020-01-01';
 
   useEffect(() => {
     if (!aberto) return;
-    setReferencia(meses.find((m) => !jaPedidos.includes(m)) ?? mesDeHoje());
+    setDe(null);
+    setAte(null);
     setObservacao('');
     setErro('');
-    // `meses` e `jaPedidos` são recalculados a cada render; o que importa é
-    // reabrir limpo, não reagir a cada recálculo.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
 
   async function enviar() {
+    if (!de) {
+      setErro('Escolha no calendário o primeiro dia do período.');
+      return;
+    }
     setErro('');
     setEnviando(true);
     try {
-      await fin.pedirEspelho({ referencia, observacao: observacao.trim() || undefined });
+      await fin.pedirEspelho({
+        // Um dia só é um período válido: começo e fim iguais.
+        periodo_inicio: de,
+        periodo_fim: ate ?? de,
+        observacao: observacao.trim() || undefined,
+      });
       aoFechar();
       aoPedir();
     } catch (e) {
@@ -176,26 +188,66 @@ function ModalPedido({
     }
   }
 
+  const completo = !!de;
+
   return (
-    <Modal aberto={aberto} aoFechar={aoFechar} titulo="Pedir espelho de pagamento" larguraMaxima={440}>
-      <CampoSelect
-        id="ped-mes"
-        label="De qual mês?"
-        value={referencia}
-        onChange={(e) => setReferencia(e.target.value)}
-      >
-        {meses.map((m) => (
-          <option key={m} value={m} disabled={jaPedidos.includes(m)}>
-            {mesPorExtenso(m)}
-            {jaPedidos.includes(m) ? ' — já pedido' : ''}
-          </option>
+    <Modal aberto={aberto} aoFechar={aoFechar} titulo="Pedir espelho de pagamento" larguraMaxima={480}>
+      <p className="texto-modal-nota sem-margem-topo">
+        Escolha no calendário de que dia a que dia você quer o espelho.
+      </p>
+
+      <div className="atalhos-periodo">
+        {atalhos().map((a) => (
+          <button
+            key={a.rotulo}
+            type="button"
+            className={`btn ghost sm${de === a.de && ate === a.ate ? ' ativo' : ''}`}
+            onClick={() => {
+              setDe(a.de);
+              setAte(a.ate);
+              setErro('');
+            }}
+            disabled={a.de < minimo}
+          >
+            {a.rotulo}
+          </button>
         ))}
-      </CampoSelect>
+      </div>
+
+      <CalendarioPeriodo
+        de={de}
+        ate={ate}
+        minimo={minimo}
+        aoEscolher={(d, a) => {
+          setDe(d);
+          setAte(a);
+          setErro('');
+        }}
+      />
+
+      <p className={`periodo-escolhido${completo ? ' pronto' : ''}`}>
+        {completo ? (
+          <>
+            <Icone nome="check" tamanho={15} />
+            {ate && ate !== de ? (
+              <>
+                De <strong>{br(de)}</strong> a <strong>{br(ate)}</strong>
+              </>
+            ) : (
+              <>
+                Dia <strong>{br(de)}</strong> — clique em outro dia para fechar um período
+              </>
+            )}
+          </>
+        ) : (
+          'Nenhum dia escolhido ainda.'
+        )}
+      </p>
 
       <CampoArea
         id="ped-obs"
         label="Quer dizer alguma coisa ao financeiro? (opcional)"
-        rows={3}
+        rows={2}
         maxLength={400}
         placeholder="Ex.: preciso para o financiamento do veículo"
         value={observacao}
@@ -216,7 +268,7 @@ function ModalPedido({
         <button
           type="button"
           className="btn primario"
-          disabled={enviando || !referencia}
+          disabled={enviando || !completo}
           onClick={() => void enviar()}
         >
           {enviando ? 'Enviando…' : 'Enviar pedido'}

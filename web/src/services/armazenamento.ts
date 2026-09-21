@@ -82,6 +82,18 @@ export const setEmailLembrado = (email: string): void => gravar(CHAVE_EMAIL, ema
 export const remEmailLembrado = (): void => apagar(CHAVE_EMAIL);
 
 /**
+ * O aceite dos Termos já dado NESTE navegador, e para qual versão do texto.
+ *
+ * O registro que vale é o do servidor, por conta — este aqui só evita repetir
+ * a pergunta a cada login de quem já respondeu. Guarda a VERSÃO: texto novo
+ * volta a perguntar, que é o ponto de ter versão.
+ */
+const CHAVE_TERMOS = 'tl_termos_aceitos';
+
+export const getTermosAceitos = (): string | null => ler(CHAVE_TERMOS);
+export const setTermosAceitos = (versao: string): void => gravar(CHAVE_TERMOS, versao);
+
+/**
  * Menu lateral reduzido a ícones. Fica no navegador, e não na conta: é
  * preferência de tela — quem trabalha num monitor largo e num notebook quer
  * coisas diferentes em cada um.

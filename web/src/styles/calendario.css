@@ -215,3 +215,135 @@
   .cal-dia:hover,
   .cal-evento:hover { transform: none; }
 }
+
+/* ══ CALENDÁRIO DE PERÍODO ═════════════════════════════════════════════
+   O calendário onde se escolhe "de tal dia a tal dia". Mora no modal do
+   pedido de espelho, e é menor que o da tela de Calendário: aqui o dia é um
+   alvo de clique, não um cartão com eventos dentro. */
+
+.cal-periodo {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--surface);
+  margin: 12px 0;
+}
+
+.cal-periodo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cal-periodo-topo strong {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--txt);
+  text-transform: capitalize;
+}
+
+.cal-periodo-topo strong span { color: var(--txt-sec); font-weight: 500; }
+
+.cal-periodo-grade {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.cal-periodo-cab {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--txt-sec);
+  text-align: center;
+  padding-bottom: 6px;
+}
+
+/* 38px de altura: alvo de toque confortável sem esticar o modal. */
+.cal-periodo-dia {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--txt);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--tr-rapida), color var(--tr-rapida), border-color var(--tr-rapida);
+}
+
+.cal-periodo-dia:hover:not(:disabled) { border-color: var(--verde-txt); }
+.cal-periodo-dia:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 1px; }
+
+/* Dia de outro mês continua no lugar — tirar quebra a leitura da semana —
+   mas recua para o fundo. */
+.cal-periodo-dia.fora { color: var(--txt-muted); opacity: .5; }
+
+/* Fora do permitido não é clicável: pedir espelho de período que ainda não
+   terminou é engano garantido. */
+.cal-periodo-dia.bloqueado {
+  color: var(--txt-muted);
+  opacity: .28;
+  cursor: not-allowed;
+}
+
+/* O miolo do intervalo é uma faixa; as pontas são cheias. Assim o período
+   se lê como um bloco só, e não como dois dias soltos. */
+.cal-periodo-dia.dentro { background: var(--verde-dim); border-radius: 0; }
+
+.cal-periodo-dia.comeco,
+.cal-periodo-dia.fim {
+  background: var(--verde-fundo);
+  border-color: var(--verde-fundo);
+  color: #fff;
+  font-weight: 700;
+}
+
+.cal-periodo-dia.comeco { border-radius: 9px 0 0 9px; }
+.cal-periodo-dia.fim    { border-radius: 0 9px 9px 0; }
+/* Um dia só: volta a ser um quadrado inteiro. */
+.cal-periodo-dia.comeco.fim { border-radius: 9px; }
+
+/* Atalhos (quinzena, mês) acima do calendário. */
+.atalhos-periodo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+
+.atalhos-periodo .btn.ativo {
+  border-color: var(--verde-txt);
+  color: var(--verde-txt);
+}
+
+/* A linha que confirma o que foi escolhido. Ela é a resposta à pergunta
+   "peguei os dias certos?", e por isso muda de cor quando fecha. */
+.periodo-escolhido {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+
+.periodo-escolhido.pronto {
+  background: var(--verde-dim);
+  border-color: var(--verde-fundo);
+  color: var(--txt);
+}
+
+.periodo-escolhido strong { color: var(--txt); }

@@ -634,13 +634,33 @@ async function initSchema() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_fech_itens_fech    ON fechamento_itens(id_fechamento)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_espelhos_mot       ON espelhos_pagamento(id_motorista)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_solic_espelho_mot  ON solicitacoes_espelho(id_motorista)`);
-    // O mesmo mês não pode ser pedido duas vezes enquanto o primeiro pedido
-    // não for respondido. Índice parcial: depois de atendido ou recusado, o
-    // motorista pode pedir de novo (o financeiro mandou o arquivo errado,
-    // por exemplo).
+
+    // ── O pedido passou a ser por PERÍODO, não por mês ──
+    // O motorista escolhe no calendário de que dia a que dia quer o espelho:
+    // quinzena, semana, um mês inteiro, o intervalo que ele precisar. A
+    // coluna `referencia` continua, preenchida com o mês do primeiro dia —
+    // é o que os pedidos antigos usam e o que ordena a lista.
+    await client.query(`ALTER TABLE solicitacoes_espelho ADD COLUMN IF NOT EXISTS periodo_inicio DATE`);
+    await client.query(`ALTER TABLE solicitacoes_espelho ADD COLUMN IF NOT EXISTS periodo_fim    DATE`);
+
+    // Pedido antigo (feito quando só havia mês) ganha o período do mês inteiro,
+    // para as duas gerações aparecerem iguais na tela.
     await client.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_solic_espelho_aberta
-        ON solicitacoes_espelho(id_motorista, referencia) WHERE status = 'pendente'
+      UPDATE solicitacoes_espelho
+         SET periodo_inicio = to_date(referencia || '-01', 'YYYY-MM-DD'),
+             periodo_fim    = (to_date(referencia || '-01', 'YYYY-MM-DD') + INTERVAL '1 month - 1 day')::date
+       WHERE periodo_inicio IS NULL AND referencia ~ '^\d{4}-\d{2}$'
+    `);
+
+    // O índice antigo travava dois pedidos abertos do MESMO MÊS — regra que
+    // deixou de valer quando o pedido virou período: a 1ª e a 2ª quinzena de
+    // agosto são dois pedidos legítimos, e o índice recusava o segundo. Quem
+    // impede pedido repetido agora é a conferência de sobreposição de datas,
+    // em POST /espelhos/solicitacoes. Só o índice sai; nenhum dado é tocado.
+    await client.query(`DROP INDEX IF EXISTS idx_solic_espelho_aberta`);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_solic_espelho_periodo
+        ON solicitacoes_espelho(id_motorista, periodo_inicio, periodo_fim)
     `);
 
     // ── Conteúdo inicial das abas do motorista (só grava se ainda não existir) ──

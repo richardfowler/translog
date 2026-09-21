@@ -335,8 +335,11 @@ export const removerEspelho = (id: string) => del<{ mensagem?: string }>(`/espel
 export interface SolicitacaoEspelho {
   id: string;
   id_motorista: string;
-  /** Competência pedida, no formato "AAAA-MM". */
+  /** Mês do primeiro dia do período, "AAAA-MM". Nomeia o pedido na lista. */
   referencia: string;
+  /** Primeiro dia pedido, "AAAA-MM-DD". Pedido antigo (por mês) não tem. */
+  periodo_inicio?: string | null;
+  periodo_fim?: string | null;
   observacao: string | null;
   status: 'pendente' | 'atendida' | 'recusada';
   /** O que o financeiro respondeu — obrigatório quando recusa. */
@@ -351,8 +354,16 @@ export interface SolicitacaoEspelho {
 export const solicitacoesEspelho = (p?: ParametrosQuery) =>
   get<SolicitacaoEspelho[]>('/espelhos/solicitacoes?' + query(p));
 
-export const pedirEspelho = (corpo: { referencia: string; observacao?: string }) =>
-  post<SolicitacaoEspelho>('/espelhos/solicitacoes', corpo);
+/**
+ * O pedido é por PERÍODO — de que dia a que dia. O servidor ainda aceita o
+ * formato antigo (`referencia: 'AAAA-MM'`, que vira o mês inteiro) para não
+ * quebrar um cliente que não tenha sido atualizado.
+ */
+export const pedirEspelho = (corpo: {
+  periodo_inicio: string;
+  periodo_fim: string;
+  observacao?: string;
+}) => post<SolicitacaoEspelho>('/espelhos/solicitacoes', corpo);
 
 export const responderPedidoEspelho = (
   id: string,

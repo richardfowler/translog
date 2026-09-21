@@ -596,8 +596,18 @@
   outline-offset: 2px;
 }
 
+/* A linha de quem já aceitou: o aviso continua à vista e o texto a um
+   clique, mas sem a caixa que não muda nada na segunda vez. */
+.login-termos-nota {
+  margin: 14px 0 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--txt-muted);
+}
+
 /* O link herda o tamanho do texto ao redor; sem isto ele sai com o corpo do
    botão e quebra a linha no meio da frase. */
+.login-termos-nota .link-verde,
 .login-termos .link-verde {
   font-size: inherit;
   line-height: inherit;
@@ -712,14 +722,10 @@
 .login-footer { text-align: left; margin-top: 24px; }
 
 /* ── As seis casas do código de verificação ────────────────────────────
-   O campo era um só, de 26px e letra espaçada, e a pessoa não tinha como
-   saber quantos dígitos faltavam sem contar na tela. Agora são seis casas
-   desenhadas; quem digita continua sendo o input, invisível por cima.
-
-   Em modo de recuperação (`.recuperacao`) as casas somem e o campo volta a
-   ser o de antes — um código como "A1B2-C3D4" não cabe em seis casas. */
-
-.codigo-2fa-palco { position: relative; }
+   Seis campos de verdade, um por dígito — o cursor anda sozinho, o
+   backspace volta e colar espalha os números. Antes era um campo só,
+   escondido por cima de casas desenhadas: parecia igual e não se
+   comportava igual. */
 
 .codigo-2fa-casas {
   display: flex;
@@ -730,9 +736,8 @@
   flex: 1;
   min-width: 0;
   height: 58px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 0;
+  text-align: center;
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 700;
@@ -740,40 +745,29 @@
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 11px;
-  transition: border-color var(--tr-rapida), background var(--tr-rapida), transform var(--tr-rapida);
+  caret-color: var(--verde-fundo);
+  transition: border-color var(--tr-rapida), background var(--tr-rapida), transform .2s var(--ease-mola);
+}
+
+/* A casa em foco cresce um tiquinho e acende: é ela que está recebendo a
+   tecla, e isso precisa ser óbvio sem precisar procurar o cursor. */
+.codigo-2fa-casa:focus {
+  outline: none;
+  border-color: var(--verde-fundo);
+  background: var(--verde-dim);
+  transform: scale(1.06);
 }
 
 /* O dígito recém-digitado dá um pulo curto: é a confirmação de que a tecla
-   entrou, que num campo de senha escondido ninguém tem. */
+   entrou, que num campo grande e vazio ninguém tem. */
 .codigo-2fa-casa.preenchida {
   border-color: var(--verde-fundo);
-  animation: casaPreenche .2s var(--ease-saida);
+  animation: casaPreenche .2s var(--ease-mola);
 }
 
 @keyframes casaPreenche {
-  from { transform: scale(.9); }
-  60%  { transform: scale(1.06); }
+  from { transform: scale(.88); }
   to   { transform: scale(1); }
-}
-
-/* A casa da vez só se acende quando o campo está com o foco — fora dele,
-   um cursor piscando numa tela parada é ruído. */
-.codigo-2fa-palco:focus-within .codigo-2fa-casa.ativa {
-  border-color: var(--verde-fundo);
-  background: var(--verde-dim);
-}
-
-.codigo-2fa-palco:focus-within .codigo-2fa-casa.ativa::after {
-  content: '';
-  width: 2px;
-  height: 26px;
-  background: var(--verde-fundo);
-  border-radius: 2px;
-  animation: cursorPisca 1.05s steps(1, end) infinite;
-}
-
-@keyframes cursorPisca {
-  50% { opacity: 0; }
 }
 
 /* Enquanto o servidor confere, as casas correm em onda: a espera passa a
@@ -791,19 +785,6 @@
 @keyframes casaConfere {
   0%, 100% { border-color: var(--border); }
   50%      { border-color: var(--verde-fundo); background: var(--verde-dim); }
-}
-
-/* O input fica por cima, transparente: ele recebe o foco, o teclado e a
-   colagem; as casas mostram o resultado. */
-.campo.codigo-2fa:not(.recuperacao) input.campo-codigo-2fa {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  opacity: 0;
-  cursor: text;
 }
 
 /* ── A tela entrando ───────────────────────────────────────────────────
@@ -859,8 +840,8 @@
   .login-foto,
   .login-marca > * { animation: none; }
   .codigo-2fa-casa,
-  .codigo-2fa.verificando .codigo-2fa-casa,
-  .codigo-2fa-palco:focus-within .codigo-2fa-casa.ativa::after { animation: none; }
+  .codigo-2fa.verificando .codigo-2fa-casa { animation: none; }
+  .codigo-2fa-casa:focus { transform: none; }
 }
 
 /* ── O painel no celular ───────────────────────────────────────────────

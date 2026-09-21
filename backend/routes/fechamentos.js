@@ -1520,8 +1520,48 @@ function referenciaValida(v) {
   return s;
 }
 
+/** Um ano é o teto de um pedido: além disso não é espelho, é histórico. */
+const DIAS_MAX_PERIODO = 366;
+const hojeISO = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * O período pedido, conferido.
+ *
+ * O pedido nasceu por mês e passou a ser por DIA A DIA, escolhido no
+ * calendário — quinzena, semana, mês inteiro. Aceita também o formato antigo
+ * (`referencia: 'AAAA-MM'`), que vira o mês inteiro: cliente velho continua
+ * funcionando enquanto não for atualizado.
+ *
+ * Devolve `{ inicio, fim }` ou `{ erro }` com a frase pronta para a tela.
+ */
+function periodoPedido(corpo) {
+  const dia = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  let inicio = dia(corpo?.periodo_inicio);
+  let fim = dia(corpo?.periodo_fim);
+
+  if (!inicio && !fim) {
+    const ref = referenciaValida(corpo?.referencia);
+    if (!ref) return { erro: 'Escolha no calendário de que dia a que dia você quer o espelho.' };
+    const [ano, mes] = ref.split('-').map(Number);
+    inicio = `${ref}-01`;
+    fim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10); // último dia do mês
+  }
+  if (!inicio || !fim) return { erro: 'Escolha o primeiro e o último dia do período.' };
+  if (inicio > fim) [inicio, fim] = [fim, inicio];  // clicou de trás para a frente
+
+  if (fim > hojeISO()) return { erro: 'Não dá para pedir espelho de um período que ainda não terminou.' };
+  if (inicio < '2020-01-01') return { erro: 'Escolha um período a partir de 2020.' };
+
+  const dias = Math.round((Date.parse(fim) - Date.parse(inicio)) / 86400000) + 1;
+  if (dias > DIAS_MAX_PERIODO) return { erro: 'O período é longo demais — peça no máximo um ano por vez.' };
+
+  return { inicio, fim, dias };
+}
+
 const COLUNAS_SOLIC = `s.id, s.id_motorista, s.referencia, s.observacao, s.status,
-                       s.resposta, s.id_espelho, s.atendida_em::text, s.criado_em::text`;
+                       s.resposta, s.id_espelho, s.atendida_em::text, s.criado_em::text,
+                       s.periodo_inicio::text AS periodo_inicio,
+                       s.periodo_fim::text    AS periodo_fim`;
 
 /** Pendências demais é sinal de engano, não de necessidade. */
 const MAX_PEDIDOS_ABERTOS = 6;
@@ -1533,10 +1573,11 @@ router.post('/espelhos/solicitacoes', autenticar, async (req, res) => {
       return res.status(403).json({ erro: 'Só o motorista pede o próprio espelho.' });
     }
 
-    const referencia = referenciaValida(req.body?.referencia);
-    if (!referencia) {
-      return res.status(400).json({ erro: 'Informe um mês válido, de 2020 até o mês atual.' });
-    }
+    const periodo = periodoPedido(req.body);
+    if (periodo.erro) return res.status(400).json({ erro: periodo.erro });
+    // `referencia` continua existindo, com o mês do primeiro dia: é o que os
+    // pedidos antigos usam e o que dá nome ao pedido na lista.
+    const referencia = periodo.inicio.slice(0, 7);
 
     const abertos = await one(
       `SELECT COUNT(*)::int AS n FROM solicitacoes_espelho
@@ -1551,22 +1592,32 @@ router.post('/espelhos/solicitacoes', autenticar, async (req, res) => {
 
     const observacao = req.body?.observacao ? val.limpar(req.body.observacao, 400) : null;
 
-    let pedido;
-    try {
-      pedido = await one(
-        `INSERT INTO solicitacoes_espelho (id_motorista, referencia, observacao)
-         VALUES ($1,$2,$3)
-         RETURNING id, referencia, observacao, status, criado_em::text`,
-        [req.user.id, referencia, observacao]
-      );
-    } catch (e) {
-      // O índice parcial impede dois pedidos abertos do mesmo mês. Sem esta
-      // tradução, o motorista recebia um 500 com a mensagem do Postgres.
-      if (e.code === '23505') {
-        return res.status(409).json({ erro: 'Você já pediu o espelho desse mês e ele ainda está aguardando resposta.' });
-      }
-      throw e;
+    // Dois pedidos abertos não podem cobrir o mesmo dia. A 1ª e a 2ª quinzena
+    // de agosto são pedidos diferentes e convivem; o mesmo intervalo pedido
+    // duas vezes é engano, e o financeiro receberia a fila dobrada.
+    const conflito = await one(
+      `SELECT periodo_inicio::text AS ini, periodo_fim::text AS fim
+         FROM solicitacoes_espelho
+        WHERE id_motorista = $1 AND status = 'pendente'
+          AND periodo_inicio <= $3 AND periodo_fim >= $2
+        LIMIT 1`,
+      [req.user.id, periodo.inicio, periodo.fim]
+    );
+    if (conflito) {
+      const br = (d) => String(d).split('-').reverse().join('/');
+      return res.status(409).json({
+        erro: `Você já tem um pedido aguardando resposta que cobre esses dias (${br(conflito.ini)} a ${br(conflito.fim)}).`,
+      });
     }
+
+    const pedido = await one(
+      `INSERT INTO solicitacoes_espelho
+         (id_motorista, referencia, observacao, periodo_inicio, periodo_fim)
+       VALUES ($1,$2,$3,$4,$5)
+       RETURNING id, referencia, observacao, status, criado_em::text,
+                 periodo_inicio::text AS periodo_inicio, periodo_fim::text AS periodo_fim`,
+      [req.user.id, referencia, observacao, periodo.inicio, periodo.fim]
+    );
 
     // Quem cuida do dinheiro precisa saber que há um pedido esperando.
     const equipe = await all(
@@ -1574,17 +1625,19 @@ router.post('/espelhos/solicitacoes', autenticar, async (req, res) => {
       [['admin', 'colaborador']]
     );
     const motorista = await one('SELECT nome FROM motoristas WHERE id = $1', [req.user.id]);
+    const br = (d) => String(d).split('-').reverse().join('/');
+    const periodoEmTexto = `${br(periodo.inicio)} a ${br(periodo.fim)}`;
     for (const u of equipe) {
       await notif.avisar({
         dono_id: u.id, dono_tipo: 'usuario', tipo: 'espelho_solicitado',
-        titulo: `${motorista?.nome || 'Um motorista'} pediu o espelho de ${referencia}`,
+        titulo: `${motorista?.nome || 'Um motorista'} pediu o espelho de ${periodoEmTexto}`,
         mensagem: observacao || null,
         secao: 'financeiro',
       });
     }
 
     await auditar(req, 'espelho_solicitado', {
-      alvo_tipo: 'motorista', alvo_id: req.user.id, detalhe: referencia,
+      alvo_tipo: 'motorista', alvo_id: req.user.id, detalhe: periodoEmTexto,
     });
 
     res.status(201).json(pedido);
@@ -1673,19 +1726,28 @@ router.patch('/espelhos/solicitacoes/:id', autenticar, exigir('espelhos'), async
       [pedido.id, status, resposta, idEspelho, req.user.id]
     );
 
+    // O aviso diz o período pedido, e não o mês: quem pediu a 2ª quinzena
+    // precisa saber que é dela que se está falando. Pedido antigo, sem
+    // período, continua sendo dito pelo mês.
+    const br = (d) => String(d).split('-').reverse().join('/');
+    const periodoEmTexto = pedido.periodo_inicio && pedido.periodo_fim
+      ? `${br(pedido.periodo_inicio.toISOString?.().slice(0, 10) || pedido.periodo_inicio)} a ` +
+        `${br(pedido.periodo_fim.toISOString?.().slice(0, 10) || pedido.periodo_fim)}`
+      : pedido.referencia;
+
     await notif.avisarMotorista(
       pedido.id_motorista,
       status === 'atendida' ? 'espelho_enviado' : 'espelho_recusado',
       status === 'atendida'
-        ? `O espelho de ${pedido.referencia} está disponível`
-        : `O pedido do espelho de ${pedido.referencia} não foi atendido`,
+        ? `O espelho de ${periodoEmTexto} está disponível`
+        : `O pedido do espelho de ${periodoEmTexto} não foi atendido`,
       resposta,
       'faturamento'
     );
 
     await auditar(req, 'espelho_solicitacao_respondida', {
       alvo_tipo: 'motorista', alvo_id: pedido.id_motorista,
-      detalhe: `${pedido.referencia} → ${status}`,
+      detalhe: `${periodoEmTexto} → ${status}`,
     });
 
     res.json(atualizado);

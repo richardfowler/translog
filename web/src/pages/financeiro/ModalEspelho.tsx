@@ -9,6 +9,15 @@ import * as motoristasApi from '@/services/motoristas';
 import type { Motorista } from '@/types/motorista';
 import type { ArquivoPreparado } from '@/utils/arquivos';
 import { mesPorExtenso } from '@/utils/formato';
+
+/** "2026-08-15" → "15/08/2026". */
+const br = (d?: string | null) => (d ? String(d).split('-').reverse().join('/') : '');
+
+/** Como chamar o período do pedido — por dias, ou pelo mês nos pedidos antigos. */
+function periodoDoPedido(p: { periodo_inicio?: string | null; periodo_fim?: string | null; referencia: string }): string {
+  if (p.periodo_inicio && p.periodo_fim) return `${br(p.periodo_inicio)} a ${br(p.periodo_fim)}`;
+  return mesPorExtenso(p.referencia);
+}
 import { fCpf } from '@/utils/rotulos';
 
 /**
@@ -28,7 +37,13 @@ export function ModalEspelho({
   aberto: boolean;
   aoFechar: () => void;
   /** Pedido que este envio responde. */
-  pedido?: { id_motorista: string; motorista_nome?: string; referencia: string } | null;
+  pedido?: {
+    id_motorista: string;
+    motorista_nome?: string;
+    referencia: string;
+    periodo_inicio?: string | null;
+    periodo_fim?: string | null;
+  } | null;
   /** Chamado com o espelho recém-criado, para quem precisa ligá-lo ao pedido. */
   aoEnviar?: (espelho: { id: string }) => void | Promise<void>;
 }) {
@@ -42,7 +57,7 @@ export function ModalEspelho({
 
   useEffect(() => {
     if (!aberto) return;
-    setTitulo(pedido ? `Espelho de ${mesPorExtenso(pedido.referencia)}` : '');
+    setTitulo(pedido ? `Espelho de ${periodoDoPedido(pedido)}` : '');
     setArquivo(null);
     setErro('');
 
@@ -103,7 +118,7 @@ export function ModalEspelho({
       {pedido ? (
         <div className="alerta info margem-baixo-menor">
           Respondendo ao pedido de <strong>{pedido.motorista_nome || 'motorista'}</strong> para o
-          mês de <strong>{mesPorExtenso(pedido.referencia)}</strong>.
+          período de <strong>{periodoDoPedido(pedido)}</strong>.
         </div>
       ) : (
         <CampoSelect
