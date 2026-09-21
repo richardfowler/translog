@@ -159,8 +159,11 @@
   transition: transform var(--tr-media), box-shadow var(--tr-media), border-color var(--tr-media);
 }
 
-.metrica:hover { transform: translateY(-3px); box-shadow: var(--elev-3); }
-.metrica:active { transform: translateY(-1px); transition-duration: .06s; }
+/* -5px com mola, e não -3px com desaceleração: é o `whileHover={{ y: -5 }}`
+   da referência. A diferença que se sente é a curva — o cartão passa do
+   ponto e volta, em vez de frear. */
+.metrica:hover { transform: translateY(-5px); box-shadow: var(--elev-3); }
+.metrica:active { transform: translateY(-2px); transition-duration: .08s; }
 .metrica:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
 
 .metrica-topo {
@@ -323,8 +326,8 @@
   transition: transform var(--tr-media), box-shadow var(--tr-media), border-color var(--tr-media);
 }
 
-.acao:hover { transform: translateY(-3px); box-shadow: var(--elev-3); border-color: var(--verde-txt); }
-.acao:active { transform: translateY(-1px); transition-duration: .06s; }
+.acao:hover { transform: translateY(-5px); box-shadow: var(--elev-3); border-color: var(--verde-txt); }
+.acao:active { transform: translateY(-2px); transition-duration: .08s; }
 .acao:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
 
 .acao-ic {
@@ -629,7 +632,7 @@
 .metrica,
 .acao {
   transition:
-    transform var(--tr-media),
+    transform .22s var(--ease-mola),
     box-shadow var(--tr-media),
     border-color var(--tr-media),
     width .24s var(--ease-saida),
@@ -883,3 +886,143 @@
   background: var(--surface);
   color: var(--txt-sec);
 }
+
+/* ══ A FAIXA DOS PRÓXIMOS DIAS ═════════════════════════════════════════
+   Os dias correndo na horizontal, respondendo à pergunta que se faz de
+   manhã: "o que tem hoje, e o que vem aí?".
+
+   O trilho rola na horizontal com encaixe (scroll-snap): o dedo arrasta e
+   para num dia inteiro, nunca no meio de um. */
+
+.faixa-dias { margin-bottom: 26px; }
+
+.faixa-dias-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.faixa-dias-topo .secao-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.faixa-dias-vazia { margin: 0 0 12px; }
+
+.faixa-dias-trilho {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  /* Espaço para a sombra do cartão levantado não ser cortada pelo overflow. */
+  padding: 4px 2px 10px;
+  scrollbar-width: thin;
+}
+
+.dia-cartao {
+  scroll-snap-align: start;
+  flex: 0 0 148px;
+  min-height: 116px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--elev-1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* `--ease-mola` passa do ponto e volta: é a mesma sensação do cartão que
+     sobe 5px sob o cursor na referência. */
+  transition: transform .22s var(--ease-mola), box-shadow var(--tr-media), border-color var(--tr-media);
+  animation: entraDia .42s var(--ease-saida) backwards;
+}
+
+.dia-cartao:hover { transform: translateY(-5px); box-shadow: var(--elev-3); }
+.dia-cartao:active { transform: translateY(-2px); transition-duration: .08s; }
+.dia-cartao:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: 2px; }
+
+/* Os dias entram deslizando da direita, um atrás do outro (o atraso vem do
+   JSX, por índice) — é o "passando" da faixa. */
+@keyframes entraDia {
+  from { opacity: 0; transform: translateX(26px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* O que já passou continua na faixa — ontem ainda importa — mas recuado. */
+.dia-cartao.passou { opacity: .55; }
+.dia-cartao.passou:hover { opacity: 1; }
+
+.dia-cartao.hoje {
+  border-color: var(--verde-fundo);
+  box-shadow: 0 0 0 1px var(--verde-fundo) inset, var(--elev-2);
+}
+
+.dia-cartao-semana {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--txt-sec);
+}
+
+.dia-cartao.hoje .dia-cartao-semana { color: var(--verde-txt); }
+
+.dia-cartao-num {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.03em;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+
+.dia-cartao-eventos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+/* O chip mostra o começo do título e corta: o dia é um resumo, o detalhe
+   está no Calendário. */
+.dia-chip {
+  display: block;
+  max-width: 100%;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dia-chip.verde    { background: var(--verde-dim); color: var(--verde-txt); }
+.dia-chip.azul     { background: var(--azul-dim);  color: var(--azul-txt); }
+.dia-chip.laranja  { background: var(--lar-dim);   color: var(--laranja-txt); }
+.dia-chip.vermelho { background: var(--verm-dim);  color: var(--verm-txt); }
+
+.dia-mais { font-size: 10.5px; font-weight: 600; color: var(--txt-sec); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dia-cartao { animation: none; }
+  .dia-cartao:hover, .dia-cartao:active { transform: none; }
+}
+
+/* O chip vermelho no tema claro: `--verm-txt` sobre `--verm-dim` composto dá
+   4,33:1, abaixo do mínimo para texto pequeno — o mesmo par que já tinha
+   sido corrigido no alerta de erro. O tom abaixo é o mesmo de lá, medido
+   sobre o fundo de verdade. O tema escuro já passa e fica como está. */
+:root:not([data-theme='dark']) .dia-chip.vermelho { color: #AC2447; }

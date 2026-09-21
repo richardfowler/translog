@@ -389,6 +389,7 @@ app.get('/api/agenda', (req, res) => {
 let espelhos = [];
 let pedidosEspelho = [
   { id: 'pe-1', id_motorista: 'mot-2', motorista_nome: 'Ana Paula Ribeiro', referencia: '2026-07',
+    periodo_inicio: '2026-07-16', periodo_fim: '2026-07-31',
     observacao: 'Preciso para o financiamento do veículo.', status: 'pendente',
     resposta: null, id_espelho: null, atendida_em: null,
     criado_em: new Date(Date.now() - 2 * 86400e3).toISOString() },
@@ -408,13 +409,22 @@ app.post('/api/espelhos', (req, res) => {
 app.get('/api/espelhos/solicitacoes', (_req, res) =>
   res.json(perfil === 'escritorio' ? pedidosEspelho : pedidosEspelho.filter((p) => p.id_motorista === 'mot-1')));
 app.post('/api/espelhos/solicitacoes', (req, res) => {
-  const referencia = String(req.body?.referencia || '');
-  if (pedidosEspelho.some((p) => p.id_motorista === 'mot-1' && p.referencia === referencia && p.status === 'pendente')) {
-    return res.status(409).json({ erro: 'Você já pediu o espelho desse mês e ele ainda está aguardando resposta.' });
+  const ini = String(req.body?.periodo_inicio || '');
+  const fim = String(req.body?.periodo_fim || ini);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ini)) {
+    return res.status(400).json({ erro: 'Escolha no calendário de que dia a que dia você quer o espelho.' });
+  }
+  // Mesma regra do servidor: dois pedidos abertos não cobrem o mesmo dia.
+  const bate = pedidosEspelho.some((p) => p.id_motorista === 'mot-1' && p.status === 'pendente'
+    && p.periodo_inicio <= fim && p.periodo_fim >= ini);
+  if (bate) {
+    return res.status(409).json({ erro: 'Você já tem um pedido aguardando resposta que cobre esses dias.' });
   }
   const pedido = {
     id: 'pe-' + (pedidosEspelho.length + 1), id_motorista: 'mot-1',
-    motorista_nome: USUARIO.nome, referencia, observacao: req.body?.observacao || null,
+    motorista_nome: USUARIO.nome, referencia: ini.slice(0, 7),
+    periodo_inicio: ini, periodo_fim: fim,
+    observacao: req.body?.observacao || null,
     status: 'pendente', resposta: null, id_espelho: null, atendida_em: null,
     criado_em: new Date().toISOString(),
   };

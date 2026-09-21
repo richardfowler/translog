@@ -5,6 +5,7 @@ import { AcaoRapida } from '@/components/dashboard/AcaoRapida';
 import { CartaoMetrica } from '@/components/dashboard/CartaoMetrica';
 import { FaixaMarca } from '@/components/dashboard/FaixaMarca';
 import { Hero } from '@/components/dashboard/Hero';
+import { FaixaDeDias } from '@/components/dashboard/FaixaDeDias';
 import { PainelEventos } from '@/components/dashboard/PainelEventos';
 import { PainelRota } from '@/components/dashboard/PainelRota';
 import { Icone } from '@/components/layout/Icone';
@@ -195,6 +196,8 @@ function DashboardEscritorio() {
           aoClicar={() => irParaMotoristas('pendente')}
         />
       </div>
+
+      <FaixaDeDias />
 
       <h3 className="secao-titulo">Ações rápidas</h3>
       <div className="acoes">
@@ -508,6 +511,8 @@ function DashboardMotorista() {
           aoClicar={() => navigate('/ocorrencias')}
         />
       </div>
+
+      <FaixaDeDias />
 
       <h3 className="secao-titulo">Ações rápidas</h3>
       <div className="acoes">

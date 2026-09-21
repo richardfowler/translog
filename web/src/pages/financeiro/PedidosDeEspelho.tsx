@@ -8,6 +8,15 @@ import { useToast } from '@/contexts/ToastContext';
 import * as fin from '@/services/financeiro';
 import type { SolicitacaoEspelho } from '@/services/financeiro';
 import { fData, mesPorExtenso } from '@/utils/formato';
+
+/** "2026-08-15" → "15/08/2026", sem passar por Date (e sem fuso no meio). */
+const br = (d?: string | null) => (d ? String(d).split('-').reverse().join('/') : '');
+
+/** O período pedido, do jeito que o motorista escolheu. Pedido antigo só tem mês. */
+function periodoDoPedido(p: { periodo_inicio?: string | null; periodo_fim?: string | null; referencia: string }): string {
+  if (p.periodo_inicio && p.periodo_fim) return `${br(p.periodo_inicio)} a ${br(p.periodo_fim)}`;
+  return mesPorExtenso(p.referencia);
+}
 import { ModalEspelho } from './ModalEspelho';
 
 /**
@@ -80,7 +89,7 @@ export function PedidosDeEspelho({ aoResponder }: { aoResponder?: () => void }) 
                     <Icone nome="users" tamanho={13} /> {p.motorista_nome || 'Motorista'}
                   </div>
                   <div className="card-sub">
-                    Espelho de <strong>{mesPorExtenso(p.referencia)}</strong> · pedido em{' '}
+                    Espelho de <strong>{periodoDoPedido(p)}</strong> · pedido em{' '}
                     {fData(p.criado_em)}
                   </div>
                 </div>
@@ -203,8 +212,9 @@ function ModalRecusa({
       larguraMaxima={440}
     >
       <p className="texto-modal-nota">
-        {pedido?.motorista_nome} pediu o espelho de <strong>{mesPorExtenso(pedido?.referencia)}</strong>.
-        O motivo abaixo chega para ele como aviso.
+        {pedido?.motorista_nome} pediu o espelho de{' '}
+        <strong>{pedido ? periodoDoPedido(pedido) : ''}</strong>. O motivo abaixo chega para ele
+        como aviso.
       </p>
 
       <CampoArea

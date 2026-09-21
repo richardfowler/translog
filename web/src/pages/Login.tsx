@@ -223,6 +223,12 @@ export function Alerta({ tipo, children }: { tipo: 'erro' | 'ok'; children: Reac
  */
 async function comCienciaRegistrada(resp: LoginConcluido): Promise<LoginConcluido> {
   const politica = resp.usuario.politica;
+
+  // Este navegador já não precisa perguntar de novo. Guarda a VERSÃO do texto:
+  // quando a política mudar, a pergunta volta — que é o motivo de ela ter
+  // versão. O registro que vale continua sendo o do servidor, por conta.
+  if (politica?.versao_atual) armazenamento.setTermosAceitos(politica.versao_atual);
+
   if (!politica || politica.aceita) return resp;
 
   armazenamento.setToken(resp.token);
@@ -297,9 +303,19 @@ export function Login() {
   const [senha, setSenha] = useState('');
   const [lembrarEmail, setLembrarEmail] = useState(() => !!armazenamento.getEmailLembrado());
   const [msDisponivel, setMsDisponivel] = useState(false);
-  // O aceite da LGPD nasce desmarcado a cada visita: caixa que já vem marcada
-  // não é aceite, é uma caixa marcada.
-  const [aceitouTermos, setAceitouTermos] = useState(false);
+  /**
+   * O aceite da LGPD.
+   *
+   * Na primeira vez neste navegador é uma caixa que precisa ser marcada —
+   * caixa que já vem marcada não é aceite, é uma caixa marcada. Depois de
+   * respondida uma vez, ela não volta: perguntar a mesma coisa todo dia não
+   * protege ninguém e vira um clique automático, que é o contrário de
+   * consentimento. Quem responde de verdade é o servidor, que guarda o
+   * aceite por CONTA e por versão do texto — se a política mudar, a
+   * pergunta volta sozinha, aqui e na tela de dentro do sistema.
+   */
+  const [jaAceitouNesteNavegador] = useState(() => !!armazenamento.getTermosAceitos());
+  const [aceitouTermos, setAceitouTermos] = useState(jaAceitouNesteNavegador);
   const [termosAbertos, setTermosAbertos] = useState(false);
 
   const refEmail = useRef<HTMLInputElement>(null);
@@ -450,31 +466,42 @@ export function Login() {
         </button>
       </div>
 
-      {/* Aceite da LGPD na porta de entrada, como o cliente pediu. O texto
-          inteiro abre no link ao lado — o que a lei exige é acesso fácil à
-          informação (art. 9º), não uma caixa marcada no escuro. */}
-      <label className="login-termos">
-        <input
-          type="checkbox"
-          checked={aceitouTermos}
-          onChange={(e) => setAceitouTermos(e.target.checked)}
-        />
-        <span>
-          Li e aceito os{' '}
-          <button
-            type="button"
-            className="link-verde"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setTermosAbertos(true);
-            }}
-          >
+      {/* Aceite da LGPD na porta de entrada. O texto inteiro abre no link — o
+          que a lei exige é acesso fácil à informação (art. 9º), não uma caixa
+          marcada no escuro. E ele aparece UMA vez por navegador: quem já
+          respondeu vê só a linha discreta, com o link sempre à mão. */}
+      {jaAceitouNesteNavegador ? (
+        <p className="login-termos-nota">
+          Ao entrar, você confirma os{' '}
+          <button type="button" className="link-verde" onClick={() => setTermosAbertos(true)}>
             Termos de Uso e a Política de Privacidade
-          </button>{' '}
-          (LGPD).
-        </span>
-      </label>
+          </button>
+          .
+        </p>
+      ) : (
+        <label className="login-termos">
+          <input
+            type="checkbox"
+            checked={aceitouTermos}
+            onChange={(e) => setAceitouTermos(e.target.checked)}
+          />
+          <span>
+            Li e aceito os{' '}
+            <button
+              type="button"
+              className="link-verde"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setTermosAbertos(true);
+              }}
+            >
+              Termos de Uso e a Política de Privacidade
+            </button>{' '}
+            (LGPD).
+          </span>
+        </label>
+      )}
 
       <Alerta tipo="erro">{erro}</Alerta>
 
@@ -540,18 +567,38 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
   const { entrar } = useAuth();
   const toast = useToast();
 
-  const [codigo, setCodigo] = useState('');
+  /**
+   * Seis casas, seis campos DE VERDADE — um por dígito.
+   *
+   * A versão anterior desenhava as casas e escondia um campo único por cima.
+   * Parecia igual e não era: o cursor não andava de casa em casa, o
+   * backspace não voltava, e a colagem caía toda numa casa só. Agora cada
+   * dígito é um input, como no exemplo que o cliente mandou.
+   *
+   * O código de recuperação (tem letra e hífen) não cabe em seis casas, e
+   * por isso tem o próprio campo, atrás de um link — em vez de o componente
+   * ficar adivinhando pelo que foi digitado.
+   */
+  const [digitos, setDigitos] = useState<string[]>(() => Array(6).fill(''));
+  const [recuperacao, setRecuperacao] = useState('');
+  const [usandoRecuperacao, setUsandoRecuperacao] = useState(false);
   const [lembrar, setLembrar] = useState(true);
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const refCodigo = useRef<HTMLInputElement>(null);
+  const casas = useRef<Array<HTMLInputElement | null>>([]);
+  const refRecuperacao = useRef<HTMLInputElement>(null);
   // Trava para o envio automático dos 6 dígitos não disparar duas vezes.
   const enviandoRef = useRef(false);
 
+  const codigo = digitos.join('');
+
   useEffect(() => {
-    const t = setTimeout(() => refCodigo.current?.focus(), 100);
+    const t = setTimeout(() => {
+      if (usandoRecuperacao) refRecuperacao.current?.focus();
+      else casas.current[0]?.focus();
+    }, 100);
     return () => clearTimeout(t);
-  }, []);
+  }, [usandoRecuperacao]);
 
   async function confirmar(codigoUsado = codigo) {
     const limpo = codigoUsado.trim();
@@ -569,27 +616,66 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
       entrar(await comCienciaRegistrada(resp));
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Código inválido.');
-      setCodigo('');
-      refCodigo.current?.focus();
+      // Código errado limpa as casas e volta para a primeira: ninguém apaga
+      // seis dígitos na mão para tentar de novo.
+      setDigitos(Array(6).fill(''));
+      setRecuperacao('');
+      if (usandoRecuperacao) refRecuperacao.current?.focus();
+      else casas.current[0]?.focus();
     } finally {
       enviandoRef.current = false;
       setEnviando(false);
     }
   }
 
-  // Envia sozinho ao completar 6 dígitos — quem digita código não quer clicar
-  // num botão depois. Código de recuperação tem letras e hífen, aí espera o
-  // clique.
-  function aoDigitar(valor: string) {
-    const so = valor.replace(/[^0-9A-Za-z-]/g, '').toUpperCase();
-    setCodigo(so);
-    if (/^\d{6}$/.test(so)) void confirmar(so);
+  /**
+   * Escreve o que foi digitado a partir da casa `i`.
+   *
+   * Aceita mais de um dígito de uma vez porque colar o código é o caminho
+   * mais comum: o app autenticador copia os seis de uma vez, e eles se
+   * espalham pelas casas seguintes em vez de caberem só na primeira.
+   */
+  function escrever(valor: string, i: number) {
+    const numeros = valor.replace(/\D/g, '');
+    if (!numeros) {
+      // Apagou: limpa esta casa e fica onde está.
+      setDigitos((atuais) => atuais.map((d, j) => (j === i ? '' : d)));
+      return;
+    }
+
+    const novos = [...digitos];
+    for (let k = 0; k < numeros.length && i + k < 6; k++) novos[i + k] = numeros[k];
+    setDigitos(novos);
+    setErro('');
+
+    const proxima = Math.min(i + numeros.length, 5);
+    casas.current[proxima]?.focus();
+    casas.current[proxima]?.select();
+
+    const completo = novos.join('');
+    if (completo.length === 6 && !novos.includes('')) void confirmar(completo);
+  }
+
+  /** Backspace volta de casa; as setas andam entre elas. */
+  function teclar(e: React.KeyboardEvent<HTMLInputElement>, i: number) {
+    if (e.key === 'Backspace' && !digitos[i] && i > 0) {
+      e.preventDefault();
+      setDigitos((atuais) => atuais.map((d, j) => (j === i - 1 ? '' : d)));
+      casas.current[i - 1]?.focus();
+      return;
+    }
+    if (e.key === 'ArrowLeft' && i > 0) {
+      e.preventDefault();
+      casas.current[i - 1]?.focus();
+    }
+    if (e.key === 'ArrowRight' && i < 5) {
+      e.preventDefault();
+      casas.current[i + 1]?.focus();
+    }
+    if (e.key === 'Enter') void confirmar();
   }
 
   const primeiroNome = pendente.nome ? pendente.nome.split(' ')[0] : '';
-  // Letra ou hífen só aparecem no código de recuperação; o do autenticador é
-  // sempre numérico.
-  const ehRecuperacao = /[A-Za-z-]/.test(codigo);
 
   return (
     <>
@@ -600,49 +686,58 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
         </p>
       </div>
 
-      {/* As seis casas são desenho: quem recebe o texto é o input de sempre,
-          invisível por cima delas. Assim o código continua colável de uma vez,
-          o autopreenchimento do SMS/autenticador segue funcionando, e o
-          código de RECUPERAÇÃO — que tem letra e hífen e não cabe em seis
-          casas — faz o campo voltar a ser um campo comum sozinho. */}
-      <div
-        className={`campo codigo-2fa${ehRecuperacao ? ' recuperacao' : ''}${
-          enviando ? ' verificando' : ''
-        }`}
-      >
-        <label htmlFor="v2-codigo">{ehRecuperacao ? 'Código de recuperação' : 'Código'}</label>
-        <div className="codigo-2fa-palco">
-          {!ehRecuperacao && (
-            <div className="codigo-2fa-casas" aria-hidden="true">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <span
-                  key={i}
-                  className={`codigo-2fa-casa${codigo[i] ? ' preenchida' : ''}${
-                    i === codigo.length && !enviando ? ' ativa' : ''
-                  }`}
-                >
-                  {codigo[i] ?? ''}
-                </span>
-              ))}
-            </div>
-          )}
+      {usandoRecuperacao ? (
+        <div className="campo">
+          <label htmlFor="v2-recuperacao">Código de recuperação</label>
           <input
-            id="v2-codigo"
-            ref={refCodigo}
+            id="v2-recuperacao"
+            ref={refRecuperacao}
             type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
+            autoComplete="off"
             maxLength={11}
-            placeholder={ehRecuperacao ? 'XXXX-XXXX' : '000000'}
+            placeholder="XXXX-XXXX"
             className="campo-codigo-2fa"
-            value={codigo}
-            onChange={(e) => aoDigitar(e.target.value)}
+            value={recuperacao}
+            onChange={(e) => {
+              setRecuperacao(e.target.value.toUpperCase());
+              setErro('');
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') void confirmar();
+              if (e.key === 'Enter') void confirmar(recuperacao);
             }}
           />
         </div>
-      </div>
+      ) : (
+        <div className={`campo codigo-2fa${enviando ? ' verificando' : ''}`}>
+          <label htmlFor="v2-casa-0">Código</label>
+          {/* Seis campos de verdade, um por dígito: o cursor anda sozinho, o
+              backspace volta e colar o código espalha os números pelas casas. */}
+          <div className="codigo-2fa-casas">
+            {digitos.map((d, i) => (
+              <input
+                key={i}
+                id={`v2-casa-${i}`}
+                ref={(el) => {
+                  casas.current[i] = el;
+                }}
+                className={`codigo-2fa-casa${d ? ' preenchida' : ''}`}
+                type="text"
+                inputMode="numeric"
+                // Só o primeiro recebe o preenchimento automático do código;
+                // nos seis, o navegador repetiria o mesmo dígito em todos.
+                autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                maxLength={6}
+                value={d}
+                disabled={enviando}
+                aria-label={`Dígito ${i + 1} de 6`}
+                onChange={(e) => escrever(e.target.value, i)}
+                onKeyDown={(e) => teclar(e, i)}
+                onFocus={(e) => e.target.select()}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <label className="login-lembrar login-lembrar-2fa">
         <input type="checkbox" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />
@@ -656,14 +751,46 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
 
       <Alerta tipo="erro">{erro}</Alerta>
 
-      <Button bloco onPress={() => void confirmar()} isDisabled={enviando}>
+      <Button
+        bloco
+        onPress={() => void confirmar(usandoRecuperacao ? recuperacao : codigo)}
+        isDisabled={enviando || (usandoRecuperacao ? !recuperacao.trim() : codigo.length < 6)}
+      >
         {enviando ? <Spinner /> : 'Confirmar'}
       </Button>
 
       <p className="login-nota">
-        Perdeu o celular? Use um dos seus <strong>códigos de recuperação</strong>.
-        <br />
-        Sem eles, só o administrador consegue destravar.
+        {usandoRecuperacao ? (
+          <>
+            Digite um dos <strong>códigos de recuperação</strong> que você guardou.{' '}
+            <button
+              type="button"
+              className="link-verde"
+              onClick={() => {
+                setUsandoRecuperacao(false);
+                setErro('');
+              }}
+            >
+              Voltar ao código do app
+            </button>
+          </>
+        ) : (
+          <>
+            Perdeu o celular?{' '}
+            <button
+              type="button"
+              className="link-verde"
+              onClick={() => {
+                setUsandoRecuperacao(true);
+                setErro('');
+              }}
+            >
+              Usar um código de recuperação
+            </button>
+            <br />
+            Sem eles, só o administrador consegue destravar.
+          </>
+        )}
       </p>
       <p className="login-voltar">
         <button type="button" className="link-cinza" onClick={voltar}>
