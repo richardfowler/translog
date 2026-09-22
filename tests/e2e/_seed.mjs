@@ -23,6 +23,8 @@ export async function prepararUsuarios() {
   });
   if (!login.dados.token) throw new Error('Não consegui logar como admin: ' + JSON.stringify(login.dados));
   const token = login.dados.token;
+  // Sem a ciência da Política o servidor recusa tudo com 403 `exige_politica`.
+  await api('/api/auth/politica/aceitar', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
 
   const criar = await api('/api/auth/usuarios', {
     method: 'POST',

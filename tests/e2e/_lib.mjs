@@ -84,9 +84,42 @@ export async function entrar(page, email = 'admin@local.test', senha = 'SenhaLoc
   await page.waitForSelector('.login-card', { timeout: ESPERA_RELOAD });
   await page.fill('#l-email', email);
   await page.fill('#l-senha', senha);
+  await marcarTermos(page);
   await page.click('.btn.primario');
   await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
   await fecharTutorialSeAbrir(page);
+}
+
+/**
+ * O aceite dos Termos e da Política (LGPD). Na primeira vez neste navegador o
+ * botão Entrar fica desativado até a caixa ser marcada; depois ela some.
+ */
+export async function marcarTermos(page) {
+  const caixa = await page.$('.login-termos input[type="checkbox"]');
+  if (caixa && !(await caixa.isChecked())) await caixa.check();
+}
+
+/** Dá ciência da Política pela API — sem ela, o servidor recusa o resto. */
+export async function aceitarPoliticaApi(token) {
+  await fetch(BASE + '/api/auth/politica/aceitar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+  });
+}
+
+/**
+ * Tela de ciência da Política, que aparece antes do painel para conta nova
+ * (cadastro por link, convite). Rola o texto até o fim, marca e confirma.
+ */
+export async function darCienciaSeAparecer(page, espera = 5000) {
+  try {
+    await page.waitForSelector('.aceite-corpo', { timeout: espera });
+  } catch {
+    return;
+  }
+  await page.$eval('.aceite-corpo', (el) => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); });
+  await page.check('.aceite-marca input');
+  await page.locator('.aceite-acoes button', { hasText: 'Confirmar e continuar' }).click();
 }
 
 export async function fecharTutorialSeAbrir(page, espera = 1400) {

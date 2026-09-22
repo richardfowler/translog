@@ -1,7 +1,7 @@
 /**
  * Autenticação: login, validação, senha errada, sessão e logout.
  */
-import { abrirNavegador, BASE, conferirErros, encerrar, ESPERA_RELOAD, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, encerrar, ESPERA_RELOAD, fecharTutorialSeAbrir, marcarTermos, passo, secao } from './_lib.mjs';
 
 const EMAIL = 'admin@local.test';
 const SENHA = 'SenhaLocal@2025';
@@ -21,12 +21,21 @@ await passo('logo carregou (não é 404)', async () => {
   });
   if (!ok) throw new Error('logo não carregou');
 });
-await passo('cor do botão primário = #047857 (verde-fundo da marca)', async () => {
-  const cor = await page.evaluate(() => {
+await passo('Entrar fica desativado até aceitar os termos (LGPD)', async () => {
+  const desativado = await page.$eval('.btn.primario', (b) => b.disabled || b.getAttribute('data-disabled') === 'true');
+  if (!desativado) throw new Error('o botão já vinha liberado sem o aceite');
+  await marcarTermos(page);
+  const agora = await page.$eval('.btn.primario', (b) => b.disabled || b.getAttribute('data-disabled') === 'true');
+  if (agora) throw new Error('o aceite não liberou o botão');
+});
+// O Entrar deixou de ser verde chapado: é o degradê da marca (--grad-verde),
+// (#036349 → #06845C).
+await passo('botão primário usa o degradê verde da marca (--grad-verde)', async () => {
+  const fundo = await page.evaluate(() => {
     const b = document.querySelector('.btn.primario');
-    return b ? getComputedStyle(b).backgroundColor : null;
+    return b ? getComputedStyle(b).backgroundImage : null;
   });
-  if (cor !== 'rgb(4, 120, 87)') throw new Error('cor = ' + cor);
+  if (!fundo || !fundo.includes('gradient') || !fundo.includes('rgb(3, 99, 73)')) throw new Error('fundo = ' + fundo);
 });
 await passo('fonte = Inter', async () => {
   const f = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
@@ -81,6 +90,8 @@ await passo('recarregar mantém logado (não volta para o login)', async () => {
 secao('Logout');
 await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivo', async () => {
   await page.evaluate(() => localStorage.setItem('tl_dispositivo', 'token-de-teste-do-aparelho'));
+  // Banco novo: é o primeiro acesso do admin, e o tutorial cobre a tela.
+  await fecharTutorialSeAbrir(page, 3000);
   await page.click('.btn-sair');
   await page.waitForSelector('.modal .btn.vermelho', { timeout: 5000 });
   await page.click('.modal .btn.vermelho');

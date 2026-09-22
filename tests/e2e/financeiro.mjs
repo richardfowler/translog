@@ -11,6 +11,8 @@
  * (enviar, aparecer para o dono). Onde o valor importa, a conferência é contra
  * o BANCO, não contra o que a tela escreveu.
  */
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { abrirNavegador, BASE, conferirErros, consultar, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao } from './_lib.mjs';
 import { ADMIN, prepararUsuarios } from './_seed.mjs';
@@ -29,6 +31,12 @@ const num = s => Number(String(s).replace(/[^\d,]/g, '').replace(',', '.'));
 
 /** Escolhe a <option> cujo texto contém `parte` — o rótulo traz mais coisa. */
 async function escolherPorTexto(page, seletor, parte) {
+  // A lista de motoristas chega da API depois que o modal abre.
+  await page.waitForFunction(
+    ([s, p]) => [...document.querySelectorAll(s + ' option')].some(o => o.textContent.includes(p)),
+    [seletor, parte],
+    { timeout: 8000 }
+  ).catch(() => {});
   const valor = await page.$$eval(
     seletor + ' option',
     (opcoes, p) => opcoes.find(o => o.textContent.includes(p))?.value,
@@ -62,7 +70,8 @@ await api(`/api/motoristas/${idMotorista}/senha`, { method: 'PATCH', body: JSON.
 
 // A planilha que o financeiro vai importar: separador ';' e data em dd/mm/aaaa,
 // que é como o Excel brasileiro exporta.
-const PLANILHA = '/tmp/rotas-teste-financeiro.csv';
+// Pasta temporária do sistema: `/tmp` não existe no Windows.
+const PLANILHA = join(tmpdir(), 'rotas-teste-financeiro.csv');
 writeFileSync(PLANILHA,
   '﻿rota;data;placa;km;qt_paradas;valor_frete;valor_pedagio;valor_dom_feriado;valor_deslocamento\n' +
   '900000001;03/09/2026;ABC1D23;120;95;499,20;22,49;0;0\n' +
@@ -177,7 +186,8 @@ await page.goto(BASE + '/faturamento', { waitUntil: 'networkidle' });
 await page.waitForSelector('.cards .card', { timeout: ESPERA_RELOAD });
 
 await passo('o aviso diz quantos fechamentos esperam conferência', async () => {
-  const txt = await page.textContent('.alerta');
+  // `.main .sec`: fora dela há a faixa de cobrança do 2FA, que também é .alerta.
+  const txt = await page.textContent('.main .sec .alerta');
   if (!txt.includes('1 fechamento(s)')) throw new Error(txt);
 });
 
@@ -363,7 +373,7 @@ await passo('o escritório envia o PDF e ele fica no banco', async () => {
   await page.fill('#esp-titulo', 'Espelho de teste');
 
   // Um PDF mínimo, só para o upload ter um arquivo de verdade.
-  const PDF = '/tmp/espelho-teste.pdf';
+  const PDF = join(tmpdir(), 'espelho-teste.pdf');
   writeFileSync(PDF, '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
   await page.setInputFiles('#esp-arquivo', PDF);
   await page.locator('.modal button', { hasText: 'Enviar espelho' }).click();

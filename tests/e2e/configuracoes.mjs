@@ -36,9 +36,9 @@ await page.waitForSelector('#cfg-inst', { timeout: ESPERA_RELOAD });
 
 await passo('todos os blocos do admin aparecem', async () => {
   const titulos = await page.$$eval('.bloco-titulo', e => e.map(x => x.textContent.trim()));
-  for (const esperado of ['📱 WhatsApp (Z-API)', '🔐 Segurança da minha conta',
-                          '💻 Computadores lembrados', '🛡️ Segurança do sistema',
-                          '👥 Cadastrar Usuário', '👤 Usuários do Sistema']) {
+  for (const esperado of ['WhatsApp (Z-API)', 'Segurança da minha conta',
+                          'Computadores lembrados', 'Segurança do sistema',
+                          'Cadastrar Usuário', 'Usuários do Sistema']) {
     if (!titulos.includes(esperado)) throw new Error('faltou "' + esperado + '" em ' + JSON.stringify(titulos));
   }
 });
@@ -149,10 +149,10 @@ await page.waitForSelector('.bloco-titulo', { timeout: ESPERA_RELOAD });
 
 await passo('operador vê só os blocos da própria conta', async () => {
   const titulos = await page.$$eval('.bloco-titulo', e => e.map(x => x.textContent.trim()));
-  const proibidos = ['📱 WhatsApp (Z-API)', '🛡️ Segurança do sistema', '👥 Cadastrar Usuário', '👤 Usuários do Sistema'];
+  const proibidos = ['WhatsApp (Z-API)', 'Segurança do sistema', 'Cadastrar Usuário', 'Usuários do Sistema'];
   const vazou = proibidos.filter(p => titulos.includes(p));
   if (vazou.length) throw new Error('operador viu: ' + JSON.stringify(vazou));
-  if (!titulos.includes('🔐 Segurança da minha conta')) throw new Error(JSON.stringify(titulos));
+  if (!titulos.includes('Segurança da minha conta')) throw new Error(JSON.stringify(titulos));
 });
 
 await passo('bloco de 2FA carrega (não fica preso em "Carregando…")', async () => {
