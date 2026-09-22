@@ -1,4 +1,5 @@
 // backend/routes/indicacoes.js — indique e ganhe
+const { erroInterno } = require('../lib/erroInterno');
 const router = require('express').Router();
 const { one, all, run } = require('../db/index');
 const { autenticar, auditar } = require('../middleware/auth');
@@ -23,8 +24,7 @@ router.get('/indicacoes/minhas', autenticar, async (req, res) => {
     if (req.user.perfil !== 'motorista') return res.status(403).json({ erro: 'Apenas motoristas.' });
     res.json(await ind.resumoDoMotorista(req.user.id));
   } catch (e) {
-    console.error('GET /indicacoes/minhas:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -96,8 +96,7 @@ router.get('/indicacoes', autenticar, exigirLeitura, async (req, res) => {
 
     res.json({ indicacoes, totais, valor_padrao: await ind.valorPadrao(), pagina, limite });
   } catch (e) {
-    console.error('GET /indicacoes:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -144,8 +143,7 @@ router.post('/indicacoes', autenticar, exigir('indicacoes'), async (req, res) =>
 
     res.status(201).json(registro);
   } catch (e) {
-    console.error('POST /indicacoes:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -217,15 +215,14 @@ router.patch('/indicacoes/:id', autenticar, exigir('indicacoes'), async (req, re
 
     res.json(registro);
   } catch (e) {
-    console.error('PATCH /indicacoes/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
 // ── GET/PATCH /api/indicacoes-valor — o valor padrão ──────
 router.get('/indicacoes-valor', autenticar, exigirLeitura, async (req, res) => {
   try { res.json({ valor: await ind.valorPadrao() }); }
-  catch (e) { res.status(500).json({ erro: e.message }); }
+  catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.patch('/indicacoes-valor', autenticar, exigir('indicacoes'), async (req, res) => {
@@ -242,8 +239,7 @@ router.patch('/indicacoes-valor', autenticar, exigir('indicacoes'), async (req, 
     await auditar(req, 'indicacao_valor_alterado', { detalhe: `novo valor: ${valor}` });
     res.json({ valor });
   } catch (e) {
-    console.error('PATCH /indicacoes-valor:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 

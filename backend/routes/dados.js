@@ -1,4 +1,5 @@
 // backend/routes/dados.js
+const { erroInterno } = require('../lib/erroInterno');
 const router = require('express').Router();
 const { one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador, soAdmin, suporteMotorista, auditar } = require('../middleware/auth');
@@ -84,8 +85,7 @@ router.get('/veiculos', autenticar, async (req, res) => {
     );
     res.json(vs);
   } catch (e) {
-    console.error('GET /veiculos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -358,8 +358,7 @@ router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) =>
       motoristas_por_operacao: { Last: last, First: first, sem_operacao: semOperacao },
     });
   } catch (e) {
-    console.error('GET /rotas/dashboard:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -400,8 +399,7 @@ router.get('/rotas', autenticar, async (req, res) => {
     );
     res.json({ total: countRow.total, pagina: parseInt(page), dados });
   } catch (e) {
-    console.error('GET /rotas:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -422,8 +420,7 @@ router.post('/rotas', autenticar, suporteMotorista, async (req, res) => {
     );
     res.status(201).json(r);
   } catch (e) {
-    console.error('POST /rotas:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -439,7 +436,7 @@ router.patch('/rotas/:id/status', autenticar, suporteMotorista, async (req, res)
     if (!r) return res.status(404).json({ erro: 'Rota não encontrada.' });
     res.json(r);
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -479,8 +476,7 @@ router.get('/feedbacks', autenticar, async (req, res) => {
     );
     res.json(dados);
   } catch (e) {
-    console.error('GET /feedbacks:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -503,7 +499,7 @@ router.post('/feedbacks', autenticar, async (req, res) => {
     );
     res.status(201).json(f);
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -546,7 +542,7 @@ router.patch('/feedbacks/:id/status', autenticar, suporteMotorista, async (req, 
     const f = await one(
       `UPDATE feedbacks SET
          status=$1,
-         resolvido_por=CASE WHEN $1='resolvido' THEN $2 ELSE NULL END,
+         resolvido_por=CASE WHEN $1='resolvido' THEN $2::uuid ELSE NULL END,
          resolvido_em =CASE WHEN $1='resolvido' THEN NOW() ELSE NULL END
        WHERE id=$3 RETURNING *`,
       [status, req.user.id, req.params.id]
@@ -575,7 +571,7 @@ router.patch('/feedbacks/:id/resposta', autenticar, suporteMotorista, async (req
     );
     if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
     res.json(f);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // ════════════════════════════════════
@@ -592,8 +588,7 @@ router.get('/notificacoes', autenticar, async (req, res) => {
     );
     res.json({ nao_lidas: lista.filter(n => !n.lida).length, notificacoes: lista });
   } catch (e) {
-    console.error('GET /notificacoes:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -604,8 +599,7 @@ router.post('/notificacoes/lidas', autenticar, async (req, res) => {
     await notif.marcarLidas(req.user.id, tipoDono, ids);
     res.json({ nao_lidas: await notif.contarNaoLidas(req.user.id, tipoDono) });
   } catch (e) {
-    console.error('POST /notificacoes/lidas:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -630,8 +624,7 @@ router.get('/hubs-first', autenticar, async (req, res) => {
         ORDER BY (h.uf = 'GERAL'), h.uf, h.cidade_hub, h.cod_hub`
     ));
   } catch (e) {
-    console.error('GET /hubs-first:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -659,8 +652,7 @@ router.get('/frete-first', autenticar, async (req, res) => {
       km_maximo: frete.KM_MAXIMO,
     });
   } catch (e) {
-    console.error('GET /frete-first:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -679,8 +671,7 @@ router.post('/frete-first/calcular', autenticar, async (req, res) => {
     if (!r.ok) return res.status(400).json({ erro: r.erro });
     res.json(r);
   } catch (e) {
-    console.error('POST /frete-first/calcular:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -742,8 +733,7 @@ router.get('/ocorrencias', autenticar, async (req, res) => {
     );
     res.json(dados);
   } catch (e) {
-    console.error('GET /ocorrencias:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -758,8 +748,7 @@ router.get('/ocorrencias/:id/foto', autenticar, async (req, res) => {
     }
     res.json({ foto: arquivos.paraCliente(o.foto, req.user), foto_mime: arquivos.mimeDe(o.foto) });
   } catch (e) {
-    console.error('GET /ocorrencias/:id/foto:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -804,8 +793,7 @@ router.post('/ocorrencias', autenticar, async (req, res) => {
     );
     res.status(201).json(o);
   } catch (e) {
-    console.error('POST /ocorrencias:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -829,7 +817,7 @@ router.patch('/ocorrencias/:id/status', autenticar, exigir('ocorrencias'), async
     const o = await one(
       `UPDATE ocorrencias SET
          status=$1,
-         resolvido_por=CASE WHEN $1='resolvida' THEN $2 ELSE NULL END,
+         resolvido_por=CASE WHEN $1='resolvida' THEN $2::uuid ELSE NULL END,
          resolvido_em =CASE WHEN $1='resolvida' THEN NOW() ELSE NULL END,
          atualizado_em=NOW()
        WHERE id=$3
@@ -877,7 +865,7 @@ router.patch('/ocorrencias/:id/resposta', autenticar, exigir('ocorrencias'), asy
     await notif.avisarMotorista(o.id_motorista, 'ocorrencia_respondida',
       'Sua ocorrência foi respondida', resposta, 'ocorrencias');
     res.json(o);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // ════════════════════════════════════
@@ -896,8 +884,7 @@ router.get('/tabela-valores', autenticar, exigirLeituraValores, async (req, res)
     );
     res.json(dados);
   } catch (e) {
-    console.error('GET /tabela-valores:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -910,14 +897,14 @@ router.post('/tabela-valores', autenticar, exigir('tabela_valores'), async (req,
       [tipo_veiculo, tipo_carroceria||null, regiao.trim(), parseFloat(valor_base), valor_por_km?parseFloat(valor_por_km):null, descricao||null]
     );
     res.status(201).json(v);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.delete('/tabela-valores/:id', autenticar, exigir('tabela_valores'), async (req, res) => {
   try {
     await run('UPDATE tabela_valores SET ativo = false WHERE id = $1', [req.params.id]);
     res.json({ mensagem: 'Removido.' });
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // ════════════════════════════════════
@@ -943,8 +930,7 @@ router.get('/metas', autenticar, async (req, res) => {
     );
     res.json(dados);
   } catch (e) {
-    console.error('GET /metas:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -957,7 +943,7 @@ router.post('/metas', autenticar, adminOuOperador, async (req, res) => {
       [id_motorista, titulo.trim(), tipo, parseFloat(valor_meta), mes_ref]
     );
     res.status(201).json(mt);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.patch('/metas/:id/progresso', autenticar, adminOuOperador, async (req, res) => {
@@ -972,12 +958,12 @@ router.patch('/metas/:id/progresso', autenticar, adminOuOperador, async (req, re
       [novoValor, status, req.params.id]
     );
     res.json(atualizado);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.delete('/metas/:id', autenticar, adminOuOperador, async (req, res) => {
   try { await run('DELETE FROM metas WHERE id = $1', [req.params.id]); res.json({ mensagem: 'Removido.' }); }
-  catch (e) { res.status(500).json({ erro: e.message }); }
+  catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // ════════════════════════════════════
@@ -1015,8 +1001,7 @@ router.get('/financeiro', autenticar, exigir('financeiro'), async (req, res) => 
     totais.lucro = totais.receitas - totais.despesas;
     res.json({ totais, registros });
   } catch (e) {
-    console.error('GET /financeiro:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1029,7 +1014,7 @@ router.post('/financeiro', autenticar, exigir('financeiro'), async (req, res) =>
       [tipo, categoria.trim(), descricao.trim(), parseFloat(valor), data, id_motorista||null, status]
     );
     res.status(201).json(f);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.patch('/financeiro/:id/status', autenticar, exigir('financeiro'), async (req, res) => {
@@ -1037,12 +1022,12 @@ router.patch('/financeiro/:id/status', autenticar, exigir('financeiro'), async (
     const f = await one('UPDATE financeiro SET status=$1 WHERE id=$2 RETURNING *, valor::float', [req.body.status, req.params.id]);
     if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
     res.json(f);
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.delete('/financeiro/:id', autenticar, exigir('financeiro'), async (req, res) => {
   try { await run('DELETE FROM financeiro WHERE id = $1', [req.params.id]); res.json({ mensagem: 'Removido.' }); }
-  catch (e) { res.status(500).json({ erro: e.message }); }
+  catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // ════════════════════════════════════
@@ -1055,8 +1040,7 @@ router.get('/config', autenticar, exigir('integracoes'), async (req, res) => {
     rows.forEach(r => { cfg[r.chave] = r.chave === 'zapi_token' ? '••••' + r.valor.slice(-4) : r.valor; });
     res.json(cfg);
   } catch (e) {
-    console.error('GET /config:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1073,7 +1057,7 @@ router.post('/config', autenticar, exigir('integracoes'), async (req, res) => {
       }
     }
     res.json({ mensagem: 'Configuração salva.' });
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 router.post('/config/testar-whatsapp', autenticar, exigir('integracoes'), async (req, res) => {
@@ -1091,7 +1075,7 @@ router.post('/config/testar-whatsapp', autenticar, exigir('integracoes'), async 
     );
     const data = await resp.json();
     res.json({ ok: resp.ok, data });
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 module.exports = router;
@@ -1108,8 +1092,7 @@ router.get('/operacao/perfil', autenticar, async (req, res) => {
     );
     res.json(perfil || null);
   } catch (e) {
-    console.error('GET /operacao/perfil:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1136,8 +1119,7 @@ router.post('/operacao/perfil', autenticar, async (req, res) => {
     );
     res.status(201).json(p);
   } catch (e) {
-    console.error('POST /operacao/perfil:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1155,8 +1137,7 @@ router.get('/operacao/diarias', autenticar, async (req, res) => {
     );
     res.json(diarias);
   } catch (e) {
-    console.error('GET /operacao/diarias:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1194,7 +1175,6 @@ router.post('/operacao/diarias', autenticar, async (req, res) => {
     );
     res.status(201).json(d);
   } catch (e) {
-    console.error('POST /operacao/diarias:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });

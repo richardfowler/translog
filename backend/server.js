@@ -156,7 +156,9 @@ app.get('/api/health', async (req, res) => {
       frontend: temBuildReact ? 'react' : 'vanilla',
     });
   } catch (e) {
-    res.status(503).json({ status: 'error', db: e.message });
+    // Rota aberta, sem login: o motivo da falha fica no log, não na resposta.
+    console.error('GET /api/health:', e.message);
+    res.status(503).json({ status: 'error', db: 'indisponivel' });
   }
 });
 

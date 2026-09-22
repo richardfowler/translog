@@ -1,11 +1,12 @@
 // backend/routes/motoristas.js
+const { erroInterno } = require('../lib/erroInterno');
 const router = require('express').Router();
 const { pool, one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador, suporteMotorista, auditar, podeVerCompleto } = require('../middleware/auth');
 const seg = require('../lib/seguranca');
 const val = require('../lib/validacao');
 const { prepararMotorista, COLUNAS_SENSIVEIS } = require('../lib/apresentacao');
-const { exigir } = require('../lib/permissoes');
+const { exigir, pode } = require('../lib/permissoes');
 const notif = require('../lib/notificacoes');
 const midia = require('../lib/midia');
 const arquivos = require('../lib/arquivos');
@@ -57,8 +58,7 @@ router.get('/motoristas/exportar', autenticar, adminOuOperador, async (req, res)
     res.setHeader('Content-Disposition', `attachment; filename="motoristas_${new Date().toISOString().slice(0,10)}.csv"`);
     res.send(csv);
   } catch (e) {
-    console.error('GET /motoristas/exportar:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -174,8 +174,7 @@ router.get('/motoristas', autenticar, async (req, res) => {
 
     res.json({ total: countRow.total, pagina: parseInt(page), dados: saida });
   } catch (e) {
-    console.error('GET /motoristas error:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -219,8 +218,7 @@ router.get('/motoristas/:id', autenticar, async (req, res) => {
     }
     res.json({ ...prepararMotorista(m, req.user), veiculos });
   } catch (e) {
-    console.error('GET /motoristas/:id error:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -360,8 +358,7 @@ router.put('/motoristas/:id', autenticar, async (req, res) => {
     }
     res.json(prepararMotorista(m, req.user));
   } catch (e) {
-    console.error('PUT /motoristas error:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -468,7 +465,11 @@ router.delete('/motoristas/:id', autenticar, exigir('motoristas_excluir'), async
 router.patch('/motoristas/:id/senha', autenticar, async (req, res) => {
   try {
     const { id } = req.params;
-    if (req.user.id !== id && !['admin','operador','colaborador'].includes(req.user.perfil)) {
+    // Só o escritório define senha por aqui, e sem pedir a atual — é o
+    // "redefinir" da ficha. O motorista troca a própria em /auth/me/senha,
+    // que confere a senha atual: antes ele também podia usar esta rota, e
+    // bastava um token vazado para tomar a conta trocando a senha.
+    if (req.user.perfil === 'motorista' || !pode(req.user.perfil, 'motoristas')) {
       return res.status(403).json({ erro: 'Acesso negado.' });
     }
     if (!val.validarUUID(id)) return res.status(400).json({ erro: 'Identificador inválido.' });
@@ -485,7 +486,7 @@ router.patch('/motoristas/:id/senha', autenticar, async (req, res) => {
     await auditar(req, 'senha_motorista_definida', { alvo_tipo: 'motorista', alvo_id: id, detalhe: m.nome });
     res.json({ mensagem: 'Senha atualizada.' });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -524,7 +525,7 @@ router.post('/motoristas/:id/documentos', autenticar, async (req, res) => {
 
     res.status(existente ? 200 : 201).json({ ...d, numero_cnh: seg.mascararCnh(v.dados.numero_cnh) });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -546,7 +547,7 @@ router.get('/motoristas/:id/cartao', autenticar, async (req, res) => {
     // a conversão da foto precisa ser feita aqui.
     res.json(arquivos.camposParaCliente(m, ['cartao_foto_frente'], req.user));
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -575,7 +576,7 @@ router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) =>
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(arquivos.camposParaCliente(m, ['cartao_foto_frente'], req.user));
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -595,7 +596,7 @@ router.patch('/motoristas/:id/cartao', autenticar, suporteMotorista, async (req,
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(m);
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -617,7 +618,7 @@ router.get('/cartoes', autenticar, suporteMotorista, async (req, res) => {
     );
     res.json(dados.map(d => prepararMotorista(d, req.user)));
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -642,7 +643,7 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
     if (!m) return res.status(404).json({ erro: 'Motorista não encontrado.' });
     res.json(m);
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -663,7 +664,7 @@ router.get('/treinamentos/progresso', autenticar, async (req, res) => {
       total_modulos: MODULOS_VALIDOS.length,
       comprovante: m || null,
     });
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // POST /api/treinamentos/progresso — marca um módulo como visto
@@ -677,7 +678,7 @@ router.post('/treinamentos/progresso', autenticar, async (req, res) => {
       [req.user.id, modulo_id]
     );
     res.json({ ok: true });
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // GET /api/treinamentos/progresso-todos — admin: visão geral de todos os motoristas
@@ -708,7 +709,7 @@ router.get('/treinamentos/progresso-todos', autenticar, suporteMotorista, async 
       total_modulos: MODULOS_VALIDOS.length,
       completo: r.modulos_vistos >= MODULOS_VALIDOS.length,
     })));
-  } catch (e) { res.status(500).json({ erro: e.message }); }
+  } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
 });
 
 // ══════════════════════════════════════════════════════════

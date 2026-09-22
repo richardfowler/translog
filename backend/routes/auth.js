@@ -482,11 +482,15 @@ router.get('/microsoft/callback', async (req, res) => {
 
     // Mesmo vindo da Microsoft, 2FA ligado continua valendo.
     if (user.totp_ativo) {
-      return res.redirect(`/?ms_2fa=${emitirTokenParcial(user, 'usuario')}&nome=${encodeURIComponent(user.nome)}`);
+      // No fragmento (#), como o token final: não passa pelo log do servidor.
+      return res.redirect(`/#ms_2fa=${emitirTokenParcial(user, 'usuario')}&nome=${encodeURIComponent(user.nome)}&dias=${DIAS_CONFIANCA}`);
     }
 
     await run('UPDATE usuarios SET ultimo_login = NOW() WHERE id = $1', [user.id]);
-    res.redirect(`/?ms_token=${emitirToken(user, 'usuario')}`);
+    // O token vai no fragmento (#), não na query: o fragmento não é enviado
+    // ao servidor, então a sessão não fica gravada no log de acesso (morgan),
+    // nem em proxy ou histórico de servidor no caminho.
+    res.redirect(`/#ms_token=${emitirToken(user, 'usuario')}`);
   } catch (e) {
     console.error('MS callback error:', e.message);
     res.redirect('/?erro=' + encodeURIComponent('Erro ao processar login com Microsoft.'));
@@ -825,7 +829,14 @@ router.post('/registrar', async (req, res) => {
 
     res.status(201).json({
       token: emitirToken(novo, 'usuario'),
-      usuario: { id: novo.id, nome: novo.nome, email: novo.email, perfil: novo.perfil, totp_ativo: false },
+      // Mesmo formato do login: sem `politica` a tela tomava a conta nova por
+      // resposta de servidor antigo, pulava a ciência da Política e o painel
+      // abria com tudo voltando 403. Sem `permissoes`, o menu mostrava itens
+      // que o perfil não abre.
+      usuario: {
+        id: novo.id, nome: novo.nome, email: novo.email, perfil: novo.perfil, totp_ativo: false,
+        politica: politica.situacao(null), permissoes: permissoesDe(novo.perfil),
+      },
     });
   } catch (e) {
     console.error('registrar:', e.message);
@@ -1010,7 +1021,12 @@ router.post('/registrar-motorista', async (req, res) => {
 
     res.status(201).json({
       token: emitirToken({ ...m, perfil: 'motorista' }, 'motorista'),
-      usuario: { id: m.id, nome: m.nome, email: m.email, perfil: 'motorista', status: m.status, totp_ativo: false },
+      // `politica` pelo mesmo motivo do /registrar: é ela que leva a pessoa à
+      // tela de ciência antes do painel, em vez de um painel cheio de 403.
+      usuario: {
+        id: m.id, nome: m.nome, email: m.email, perfil: 'motorista', status: m.status, totp_ativo: false,
+        politica: politica.situacao(null), permissoes: permissoesDe('motorista'),
+      },
     });
   } catch (e) {
     console.error('registrar-motorista:', e.message);

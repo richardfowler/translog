@@ -62,9 +62,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelado = false;
 
     async function iniciar() {
-      // Login com Microsoft volta com ?ms_token=... na URL.
+      // Login com Microsoft volta com #ms_token=... no fragmento da URL (a
+      // query `?ms_token=` segue aceita, de versões anteriores do servidor).
       const params = new URLSearchParams(window.location.search);
-      const msToken = params.get('ms_token');
+      const fragmento = new URLSearchParams(window.location.hash.slice(1));
+      const msToken = fragmento.get('ms_token') ?? params.get('ms_token');
 
       if (msToken) {
         history.replaceState({}, '', '/');

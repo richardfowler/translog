@@ -6,7 +6,10 @@ const { podeVerCompleto } = require('../lib/acesso');
 const dois = require('../lib/doisFatores');
 const politica = require('../lib/politica');
 
-const EXPIRES = process.env.JWT_EXPIRES_IN || '7d';
+// 12 horas: um turno de trabalho. Sair do sistema não invalida o token no
+// servidor (não há tabela de sessão), então a validade curta é o que limita
+// o estrago de um token copiado. Era 7 dias.
+const EXPIRES = process.env.JWT_EXPIRES_IN || '12h';
 const ISS = 'translog.nexway';
 const AUD = 'translog.app';
 
