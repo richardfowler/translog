@@ -1,8 +1,8 @@
 # TransLog — migração para React
 
 O sistema roda hoje em **React 19 + Vite + TypeScript**, com HeroUI v3 e
-Tailwind v4. O frontend Vanilla original continua no repositório, intacto,
-servindo de rota de volta enquanto o React não estiver validado em produção.
+Tailwind v4. O frontend Vanilla original foi removido depois da validação
+(veja *Rollback*).
 
 O backend **não mudou**: mesmo banco, mesmas rotas, mesmos contratos de API,
 mesma autenticação. A única alteração foi aditiva e é o que permite a volta
@@ -56,31 +56,22 @@ gerando os mesmos arquivos do build local.
 
 ## Rollback
 
-O `backend/server.js` serve `frontend/dist` **se ele existir**; se não existir,
-serve `frontend/index.html`, o Vanilla original.
+O frontend Vanilla foi **removido** (Fase 19, concluída). O `backend/server.js`
+serve só `frontend/dist`, mais `/img` e `/docs` de `frontend/`. Sem o build, a
+API continua no ar e a tela responde 503 pedindo o `npm run build`.
 
-**Para voltar ao sistema antigo:** apague `frontend/dist` e reinicie o
-processo. Não precisa de deploy de código, nem de reverter commit, nem de
-mexer no banco. Rodar `npm run build` de novo traz o React de volta.
+**Para voltar ao sistema antigo:** `git revert` do commit que removeu o
+Vanilla + deploy. Não há mais volta sem código.
 
-Enquanto essa rota de volta existir, o Vanilla precisa continuar no
-repositório: `frontend/index.html`, `frontend/js/`, `frontend/css/` e
-`frontend/vendor/`.
-
-`frontend/img/` e `frontend/docs/` são usados pelas **duas** versões e ficam
-para sempre.
+`frontend/img/` e `frontend/docs/` ficam para sempre.
 
 ---
 
-## O que ainda falta (Fase 19)
+## Fase 19 — concluída
 
-Depois que o React estiver validado em produção, remover o Vanilla:
-
-- [ ] `frontend/index.html`, `frontend/js/`, `frontend/css/`, `frontend/vendor/`
-- [ ] o fallback em `backend/server.js` (o `temBuildReact` e o `VANILLA`),
+- [x] `frontend/index.html`, `frontend/js/`, `frontend/css/`, `frontend/vendor/`
+- [x] o fallback em `backend/server.js` (o `temBuildReact` e o `VANILLA`),
       deixando só `frontend/dist` mais os estáticos de `/img` e `/docs`
-
-Depois disso, a volta atrás passa a exigir `git revert` + deploy.
 
 ---
 
