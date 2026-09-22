@@ -12,6 +12,7 @@ import { fData, normalizar } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { fCpf } from '@/utils/rotulos';
 import { DescontosAdmin, ModalNovoDesconto } from './DescontosAdmin';
+import { agruparPorMotorista, GrupoMotorista } from './GrupoMotorista';
 import { ModalEspelho } from './ModalEspelho';
 import { PedidosDeEspelho } from './PedidosDeEspelho';
 import { ModalFaturamento } from './ModalFaturamento';
@@ -113,7 +114,8 @@ export function Financeiro() {
   const visiveis = useMemo(() => {
     if (!lista) return null;
     const termo = normalizar(buscaAtrasada);
-    return termo ? lista.filter((f) => normalizar(f.motorista_nome).includes(termo)) : lista;
+    const filtrados = termo ? lista.filter((f) => normalizar(f.motorista_nome).includes(termo)) : lista;
+    return agruparPorMotorista(filtrados, (f) => f.id_motorista, (f) => f.motorista_nome, dataDoFechamento);
   }, [lista, buscaAtrasada]);
 
   return (
@@ -186,9 +188,37 @@ export function Financeiro() {
         ) : visiveis.length === 0 ? (
           <Vazio icone="receipt">Nenhum fechamento.</Vazio>
         ) : (
-          visiveis.map((f) => (
-            <CardFechamento key={f.id} f={f} aoAbrir={() => setAberto(f.id)} />
-          ))
+          visiveis.map((g) => {
+            if (g.itens.length === 1) {
+              const f = g.itens[0];
+              return <CardFechamento key={f.id} f={f} aoAbrir={() => setAberto(f.id)} />;
+            }
+            const pendentes = g.itens.filter(precisaResposta).length;
+            const rascunhos = g.itens.filter((f) => f.status === 'rascunho').length;
+            return (
+              <GrupoMotorista
+                key={g.id}
+                nome={g.nome}
+                quantidade={g.itens.length}
+                unidade="fechamento"
+                ultimaData={g.ultimaData}
+                total={moeda(g.itens.reduce((s, f) => s + Number(f.valor_total || 0), 0))}
+                abertoInicial={Boolean(buscaAtrasada) || pendentes > 0}
+                resumo={
+                  <>
+                    {pendentes > 0 && (
+                      <Tag cor="verm"><Icone nome="scale" tamanho={12} /> {pendentes} para responder</Tag>
+                    )}
+                    {rascunhos > 0 && <Tag cor="lar">{rascunhos} rascunho{rascunhos === 1 ? '' : 's'}</Tag>}
+                  </>
+                }
+              >
+                {g.itens.map((f) => (
+                  <CardFechamento key={f.id} f={f} aoAbrir={() => setAberto(f.id)} />
+                ))}
+              </GrupoMotorista>
+            );
+          })
         )}
       </div>
 
@@ -224,6 +254,12 @@ export function Financeiro() {
     </section>
   );
 }
+
+/** A data que ordena o fechamento: fim do período, senão a última rota, senão a criação. */
+const dataDoFechamento = (f: FechamentoLista) => f.periodo_fim ?? f.ultima_viagem ?? f.criado_em;
+
+/** Contestado ou com ajuste aberto: tem alguém esperando o financeiro. */
+const precisaResposta = (f: FechamentoLista) => f.status === 'contestado' || f.ajustes_abertos > 0;
 
 /**
  * Período a que o valor se refere — é o que o financeiro precisa para saber de

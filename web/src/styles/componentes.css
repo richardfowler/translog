@@ -1942,3 +1942,122 @@ button.slide-story-dot {
     color: var(--txt-sec);
   }
 }
+
+/* ══ Lançamentos agrupados por motorista (GrupoMotorista.tsx) ══════════
+   Um bloco por pessoa no Financeiro: cabeçalho com nome, quantidade, data
+   do último lançamento e total; os cartões ficam dentro, do mais novo para
+   o mais antigo. Só tokens existentes — nenhuma cor nova. */
+
+.grupo-mot {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--verde-txt);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: box-shadow var(--tr-media);
+}
+
+.grupo-mot.aberto { box-shadow: var(--elev-2, var(--shadow-sm)); }
+
+.grupo-mot-cab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: none;
+  background: transparent;
+  color: var(--txt);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--tr-rapida);
+}
+
+.grupo-mot-cab:hover { background: var(--hover); }
+.grupo-mot-cab:focus-visible { outline: 2px solid var(--verde-txt); outline-offset: -2px; }
+
+.grupo-mot-cab > svg {
+  flex-shrink: 0;
+  color: var(--txt-sec);
+  transition: transform var(--tr-media);
+}
+
+.grupo-mot.aberto .grupo-mot-cab > svg { transform: rotate(180deg); }
+
+.grupo-mot-avatar {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--verde-dim);
+  color: var(--verde-txt);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.grupo-mot-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.grupo-mot-nome {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grupo-mot-sub {
+  font-size: 12px;
+  color: var(--txt-sec);
+  margin-top: 2px;
+}
+
+.grupo-mot-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.grupo-mot-total {
+  flex-shrink: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--verde-txt);
+  font-variant-numeric: tabular-nums;
+}
+
+.grupo-mot-total .vermelho { color: var(--verm-txt); }
+
+.grupo-mot-corpo { overflow: hidden; }
+
+.grupo-mot-itens {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.grupo-mot-itens .card {
+  margin-top: 8px;
+  box-shadow: none;
+  animation: none;
+}
+
+.grupo-mot-itens .card + .card { margin-top: 0; }
+
+@media (max-width: 640px) {
+  .grupo-mot-cab { flex-wrap: wrap; }
+  .grupo-mot-resumo { order: 5; width: 100%; justify-content: flex-start; padding-left: 50px; }
+}
