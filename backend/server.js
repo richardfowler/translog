@@ -4,6 +4,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const express    = require('express');
 const helmet     = require('helmet');
 const cors       = require('cors');
+const compression = require('compression');
 const morgan     = require('morgan');
 const path       = require('path');
 const rateLimit  = require('express-rate-limit');
@@ -64,6 +65,11 @@ app.use(cors({
   methods: ['GET','POST','PUT','PATCH','DELETE'],
   allowedHeaders: ['Content-Type','Authorization'],
 }));
+
+// Compressão das respostas (gzip). O app React sai em ~1,5 MB de JS e CSS
+// sem compressão; comprimido cai para uma fração disso, e é a diferença
+// entre a tela abrir na hora ou ficar branca alguns segundos em rede móvel.
+app.use(compression());
 
 // 4,5 MB é o teto da Vercel para o corpo de uma requisição. Aceitar mais aqui
 // só faria o sistema se comportar diferente na máquina e em produção: o
@@ -174,6 +180,10 @@ const temBuildReact = require('fs').existsSync(path.join(DIST, 'index.html'));
 const cacheDoIndex = (res, caminho) => {
   // index.html sempre fresco; o resto pode ficar em cache.
   if (caminho.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+  // Os arquivos do build levam o hash do conteúdo no nome: um arquivo novo é
+  // um nome novo. Podem ficar em cache por um ano sem o navegador perguntar
+  // de novo a cada visita — a mesma regra que o vercel.json já aplica.
+  else if (/[\\/]assets[\\/]/.test(caminho)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 };
 
 if (temBuildReact) {

@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import * as armazenamento from '@/services/armazenamento';
 import * as authApi from '@/services/auth';
@@ -23,8 +24,11 @@ import type { LoginConcluido, Recurso, UsuarioLogado } from '@/types/dominio';
  *    guardada no localStorage. Nesse caso é preciso buscar em /auth/me ANTES
  *    de montar o menu, senão o menu sai errado. (comentário do original)
  *
- * 2. Sair recarrega a página. É o que o `confirmarSair()` fazia, e é o jeito
- *    seguro de garantir que nenhum estado de tela sobreviva ao logout.
+ * 2. Sair NÃO recarrega mais a página. O `confirmarSair()` do Vanilla
+ *    recarregava para limpar o estado de tela; aqui isso já acontece ao
+ *    zerar o usuário: a moldura logada inteira (AppLayout e todas as telas)
+ *    é desmontada e o que estava em memória vai junto. Recarregar só
+ *    custava baixar e interpretar o app de novo — era o atraso ao sair.
  */
 
 interface ContextoAuth {
@@ -33,7 +37,7 @@ interface ContextoAuth {
   carregando: boolean;
   /** Guarda token e usuário depois de um login concluído. */
   entrar: (resposta: LoginConcluido) => void;
-  /** Encerra a sessão e recarrega, como no app original. */
+  /** Encerra a sessão e volta para a tela de login. */
   sair: () => void;
   /** Atualiza campos do usuário em memória e no localStorage. */
   atualizarUsuario: (parcial: Partial<UsuarioLogado>) => void;
@@ -51,6 +55,7 @@ const Contexto = createContext<ContextoAuth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<UsuarioLogado | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const navegar = useNavigate();
 
   // ── Bootstrap ────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -127,8 +132,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sair = useCallback(() => {
     armazenamento.remToken();
     setUsuario(null);
-    location.reload();
-  }, []);
+    // Volta à raiz: quem entrar de novo começa no Dashboard, não na tela em
+    // que a sessão anterior parou.
+    navegar('/', { replace: true });
+  }, [navegar]);
 
   const atualizarUsuario = useCallback((parcial: Partial<UsuarioLogado>) => {
     setUsuario((atual) => {

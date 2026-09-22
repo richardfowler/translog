@@ -705,3 +705,19 @@
    janela precisaria ter menos de 636px, o que nessa faixa não acontece.
    Abaixo de 1024px a gaveta está fechada quando se usa o sino — e quando
    está aberta, o véu dela cobre o sino, que nem chega a ser clicável. */
+
+/* Espera de uma tela ainda não baixada (App.tsx, React.lazy). O spinner do
+   legado é branco, feito para botão verde; aqui ele gira sobre o fundo da
+   página, então herda o verde de texto. */
+.carregando-tela {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+.carregando-tela .spinner {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+  border-color: var(--verde-dim);
+  border-top-color: var(--verde-txt);
+}

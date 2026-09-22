@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 
 import { LimiteDeErro } from '@/components/LimiteDeErro';
@@ -7,33 +7,74 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { AppLayout } from '@/layouts/AppLayout';
 import { NAVEGACAO } from '@/navegacao';
-import { Calendario } from '@/pages/Calendario';
 import { Dashboard } from '@/pages/Dashboard';
 import { EmMigracao } from '@/pages/EmMigracao';
 import { Login } from '@/pages/Login';
-import { Motoristas } from '@/pages/motoristas/Motoristas';
-import { Ocorrencias } from '@/pages/Ocorrencias';
-import { Rotas } from '@/pages/Rotas';
-import { Veiculos } from '@/pages/Veiculos';
-import { Feedbacks } from '@/pages/Feedbacks';
-import { Cartoes } from '@/pages/Cartoes';
-import { Treinamentos } from '@/pages/Treinamentos';
-import { Indicacoes } from '@/pages/indicacoes/Indicacoes';
-import { IndiqueEGanhe } from '@/pages/indicacoes/IndiqueEGanhe';
-import { Configuracoes } from '@/pages/configuracoes/Configuracoes';
-import { MinhaOperacao } from '@/pages/MinhaOperacao';
-import { Operacoes } from '@/pages/operacoes/Operacoes';
-import { TabelaValores } from '@/pages/operacoes/TabelaValores';
-import { Financeiro } from '@/pages/financeiro/Financeiro';
-import { MeuFaturamento } from '@/pages/financeiro/MeuFaturamento';
-import { Prospeccao } from '@/pages/Prospeccao';
-import { Duvidas } from '@/pages/Duvidas';
-import { PoliticaValores } from '@/pages/conteudo/PoliticaValores';
-import { SobreEmpresa } from '@/pages/conteudo/SobreEmpresa';
-import { CadastroMotorista } from '@/pages/publicas/CadastroMotorista';
-import { Registro } from '@/pages/publicas/Registro';
 import { PaginaNaoEncontrada, TelaIndisponivel } from '@/pages/erro/TelaErro';
 import { EVENTO_INDISPONIVEL } from '@/services/http';
+
+/**
+ * Telas carregadas sob demanda. Antes o app inteiro saía num arquivo só
+ * (~900 kB) que precisava ser baixado e interpretado antes do login aparecer.
+ * Agora o login e o Dashboard vêm no arquivo principal e as demais telas em
+ * pedaços próprios, que `precarregarTelas()` busca em segundo plano logo
+ * depois do login — quando a pessoa clica no menu, a tela já está ali.
+ */
+const carregadores: Array<() => Promise<unknown>> = [];
+
+function sobDemanda<K extends string>(
+  carregar: () => Promise<Record<K, ComponentType>>,
+  nome: K
+): ComponentType {
+  // Tela já baixada é desenhada direto. Passar pelo `lazy` mesmo com o
+  // arquivo em mãos faria o React suspender uma vez — e o React 19 segura
+  // toda saída de Suspense por ~300 ms, o que aparecia como atraso na troca
+  // de página.
+  let pronta: ComponentType | null = null;
+  const buscar = () =>
+    carregar().then((m) => {
+      pronta = m[nome];
+      return pronta;
+    });
+  carregadores.push(buscar);
+  const Preguicosa = lazy(() => buscar().then((c) => ({ default: c })));
+  return function Tela() {
+    const Componente = pronta ?? Preguicosa;
+    return <Componente />;
+  };
+}
+
+function precarregarTelas() {
+  const ocioso =
+    (window as { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback ??
+    ((cb: () => void) => setTimeout(cb, 400));
+  ocioso(() => {
+    for (const c of carregadores) void c().catch(() => {});
+  });
+}
+
+const Calendario = sobDemanda(() => import('@/pages/Calendario'), 'Calendario');
+const Motoristas = sobDemanda(() => import('@/pages/motoristas/Motoristas'), 'Motoristas');
+const Ocorrencias = sobDemanda(() => import('@/pages/Ocorrencias'), 'Ocorrencias');
+const Rotas = sobDemanda(() => import('@/pages/Rotas'), 'Rotas');
+const Veiculos = sobDemanda(() => import('@/pages/Veiculos'), 'Veiculos');
+const Feedbacks = sobDemanda(() => import('@/pages/Feedbacks'), 'Feedbacks');
+const Cartoes = sobDemanda(() => import('@/pages/Cartoes'), 'Cartoes');
+const Treinamentos = sobDemanda(() => import('@/pages/Treinamentos'), 'Treinamentos');
+const Indicacoes = sobDemanda(() => import('@/pages/indicacoes/Indicacoes'), 'Indicacoes');
+const IndiqueEGanhe = sobDemanda(() => import('@/pages/indicacoes/IndiqueEGanhe'), 'IndiqueEGanhe');
+const Configuracoes = sobDemanda(() => import('@/pages/configuracoes/Configuracoes'), 'Configuracoes');
+const MinhaOperacao = sobDemanda(() => import('@/pages/MinhaOperacao'), 'MinhaOperacao');
+const Operacoes = sobDemanda(() => import('@/pages/operacoes/Operacoes'), 'Operacoes');
+const TabelaValores = sobDemanda(() => import('@/pages/operacoes/TabelaValores'), 'TabelaValores');
+const Financeiro = sobDemanda(() => import('@/pages/financeiro/Financeiro'), 'Financeiro');
+const MeuFaturamento = sobDemanda(() => import('@/pages/financeiro/MeuFaturamento'), 'MeuFaturamento');
+const Prospeccao = sobDemanda(() => import('@/pages/Prospeccao'), 'Prospeccao');
+const Duvidas = sobDemanda(() => import('@/pages/Duvidas'), 'Duvidas');
+const PoliticaValores = sobDemanda(() => import('@/pages/conteudo/PoliticaValores'), 'PoliticaValores');
+const SobreEmpresa = sobDemanda(() => import('@/pages/conteudo/SobreEmpresa'), 'SobreEmpresa');
+const CadastroMotorista = sobDemanda(() => import('@/pages/publicas/CadastroMotorista'), 'CadastroMotorista');
+const Registro = sobDemanda(() => import('@/pages/publicas/Registro'), 'Registro');
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -47,7 +88,7 @@ import { EVENTO_INDISPONIVEL } from '@/services/http';
  * migrado cai em <EmMigracao />, que deixa isso explícito.
  */
 
-const TELAS: Record<string, () => React.ReactNode> = {
+const TELAS: Record<string, ComponentType> = {
   '/': Dashboard,
   '/motoristas': Motoristas,
   '/veiculos': Veiculos,
@@ -76,6 +117,11 @@ function Roteador() {
 
   // Enquanto o bootstrap decide se há sessão, nada é desenhado — evita o
   // "pisca" da tela de login para quem já estava logado.
+  // Logado: busca as outras telas em segundo plano, sem atrasar a primeira.
+  useEffect(() => {
+    if (usuario) precarregarTelas();
+  }, [usuario]);
+
   if (carregando) return null;
 
   // As duas telas de cadastro por link são públicas: quem chega nelas ainda
@@ -85,11 +131,13 @@ function Roteador() {
   // as mesmas.
   if (!usuario) {
     return (
-      <Routes>
-        <Route path="/cadastro-motorista" element={<CadastroMotorista />} />
-        <Route path="/registro" element={<Registro />} />
-        <Route path="*" element={<LoginOuConvite />} />
-      </Routes>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/cadastro-motorista" element={<CadastroMotorista />} />
+          <Route path="/registro" element={<Registro />} />
+          <Route path="*" element={<LoginOuConvite />} />
+        </Routes>
+      </Suspense>
     );
   }
 
