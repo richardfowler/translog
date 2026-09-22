@@ -22,6 +22,27 @@ import { EVENTO_INDISPONIVEL } from '@/services/http';
  */
 const carregadores: Array<() => Promise<unknown>> = [];
 
+/**
+ * Depois de um deploy, quem estava com o sistema aberto ainda tem a versão
+ * antiga na memória, e ela pede pedaços com nomes que não existem mais no
+ * servidor. Em vez de a tela quebrar, recarrega UMA vez para pegar a versão
+ * nova. A marca em sessionStorage impede recarregar em loop se o erro for
+ * outro (rede fora, por exemplo) — aí o erro segue para o LimiteDeErro.
+ */
+const CHAVE_RECARGA = 'tl_recarga_versao';
+
+function recarregarUmaVez(erro: unknown): never {
+  let jaTentou = false;
+  try {
+    jaTentou = sessionStorage.getItem(CHAVE_RECARGA) === '1';
+    if (!jaTentou) sessionStorage.setItem(CHAVE_RECARGA, '1');
+  } catch {
+    jaTentou = true;
+  }
+  if (!jaTentou) window.location.reload();
+  throw erro;
+}
+
 function sobDemanda<K extends string>(
   carregar: () => Promise<Record<K, ComponentType>>,
   nome: K
@@ -37,7 +58,14 @@ function sobDemanda<K extends string>(
       return pronta;
     });
   carregadores.push(buscar);
-  const Preguicosa = lazy(() => buscar().then((c) => ({ default: c })));
+  const Preguicosa = lazy(() =>
+    buscar()
+      .then((c) => {
+        try { sessionStorage.removeItem(CHAVE_RECARGA); } catch { /* sem storage */ }
+        return { default: c };
+      })
+      .catch((e) => recarregarUmaVez(e))
+  );
   return function Tela() {
     const Componente = pronta ?? Preguicosa;
     return <Componente />;
