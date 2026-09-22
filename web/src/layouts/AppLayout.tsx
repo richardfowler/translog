@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { BotaoFlutuante } from '@/components/layout/BotaoFlutuante';
@@ -136,7 +136,12 @@ export function AppLayout() {
         {/* Erro de renderização numa tela fica contido nela: o menu segue de
             pé e a pessoa sai por ele. O `key` limpa o erro ao trocar de tela. */}
         <LimiteDeErro key={pathname} embutida>
-          <Outlet />
+          {/* A tela ainda não baixada (raro: o app já as busca em segundo
+              plano depois do login) mostra o carregamento no lugar do
+              conteúdo, sem derrubar menu e topbar. */}
+          <Suspense fallback={<div className="carregando-tela" aria-busy="true"><span className="spinner" /></div>}>
+            <Outlet />
+          </Suspense>
         </LimiteDeErro>
       </main>
 

@@ -181,13 +181,12 @@ await passo('responder grava e a resposta aparece no card', async () => {
   );
 });
 
-await passo('Resolver esconde as ações', async () => {
-  await page.click('.cards .card .btn-aprovar');
-  await page.waitForFunction(
-    () => [...document.querySelectorAll('.cards .card .badge')].some(b => b.textContent === 'Resolvido'),
-    { timeout: 10000 }
-  );
-  if (await page.$('.cards .card .card-acoes')) throw new Error('ainda há ações num feedback resolvido');
+// Quem abriu não resolve (segregação de funções): este feedback foi aberto
+// pelo próprio admin, então no lugar do Resolver aparece o aviso.
+await passo('quem abriu não vê o Resolver, e sim o aviso', async () => {
+  if (await page.$('.cards .card .btn-aprovar')) throw new Error('o Resolver apareceu para quem abriu');
+  const tags = await page.$$eval('.cards .card .tag', e => e.map(x => x.textContent));
+  if (!tags.some(t => t.includes('outra pessoa resolve'))) throw new Error(JSON.stringify(tags));
 });
 
 // ── Ocorrências ────────────────────────────────────────────────────────────

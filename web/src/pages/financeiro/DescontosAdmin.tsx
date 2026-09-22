@@ -13,6 +13,7 @@ import type { Motorista } from '@/types/motorista';
 import type { ArquivoPreparado } from '@/utils/arquivos';
 import { fData, normalizar } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
+import { agruparPorMotorista, GrupoMotorista } from './GrupoMotorista';
 import { ICONE_DESCONTO, lStatusDesconto, rotuloDesconto, TIPOS_DESCONTO } from './rotulos';
 import { Icone } from '@/components/layout/Icone';
 
@@ -68,7 +69,7 @@ export function DescontosAdmin({
         (d) => normalizar(d.motorista_nome).includes(termo) || normalizar(d.descricao).includes(termo)
       );
     }
-    return dados;
+    return agruparPorMotorista(dados, (d) => d.id_motorista, (d) => d.motorista_nome, (d) => d.data_ref ?? d.criado_em);
   }, [lista, operacao, buscaAtrasada]);
 
   async function cancelar(id: string) {
@@ -107,58 +108,37 @@ export function DescontosAdmin({
         ) : visiveis.length === 0 ? (
           <p className="texto-secundario">Nenhum desconto lançado.</p>
         ) : (
-          visiveis.map((d) => (
-            <div key={d.id} className={`card ${d.status === 'contestado' ? 'contestado' : ''}`}>
-              <div className="card-h">
-                <div>
-                  <div className="card-nome">
-                    <Icone nome={ICONE_DESCONTO[d.tipo] ?? 'wallet'} tamanho={13} /> {d.motorista_nome}
-                  </div>
-                  <div className="card-sub">{d.descricao}</div>
-                </div>
-                <div className="card-valor">
-                  <div className="card-valor-v vermelho">− {moeda(d.valor)}</div>
-                  <Badge status={d.status}>{lStatusDesconto(d.status)}</Badge>
-                </div>
-              </div>
-              <div className="card-meta">
-                <Tag><Icone nome="calendar-days" tamanho={12} /> {fData(d.data_ref)}</Tag>
-                {d.quinzena && <Tag><Icone nome="calendar-days" tamanho={12} /> {d.quinzena}</Tag>}
-                <Tag>{rotuloDesconto(d.tipo)}</Tag>
-                {d.criado_por_nome && <Tag><Icone nome="user" tamanho={12} /> {d.criado_por_nome}</Tag>}
-              </div>
-              {d.contestacao && (
-                <div className="ajuste-obs margem-topo-menor">
-                  <strong>Contestação:</strong> {d.contestacao}
-                </div>
-              )}
-              {d.resposta && (
-                <div className="ajuste-resposta">
-                  <strong>Resposta:</strong> {d.resposta}
-                </div>
-              )}
-              <div className="card-acoes">
-                {d.status === 'contestado' && (
-                  <button
-                    type="button"
-                    className="btn primario sm"
-                    onClick={() => setRespondendo(d)}
-                  >
-                    <Icone nome="message-square" tamanho={15} /> Responder
-                  </button>
-                )}
-                {d.status !== 'cancelado' && (
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    onClick={() => setCancelando(d.id)}
-                  >
-                    <Icone nome="ban" tamanho={15} /> Cancelar
-                  </button>
-                )}
-              </div>
-            </div>
-          ))
+          visiveis.map((g) => {
+            const cartoes = g.itens.map((d) => (
+              <CardDesconto
+                key={d.id}
+                d={d}
+                aoResponder={() => setRespondendo(d)}
+                aoCancelar={() => setCancelando(d.id)}
+              />
+            ));
+            if (g.itens.length === 1) return cartoes[0];
+            const ativos = g.itens.filter((d) => d.status !== 'cancelado');
+            const contestados = g.itens.filter((d) => d.status === 'contestado').length;
+            return (
+              <GrupoMotorista
+                key={g.id}
+                nome={g.nome}
+                quantidade={g.itens.length}
+                unidade="desconto"
+                ultimaData={g.ultimaData}
+                total={<span className="vermelho">− {moeda(ativos.reduce((s, d) => s + Number(d.valor || 0), 0))}</span>}
+                abertoInicial={Boolean(buscaAtrasada) || contestados > 0}
+                resumo={
+                  contestados > 0 && (
+                    <Tag cor="verm"><Icone nome="message-square" tamanho={12} /> {contestados} contestado{contestados === 1 ? '' : 's'}</Tag>
+                  )
+                }
+              >
+                {cartoes}
+              </GrupoMotorista>
+            );
+          })
         )}
       </div>
 
@@ -184,6 +164,70 @@ export function DescontosAdmin({
         perigo
       />
     </>
+  );
+}
+
+/** Um desconto lançado, com as ações de responder e cancelar. */
+function CardDesconto({
+  d,
+  aoResponder,
+  aoCancelar,
+}: {
+  d: Desconto;
+  aoResponder: () => void;
+  aoCancelar: () => void;
+}) {
+  return (
+    <div className={`card ${d.status === 'contestado' ? 'contestado' : ''}`}>
+      <div className="card-h">
+        <div>
+          <div className="card-nome">
+            <Icone nome={ICONE_DESCONTO[d.tipo] ?? 'wallet'} tamanho={13} /> {d.motorista_nome}
+          </div>
+          <div className="card-sub">{d.descricao}</div>
+        </div>
+        <div className="card-valor">
+          <div className="card-valor-v vermelho">− {moeda(d.valor)}</div>
+          <Badge status={d.status}>{lStatusDesconto(d.status)}</Badge>
+        </div>
+      </div>
+      <div className="card-meta">
+        <Tag><Icone nome="calendar-days" tamanho={12} /> {fData(d.data_ref)}</Tag>
+        {d.quinzena && <Tag><Icone nome="calendar-days" tamanho={12} /> {d.quinzena}</Tag>}
+        <Tag>{rotuloDesconto(d.tipo)}</Tag>
+        {d.criado_por_nome && <Tag><Icone nome="user" tamanho={12} /> {d.criado_por_nome}</Tag>}
+      </div>
+      {d.contestacao && (
+        <div className="ajuste-obs margem-topo-menor">
+          <strong>Contestação:</strong> {d.contestacao}
+        </div>
+      )}
+      {d.resposta && (
+        <div className="ajuste-resposta">
+          <strong>Resposta:</strong> {d.resposta}
+        </div>
+      )}
+      <div className="card-acoes">
+        {d.status === 'contestado' && (
+          <button
+            type="button"
+            className="btn primario sm"
+            onClick={aoResponder}
+          >
+            <Icone nome="message-square" tamanho={15} /> Responder
+          </button>
+        )}
+        {d.status !== 'cancelado' && (
+          <button
+            type="button"
+            className="btn ghost sm"
+            onClick={aoCancelar}
+          >
+            <Icone nome="ban" tamanho={15} /> Cancelar
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@
  * novo entra no sistema. O teste percorre o link inteiro — inclusive o código
  * de indicação, que é o que decide se alguém vai receber a bonificação.
  */
-import { abrirNavegador, BASE, conferirErros, consultar, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao, sql } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, consultar, encerrar, entrar, ESPERA_RELOAD, aceitarPoliticaApi, darCienciaSeAparecer, limparMotoristasDeTeste, marcarTermos, passo, secao, sql } from './_lib.mjs';
 import { ADMIN, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
@@ -46,6 +46,7 @@ const loginIndicador = await fetch(BASE + '/api/auth/login', {
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ email: '15350946056', senha: 'MotoristaTeste@2025' }),
 }).then(r => r.json());
+await aceitarPoliticaApi(loginIndicador.token);
 await fetch(BASE + '/api/indicacoes', {
   headers: { Authorization: 'Bearer ' + loginIndicador.token },
 });
@@ -117,6 +118,7 @@ await passo('cadastro completo entra no sistema já logado e fica pendente', asy
   await page.locator('button', { hasText: 'Concluir meu cadastro' }).click();
 
   // Entra direto: a pessoa não precisa fazer login depois de se cadastrar.
+  await darCienciaSeAparecer(page);
   await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
   if (new URL(page.url()).pathname !== '/') throw new Error('não voltou para o dashboard');
 
@@ -147,6 +149,7 @@ await passo('abre sozinho no primeiro login do motorista', async () => {
   await page.waitForSelector('.login-card', { timeout: ESPERA_RELOAD });
   await page.fill('#l-email', '52998224725');
   await page.fill('#l-senha', 'MotoristaTeste@2025');
+  await marcarTermos(page);
   await page.click('.btn.primario');
   await page.waitForSelector('#tutorial-overlay.aberto', { timeout: 15000 });
   const etapa = await page.textContent('.tut-etapa');
@@ -247,6 +250,7 @@ await passo('criar a conta entra direto no sistema', async () => {
   await page.fill('#reg-nome', 'Convidado de Teste');
   await page.fill('#reg-senha', 'ConvidadoTeste@2025');
   await page.locator('button', { hasText: 'Criar minha conta' }).click();
+  await darCienciaSeAparecer(page);
   await page.waitForSelector('.sidebar', { timeout: ESPERA_RELOAD });
 
   const linha = consultar(

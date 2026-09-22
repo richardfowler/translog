@@ -329,13 +329,39 @@ export function Login() {
     let vivo = true;
     authApi
       .msStatus()
-      .then(({ ativo }) => {
-        if (vivo) setMsDisponivel(!!ativo);
+      // O servidor responde `enabled`. Esta tela lia `ativo`, que nunca
+      // vinha — e o botão da Microsoft não aparecia nem com o SSO configurado.
+      .then(({ enabled }) => {
+        if (vivo) setMsDisponivel(!!enabled);
       })
       .catch(() => {});
     return () => {
       vivo = false;
     };
+  }, []);
+
+  // Volta do login com Microsoft. Com 2FA ligado o servidor devolve um token
+  // parcial no fragmento (#ms_2fa=) e a pessoa segue para o código; se deu
+  // errado, o motivo vem em ?erro=. Nenhum dos dois era lido por esta tela:
+  // quem tinha 2FA caía de volta no login sem explicação.
+  useEffect(() => {
+    const fragmento = new URLSearchParams(window.location.hash.slice(1));
+    const busca = new URLSearchParams(window.location.search);
+    const parcial = fragmento.get('ms_2fa');
+    const erroMs = busca.get('erro');
+    if (!parcial && !erroMs) return;
+    history.replaceState({}, '', '/');
+    if (parcial) {
+      setPendente2fa({
+        etapa: '2fa',
+        token_parcial: parcial,
+        nome: fragmento.get('nome') ?? '',
+        dias_confianca: Number(fragmento.get('dias')) || 30,
+      });
+      setTela('2fa');
+    } else if (erroMs) {
+      setErro(erroMs);
+    }
   }, []);
 
   // Com e-mail lembrado o foco vai direto para a senha, como antes.

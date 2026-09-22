@@ -72,7 +72,7 @@ export const reset2fa = (tipo: 'usuario' | 'motorista', id: string) =>
 // Sem MS_CLIENT_ID no ambiente o backend responde `ativo: false` e o botão nem
 // aparece na tela de login.
 
-export const msStatus = () => get<{ ativo: boolean }>('/auth/microsoft/status');
+export const msStatus = () => get<{ enabled: boolean }>('/auth/microsoft/status');
 
 // ── Painel de segurança (admin) ────────────────────────────────────────────
 

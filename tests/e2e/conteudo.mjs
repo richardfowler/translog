@@ -91,7 +91,8 @@ await passo('as regras de pagamento estão escritas como no original', async () 
 await passo('dúvida curta demais é recusada antes de chamar a API', async () => {
   await page.fill('#faq-duvida', 'oi');
   await page.locator('button', { hasText: 'Enviar como Feedback' }).click();
-  const aviso = await page.textContent('.alerta.aviso');
+  // A faixa do 2FA também é .alerta.aviso, fora da tela; a validação fica dentro.
+  const aviso = await page.textContent('.main .sec .alerta.aviso');
   if (!aviso.includes('Digite sua dúvida')) throw new Error(aviso);
 });
 

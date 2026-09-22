@@ -4,6 +4,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const express    = require('express');
 const helmet     = require('helmet');
 const cors       = require('cors');
+const compression = require('compression');
 const morgan     = require('morgan');
 const path       = require('path');
 const rateLimit  = require('express-rate-limit');
@@ -64,6 +65,11 @@ app.use(cors({
   methods: ['GET','POST','PUT','PATCH','DELETE'],
   allowedHeaders: ['Content-Type','Authorization'],
 }));
+
+// Compressão das respostas (gzip). O app React sai em ~1,5 MB de JS e CSS
+// sem compressão; comprimido cai para uma fração disso, e é a diferença
+// entre a tela abrir na hora ou ficar branca alguns segundos em rede móvel.
+app.use(compression());
 
 // 4,5 MB é o teto da Vercel para o corpo de uma requisição. Aceitar mais aqui
 // só faria o sistema se comportar diferente na máquina e em produção: o
@@ -142,15 +148,15 @@ app.get('/api/health', async (req, res) => {
       // ficaria invisível: as fotos continuariam a cair no banco e ninguém
       // saberia — a descoberta seria pelo tamanho do banco, meses depois.
       arquivos: require('./lib/arquivos').configurado() ? 'r2' : 'banco',
-      // Qual frontend está no ar. Existe porque a queda para o Vanilla é
-      // SILENCIOSA: `frontend/dist` não vai no git, e se o deploy não rodar
-      // `npm run build` o servidor sobe inteiro, servindo a versão antiga —
-      // e quem olha a tela conclui que o deploy não pegou. Isso já custou
-      // uma ida e volta; agora se confere numa requisição, sem login.
-      frontend: temBuildReact ? 'react' : 'vanilla',
+      // Se o build do React está no ar. `frontend/dist` não vai no git; um
+      // deploy que esquece o `npm run build` sobe a API sem tela nenhuma, e
+      // isto confere numa requisição, sem login.
+      frontend: temBuildReact ? 'react' : 'ausente',
     });
   } catch (e) {
-    res.status(503).json({ status: 'error', db: e.message });
+    // Rota aberta, sem login: o motivo da falha fica no log, não na resposta.
+    console.error('GET /api/health:', e.message);
+    res.status(503).json({ status: 'error', db: 'indisponivel' });
   }
 });
 
@@ -161,30 +167,37 @@ app.get('/api/health', async (req, res) => {
 app.use('/api', (req, res) => res.status(404).json({ erro: 'Rota não encontrada.' }));
 
 // ── Frontend ──────────────────────────────────────────────
-// Durante a migração para React convivem dois frontends:
-//   frontend/dist  → o app React compilado pelo Vite (npm run build)
-//   frontend/      → o frontend Vanilla original, intacto
-// Se o build existe, ele manda. Se não existe — porque ninguém rodou o build
-// ainda, ou porque o dist foi apagado — cai no Vanilla e o sistema continua
-// no ar exatamente como antes. Apagar frontend/dist reverte a migração.
+//   frontend/dist → o app React compilado pelo Vite (npm run build)
+//   frontend/img e frontend/docs → imagens e PDFs, servidos direto daqui
+// O frontend Vanilla foi removido (Fase 19 do MIGRACAO.md). Sem o build não
+// há tela para servir: a API segue no ar e a raiz responde 503 dizendo o que
+// falta, em vez de uma página em branco.
 const DIST   = path.join(__dirname, '../frontend/dist');
-const VANILLA = path.join(__dirname, '../frontend');
+const ESTATICOS = path.join(__dirname, '../frontend');
 const temBuildReact = require('fs').existsSync(path.join(DIST, 'index.html'));
 
 const cacheDoIndex = (res, caminho) => {
   // index.html sempre fresco; o resto pode ficar em cache.
   if (caminho.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+  // Os arquivos do build levam o hash do conteúdo no nome: um arquivo novo é
+  // um nome novo. Podem ficar em cache por um ano sem o navegador perguntar
+  // de novo a cada visita — a mesma regra que o vercel.json já aplica.
+  else if (/[\\/]assets[\\/]/.test(caminho)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 };
 
 if (temBuildReact) {
   app.use(express.static(DIST, { setHeaders: cacheDoIndex }));
 }
-// Segue servindo /img, /docs e /vendor — que continuam morando em frontend/ e
-// são usados pelas duas versões, sem cópia duplicada dentro do dist.
-app.use(express.static(VANILLA, { setHeaders: cacheDoIndex }));
+// /img e /docs moram em frontend/ e não são copiados para o dist no
+// servidor local (o Vite só os copia no build).
+app.use('/img',  express.static(path.join(ESTATICOS, 'img')));
+app.use('/docs', express.static(path.join(ESTATICOS, 'docs')));
 
 app.get('*', (req, res) => {
-  res.sendFile(path.join(temBuildReact ? DIST : VANILLA, 'index.html'));
+  if (!temBuildReact) {
+    return res.status(503).send('Frontend não compilado. Rode `npm run build` no deploy.');
+  }
+  res.sendFile(path.join(DIST, 'index.html'));
 });
 
 // ── Error handler ─────────────────────────────────────────
@@ -361,11 +374,11 @@ function tentarBancoDeNovo(tentativa) {
       !process.env.DATABASE_URL ? '⚠️ DATABASE_URL não definida!'
         : bancoPronto ? 'conectado'
         : '⚠️ inacessível — tentando de novo'}`);
-    // Diz qual frontend subiu. Sem isto, um deploy que esquece o
-    // `npm run build` serve o Vanilla calado e parece que nada mudou.
+    // Diz se o frontend subiu. Sem isto, um deploy que esquece o
+    // `npm run build` sobe só a API e a tela responde 503.
     console.log(temBuildReact
       ? '   Frontend: React (frontend/dist)\n'
-      : '   Frontend: ⚠️  Vanilla — frontend/dist não existe. Rode `npm run build` no deploy.\n');
+      : '   Frontend: ⚠️  ausente — frontend/dist não existe. Rode `npm run build` no deploy.\n');
   });
 
   if (esperandoBanco) tentarBancoDeNovo(1);

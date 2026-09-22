@@ -14,6 +14,7 @@
 //    protege a tela de origem — quem não abre o Financeiro não vê vencimento
 //    de pagamento no calendário.
 
+const { erroInterno } = require('../lib/erroInterno');
 const router = require('express').Router();
 const { all } = require('../db/index');
 const { autenticar } = require('../middleware/auth');
@@ -213,8 +214,7 @@ router.get('/agenda', autenticar, async (req, res) => {
     eventos.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
     res.json({ de, ate, eventos });
   } catch (e) {
-    console.error('GET /agenda:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 

@@ -10,9 +10,10 @@ import { ADMIN, OPERADOR, prepararUsuarios } from './_seed.mjs';
 await prepararUsuarios();
 const { browser, page, erros, respostasRuins } = await abrirNavegador();
 
-// Ordem exata que cada perfil via no <ul class="menu"> do index.html.
+// Ordem exata do menu (navegacao.ts). O Calendário entrou depois do Vanilla,
+// logo após Rotas.
 const MENU_ADMIN = [
-  'Dashboard', 'Motoristas', 'Veículos', 'Rotas', 'Prospecção', 'Financeiro',
+  'Dashboard', 'Motoristas', 'Veículos', 'Rotas', 'Calendário', 'Prospecção', 'Financeiro',
   'Operações', 'Tabela de Valores', 'Ocorrências', 'Feedbacks', 'Treinamentos',
   'Cartões', 'Indicações', 'Configurações', 'Como usar o sistema',
 ];
@@ -21,7 +22,9 @@ const MENU_ADMIN = [
 // o item "Indicações" permanece (ele consulta, mas não libera nem paga).
 const MENU_OPERADOR = MENU_ADMIN.filter(i => !['Financeiro', 'Tabela de Valores'].includes(i));
 
-const textosDoMenu = () => page.$$eval('.sidebar .menu .mi', els => els.map(e => e.textContent.trim()));
+// Só o rótulo (.mi-txt): o contador de não lidas fica no mesmo item e, com
+// notificação pendente, colava no nome ("Ocorrências1").
+const textosDoMenu = () => page.$$eval('.sidebar .menu .mi', els => els.map(e => (e.querySelector('.mi-txt') ?? e).textContent.trim()));
 
 secao('Login como admin');
 await entrar(page, ADMIN.email, ADMIN.senha);
@@ -40,21 +43,21 @@ await passo('menu do admin com os itens na ordem original', async () => {
 });
 
 secao('Dashboard do escritório');
-await passo('4 cartões de número aparecem', async () => {
-  const n = await page.$$eval('.stat', e => e.length);
-  if (n !== 4) throw new Error('cartões = ' + n);
-});
-await passo('rótulos são Last / First / Pendentes / Inativos', async () => {
-  const ls = await page.$$eval('.stat-l', e => e.map(x => x.textContent.trim()));
-  const esperado = ['Ativos · Last', 'Ativos · First', 'Pendentes', 'Inativos'];
+// O Dashboard do escritório foi redesenhado: os quatro `.stat` viraram três
+// cartões de métrica.
+await passo('cartões de métrica do escritório aparecem', async () => {
+  await page.waitForSelector('.metrica-rotulo', { timeout: 8000 });
+  const ls = await page.$$eval('.metrica-rotulo', e => e.map(x => x.textContent.trim()));
+  const esperado = ['Motoristas ativos', 'Rotas em trânsito', 'Cadastros pendentes'];
   if (JSON.stringify(ls) !== JSON.stringify(esperado)) throw new Error(JSON.stringify(ls));
 });
 await passo('abas Last e First existem e "Sem operação" fica oculta sem dados', async () => {
   const abas = await page.$$eval('.tabs .tab', e => e.map(x => x.textContent.replace(/\d+$/, '').trim()));
   if (!abas.includes('Last') || !abas.includes('First')) throw new Error(JSON.stringify(abas));
 });
-await passo('estado vazio aparece quando não há motoristas', async () => {
-  await page.waitForSelector('.cards .vazio, .cards .card', { timeout: 8000 });
+await passo('a lista sai do carregando (vazio ou com motoristas)', async () => {
+  // Com motoristas, cada um vira uma linha (.linha-mot, MotoristaCard.tsx).
+  await page.waitForSelector('.cards .vazio, .cards .card, .cards .linha-mot', { timeout: 8000 });
 });
 
 secao('Navegação por URL');
@@ -81,14 +84,18 @@ await passo('item do menu correspondente fica marcado como ativo', async () => {
 
 await passo('deep link direto funciona (F5 em /financeiro)', async () => {
   await page.goto(BASE + '/financeiro', { waitUntil: 'networkidle' });
-  await page.waitForSelector('.topbar-titulo', { timeout: ESPERA_RELOAD });
+  // No desktop o título da topbar existe mas fica oculto (casca.css).
+  await page.waitForSelector('.topbar-titulo', { state: 'attached', timeout: ESPERA_RELOAD });
   const t = await page.textContent('.topbar-titulo');
   if (t !== 'Financeiro') throw new Error('título = ' + t);
 });
 
-await passo('URL inexistente volta para o Dashboard', async () => {
+// Antes voltava calado para o Dashboard; agora mostra a página 404 dentro
+// da moldura, com o menu de pé (App.tsx).
+await passo('URL inexistente mostra a página 404 com o menu', async () => {
   await page.goto(BASE + '/nao-existe', { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => location.pathname === '/', { timeout: ESPERA_RELOAD });
+  await page.waitForFunction(() => document.body.textContent.includes('Esta página não existe'), { timeout: ESPERA_RELOAD });
+  if (!(await page.$('.sidebar'))) throw new Error('o menu sumiu na 404');
 });
 
 secao('Sino de notificações');

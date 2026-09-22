@@ -1,4 +1,5 @@
 // backend/routes/fechamentos.js
+const { erroInterno } = require('../lib/erroInterno');
 const router = require('express').Router();
 const { one, all, run } = require('../db/index');
 const { autenticar, adminOuOperador, auditar } = require('../middleware/auth');
@@ -65,8 +66,7 @@ router.get('/operacoes', autenticar, async (req, res) => {
     }
     res.json(operacoes);
   } catch (e) {
-    console.error('GET /operacoes:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -109,8 +109,7 @@ router.get('/operacoes/minha', autenticar, async (req, res) => {
     }
     res.json(op);
   } catch (e) {
-    console.error('GET /operacoes/minha:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -131,8 +130,7 @@ router.patch('/operacoes/:id', autenticar, exigir('operacoes'), async (req, res)
     if (!op) return res.status(404).json({ erro: 'Operação não encontrada.' });
     res.json(op);
   } catch (e) {
-    console.error('PATCH /operacoes/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -151,8 +149,7 @@ router.post('/operacoes/:id/valores', autenticar, exigir('operacoes_valores'), a
     );
     res.status(201).json(v);
   } catch (e) {
-    console.error('POST /operacoes/:id/valores:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -172,8 +169,7 @@ router.patch('/operacoes/valores/:valorId', autenticar, exigir('operacoes_valore
     if (!v) return res.status(404).json({ erro: 'Valor não encontrado.' });
     res.json(v);
   } catch (e) {
-    console.error('PATCH /operacoes/valores/:valorId:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -183,7 +179,7 @@ router.delete('/operacoes/valores/:valorId', autenticar, exigir('operacoes_valor
     await run('DELETE FROM operacao_valores WHERE id = $1', [req.params.valorId]);
     res.json({ mensagem: 'Removido.' });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 // ══════════════════ FECHAMENTOS (financeiro monta → motorista confere) ══════════════════
@@ -317,8 +313,7 @@ router.get('/fechamentos', autenticar, exigirLeituraDinheiro, async (req, res) =
     );
     res.json(lista.map(f => comCpf(f, req.user)));
   } catch (e) {
-    console.error('GET /fechamentos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -339,8 +334,7 @@ router.get('/fechamentos/meus', autenticar, async (req, res) => {
     );
     res.json(lista.map(f => ({ ...f, valor_total: parseFloat(f.valor_total) })));
   } catch (e) {
-    console.error('GET /fechamentos/meus:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -389,8 +383,7 @@ router.post('/fechamentos', autenticar, exigir('fechamentos'), async (req, res) 
     await auditar(req, 'fechamento_criado', { alvo_tipo: 'motorista', alvo_id: id_motorista, detalhe: quinzena });
     res.status(201).json(novo);
   } catch (e) {
-    console.error('POST /fechamentos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -460,8 +453,7 @@ router.get('/fechamentos/:id', autenticar, exigirLeituraDinheiro, async (req, re
 
     res.json(comCpf(fech, req.user));
   } catch (e) {
-    console.error('GET /fechamentos/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -478,8 +470,7 @@ router.delete('/fechamentos/:id', autenticar, exigir('fechamentos'), async (req,
     await auditar(req, 'fechamento_apagado', { alvo_tipo: 'fechamento', alvo_id: req.params.id });
     res.json({ mensagem: 'Faturamento apagado.' });
   } catch (e) {
-    console.error('DELETE /fechamentos/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -641,8 +632,7 @@ router.post('/fechamentos/:id/importar', autenticar, exigir('fechamentos'), asyn
       valor_total: parseFloat(atualizado.valor_total),
     });
   } catch (e) {
-    console.error('POST /fechamentos/:id/importar:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -663,8 +653,7 @@ router.post('/fechamentos/:id/itens', autenticar, exigir('fechamentos'), async (
     await recalcularTotal(fech.id);
     res.status(201).json(item);
   } catch (e) {
-    console.error('POST /fechamentos/:id/itens:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -701,8 +690,7 @@ router.patch('/fechamentos/itens/:itemId', autenticar, exigir('fechamentos'), as
     await recalcularTotal(item.id_fechamento);
     res.json(atualizado);
   } catch (e) {
-    console.error('PATCH /fechamentos/itens/:itemId:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -719,8 +707,7 @@ router.delete('/fechamentos/itens/:itemId', autenticar, exigir('fechamentos'), a
     await recalcularTotal(item.id_fechamento);
     res.json({ mensagem: 'Rota removida.' });
   } catch (e) {
-    console.error('DELETE /fechamentos/itens/:itemId:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -780,8 +767,7 @@ router.post('/fechamentos/:id/enviar', autenticar, exigir('fechamentos'), async 
     await auditar(req, 'fechamento_enviado', { alvo_tipo: 'fechamento', alvo_id: fech.id });
     res.json(atualizado);
   } catch (e) {
-    console.error('POST /fechamentos/:id/enviar:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -801,8 +787,7 @@ router.post('/fechamentos/:id/conferir', autenticar, async (req, res) => {
     );
     res.json(f);
   } catch (e) {
-    console.error('POST /fechamentos/:id/conferir:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -899,8 +884,7 @@ router.post('/fechamentos/:id/contestar', autenticar, async (req, res) => {
 
     res.json({ ...f, ajustes_enviados: preparados.length });
   } catch (e) {
-    console.error('POST /fechamentos/:id/contestar:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1001,8 +985,7 @@ router.post('/fechamentos/:id/anexos', autenticar, async (req, res) => {
 
     res.status(201).json(anexo);
   } catch (e) {
-    console.error('POST /fechamentos/:id/anexos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1016,8 +999,7 @@ router.get('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
     if (ac.erro) return res.status(ac.http).json({ erro: ac.erro });
     res.json(arquivos.camposParaCliente(anexo, ['arquivo'], req.user));
   } catch (e) {
-    console.error('GET /fechamentos/anexos/:anexoId:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1048,8 +1030,7 @@ router.delete('/fechamentos/anexos/:anexoId', autenticar, async (req, res) => {
     await arquivos.apagar(comArquivo?.arquivo);
     res.json({ mensagem: 'Comprovante removido.' });
   } catch (e) {
-    console.error('DELETE /fechamentos/anexos/:anexoId:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1110,8 +1091,7 @@ router.patch('/fechamentos/ajustes/:id', autenticar, exigir('fechamentos'), asyn
 
     res.json(atualizado);
   } catch (e) {
-    console.error('PATCH /fechamentos/ajustes/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1217,8 +1197,7 @@ router.patch('/fechamentos/:id/status', autenticar, exigir('fechamentos'), async
 
     res.json(atualizado);
   } catch (e) {
-    console.error('PATCH /fechamentos/:id/status:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1263,8 +1242,7 @@ router.get('/descontos', autenticar, exigirLeituraDinheiro, async (req, res) => 
     const total = lista.reduce((s, d) => s + (d.status === 'cancelado' ? 0 : d.valor), 0);
     res.json({ total, descontos: lista });
   } catch (e) {
-    console.error('GET /descontos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1282,8 +1260,7 @@ router.get('/descontos/:id/comprovante', autenticar, exigirLeituraDinheiro, asyn
       comprovante_mime: arquivos.mimeDe(d.comprovante),
     });
   } catch (e) {
-    console.error('GET /descontos/:id/comprovante:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1314,8 +1291,7 @@ router.post('/descontos', autenticar, exigir('financeiro'), async (req, res) => 
     await auditar(req, 'desconto_criado', { alvo_tipo: 'motorista', alvo_id: id_motorista, detalhe: `${texto} — ${v}` });
     res.status(201).json(d);
   } catch (e) {
-    console.error('POST /descontos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1361,8 +1337,7 @@ router.patch('/descontos/:id', autenticar, exigir('financeiro'), async (req, res
     }
     res.json(d);
   } catch (e) {
-    console.error('PATCH /descontos/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1395,8 +1370,7 @@ router.post('/descontos/:id/contestar', autenticar, async (req, res) => {
     }
     res.json(atualizado);
   } catch (e) {
-    console.error('POST /descontos/:id/contestar:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1419,8 +1393,7 @@ router.patch('/descontos/:id/responder', autenticar, exigir('financeiro'), async
       texto, 'faturamento');
     res.json(atualizado);
   } catch (e) {
-    console.error('PATCH /descontos/:id/responder:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1446,8 +1419,7 @@ router.get('/espelhos', autenticar, exigirLeituraDinheiro, async (req, res) => {
     );
     res.json(lista);
   } catch (e) {
-    console.error('GET /espelhos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1465,7 +1437,7 @@ router.get('/espelhos/:id/arquivo', autenticar, exigirLeituraDinheiro, async (re
       arquivo_pdf_mime: arquivos.mimeDe(esp.arquivo_pdf),
     });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1488,8 +1460,7 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
     );
     res.status(201).json(esp);
   } catch (e) {
-    console.error('POST /espelhos:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1501,7 +1472,7 @@ router.delete('/espelhos/:id', autenticar, exigir('espelhos'), async (req, res) 
     await arquivos.apagar(esp?.arquivo_pdf);
     res.json({ mensagem: 'Removido.' });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1642,8 +1613,7 @@ router.post('/espelhos/solicitacoes', autenticar, async (req, res) => {
 
     res.status(201).json(pedido);
   } catch (e) {
-    console.error('POST /espelhos/solicitacoes:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1676,8 +1646,7 @@ router.get('/espelhos/solicitacoes', autenticar, exigirLeituraDinheiro, async (r
     );
     res.json(lista);
   } catch (e) {
-    console.error('GET /espelhos/solicitacoes:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1752,8 +1721,7 @@ router.patch('/espelhos/solicitacoes/:id', autenticar, exigir('espelhos'), async
 
     res.json(atualizado);
   } catch (e) {
-    console.error('PATCH /espelhos/solicitacoes/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1768,7 +1736,7 @@ router.get('/conteudo/:chave', autenticar, async (req, res) => {
     const row = await one('SELECT valor, atualizado_em FROM config WHERE chave = $1', [chave]);
     res.json({ chave, valor: row?.valor || '', atualizado_em: row?.atualizado_em || null });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -1785,7 +1753,7 @@ router.patch('/conteudo/:chave', autenticar, exigir('treinamentos'), async (req,
     );
     res.json({ mensagem: 'Conteúdo salvo.' });
   } catch (e) {
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 

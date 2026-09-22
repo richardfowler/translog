@@ -769,14 +769,6 @@ async function initSchema() {
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
     await client.query(`ALTER TABLE feedbacks ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
 
-    // Ocorrência tem o mesmo problema, e ficou de fora da primeira passada:
-    // ela já guardava `respondido_por`, mas não QUEM ABRIU — e o escritório
-    // abre ocorrência em nome do motorista. Sem o autor não há como impedir
-    // que a mesma pessoa abra e feche o próprio chamado.
-    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS criado_por UUID REFERENCES usuarios(id)`);
-    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
-    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
-
     // ── Motorista esporádico (dias avulsos, com observação e resposta do admin) ──
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS tipo_motorista TEXT NOT NULL DEFAULT 'regular'`);
     await client.query(`ALTER TABLE motoristas ADD COLUMN IF NOT EXISTS dias_esporadico TEXT`);
@@ -1010,6 +1002,19 @@ async function initSchema() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_ocorrencias_mot    ON ocorrencias(id_motorista)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_ocorrencias_status ON ocorrencias(status)`);
     await client.query(`CREATE INDEX IF NOT EXISTS idx_ocorrencias_data   ON ocorrencias(data_ocorrencia DESC)`);
+
+    // Autor e resolução, como em `feedbacks`. Fica DEPOIS do CREATE TABLE:
+    // num banco novo a tabela ainda não existe antes daqui, e o ALTER
+    // derrubava a inicialização inteira.
+    //
+    // Ocorrência tem o mesmo problema, e ficou de fora da primeira passada:
+    // ela já guardava `respondido_por`, mas não QUEM ABRIU — e o escritório
+    // abre ocorrência em nome do motorista. Sem o autor não há como impedir
+    // que a mesma pessoa abra e feche o próprio chamado.
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS criado_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_por UUID REFERENCES usuarios(id)`);
+    await client.query(`ALTER TABLE ocorrencias ADD COLUMN IF NOT EXISTS resolvido_em TIMESTAMPTZ`);
+
 
     // O que já tinha sido registrado como feedback do tipo "ocorrência" muda de
     // lugar em vez de sumir. Roda uma vez só: a segunda vez não acha mais nada.

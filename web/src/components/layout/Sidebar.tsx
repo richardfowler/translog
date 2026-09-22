@@ -1,5 +1,7 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { useRef } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
+import { CurvaAtiva } from './CurvaAtiva';
 import { Icone } from './Icone';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotificacoes } from '@/contexts/NotificacoesContext';
@@ -29,11 +31,15 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
   const { ehMotorista, pode } = useAuth();
   const { porCaminho } = useNotificacoes();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const navRef = useRef<HTMLElement>(null);
   const itens = menuDoUsuario(ehMotorista, pode);
 
   return (
     <>
-      <nav className={`sidebar${aberto ? ' aberto' : ''}`}>
+      <nav ref={navRef} className={`sidebar${aberto ? ' aberto' : ''}`}>
+        <CurvaAtiva sidebar={navRef} caminho={pathname} />
+
         <div className="sidebar-logo">
           {/* O arquivo do logo já É o lockup completo, com "imediato nexway"
               desenhado dentro. Havia abaixo dele um segundo bloco escrito

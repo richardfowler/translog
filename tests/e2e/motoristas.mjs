@@ -188,8 +188,11 @@ await passo('a alteração foi mesmo gravada no banco', async () => {
   if (m?.cidade_base !== 'Uberlândia') throw new Error('cidade no banco = ' + m?.cidade_base);
 });
 
-secao('Mascaramento por permissão (operador)');
-await passo('operador vê o telefone mascarado e o campo fica vazio com a máscara na dica', async () => {
+// O operador passou a ver CPF, telefone e CNH inteiros por decisão do cliente
+// (`documentos_completos` em backend/lib/permissoes.js) — o acesso fica na
+// auditoria. O teste confere a regra atual, não a antiga máscara.
+secao('Documento completo por permissão (operador)');
+await passo('operador vê o CPF inteiro e o telefone vem preenchido', async () => {
   await page.evaluate(() => localStorage.clear());
   await entrar(page, OPERADOR.email, OPERADOR.senha);
   await page.goto(BASE + '/motoristas', { waitUntil: 'networkidle' });
@@ -198,16 +201,14 @@ await passo('operador vê o telefone mascarado e o campo fica vazio com a másca
   await page.waitForSelector('.cards .card', { timeout: 8000 });
 
   const sub = await page.textContent('.cards .card .card-sub');
-  if (!sub.includes('•')) throw new Error('o operador viu o CPF inteiro: ' + sub);
+  if (sub.includes('•')) throw new Error('o operador recebeu o CPF mascarado: ' + sub);
 
   await page.click('.cards .card .btn.ghost.sm');
   await page.waitForSelector('#mm-tel', { timeout: 8000 });
   await page.waitForFunction(() => document.querySelector('#mm-nome')?.value, { timeout: 8000 });
 
-  const tel = await page.$eval('#mm-tel', e => ({ valor: e.value, placeholder: e.placeholder }));
-  if (tel.valor !== '') throw new Error('campo veio preenchido com a máscara: ' + tel.valor);
-  if (!tel.placeholder.includes('•')) throw new Error('placeholder sem a máscara: ' + tel.placeholder);
-  if (!tel.placeholder.includes('manter o telefone atual')) throw new Error(tel.placeholder);
+  const tel = await page.$eval('#mm-tel', e => e.value);
+  if (!tel || tel.includes('•')) throw new Error('telefone não veio inteiro no campo: ' + tel);
 });
 
 await passo('operador salva sem tocar no telefone e o número guardado não se perde', async () => {

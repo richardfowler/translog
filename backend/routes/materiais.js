@@ -25,6 +25,7 @@
 //    permissão que já governa o texto dessas telas — admin, colaborador e
 //    operador — e é decidida aqui, não na tela.
 
+const { erroInterno } = require('../lib/erroInterno');
 const router = require('express').Router();
 const jwt = require('jsonwebtoken');
 const { one, all, run } = require('../db/index');
@@ -113,8 +114,7 @@ router.get('/materiais', autenticar, async (req, res) => {
     }
     res.json(porChave);
   } catch (e) {
-    console.error('GET /materiais:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -133,8 +133,7 @@ router.get('/materiais/:chave', autenticar, async (req, res) => {
     );
     res.json(linhas.map((m) => paraCliente(m, req.user)));
   } catch (e) {
-    console.error('GET /materiais:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -247,8 +246,7 @@ router.post('/materiais/:chave', autenticar, exigir('treinamentos'), async (req,
 
     res.status(201).json(paraCliente(novo, req.user));
   } catch (e) {
-    console.error('POST /materiais:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -303,8 +301,7 @@ router.patch('/materiais/:id', autenticar, exigir('treinamentos'), async (req, r
 
     res.json(paraCliente(atualizado, req.user));
   } catch (e) {
-    console.error('PATCH /materiais/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 
@@ -329,8 +326,7 @@ router.delete('/materiais/:id', autenticar, exigir('treinamentos'), async (req, 
 
     res.json({ mensagem: 'Material removido.' });
   } catch (e) {
-    console.error('DELETE /materiais/:id:', e.message);
-    res.status(500).json({ erro: e.message });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 

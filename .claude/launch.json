@@ -2,12 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "translog-static",
-      "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/static-preview.js"],
-      "port": 4173
-    },
-    {
       "name": "translog-motorista",
       "runtimeExecutable": "node",
       "runtimeArgs": ["scripts/preview-motorista.js"],
