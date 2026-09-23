@@ -107,26 +107,20 @@
   flex-shrink: 0;
 }
 
-.mi.ativo {
-  background: var(--grad-verde);
-  color: #fff;
+/* O item ativo não pinta mais o próprio fundo: quem marca é a aba (abaixo),
+   que tem a cor da página. Por cima dela o texto fica no verde de escrever.
+   A pílula verde e a barrinha branca à esquerda saíram. */
+.mi.ativo,
+.mi.ativo:hover {
+  background: transparent;
+  color: var(--verde-txt);
   font-weight: 600;
   border-left-color: transparent;
-  box-shadow: 0 6px 18px -8px rgba(4, 120, 87, .9);
+  box-shadow: none;
 }
 
-/* O indicador lateral que a referência mostra dentro da pílula. */
-.mi.ativo::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 18px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, .9);
-}
+.mi.ativo::before,
+.mi.ativo::after { content: none; }
 
 /* ── Contador no item ──────────────────────────────────────────────────
    Conta notificações NÃO LIDAS daquela seção — é dado real de
@@ -152,47 +146,77 @@
 }
 
 .mi.ativo .mi-contador {
-  background: rgba(255, 255, 255, .25);
+  background: var(--verm-fundo);
 }
 
-/* ── Curva do item ativo ───────────────────────────────────────────────
-   A borda da sidebar "estica" até a aba clicada e desliza junto quando a
-   tela muda (CurvaAtiva.tsx). A cor é a da casca, e o ponto é o mesmo
-   verde claro que já marca o ativo — nada de cor nova. */
+/* ── Aba do item ativo ─────────────────────────────────────────────────
+   Uma peça na cor da página, da esquerda do item até a borda da sidebar:
+   o item ativo se abre para o conteúdo, e as duas curvas côncavas em cima
+   e embaixo fazem a sidebar contornar a aba por dentro. Desliza até o item
+   clicado (AbaAtiva.tsx). Só tokens: --bg é o fundo da página, nos dois
+   temas. */
 
-.sidebar-curva {
+.menu {
+  position: relative;
+  z-index: 2;
+}
+
+.sidebar-aba {
+  --aba-raio: 18px;
   position: absolute;
   top: 0;
-  right: -17px;
-  width: 18px;
-  height: 88px;
+  left: 12px;
+  /* Cobre a linha de 1px da borda da sidebar e encosta no conteúdo. */
+  right: -1px;
   z-index: 1;
+  background: var(--bg);
+  border-radius: var(--raio-pilula) 0 0 var(--raio-pilula);
   pointer-events: none;
   will-change: transform;
+  /* A sombra que desenha as curvas passa ~12px da borda direita; sem o
+     recorte, no primeiro item ela pintava um canto claro sobre a topbar. */
+  clip-path: inset(-40px 0 -40px -40px);
 }
 
-.sidebar-curva svg {
-  display: block;
-  fill: var(--casca-fundo);
-  filter: drop-shadow(3px 0 4px rgba(15, 23, 42, .12));
-}
-
-.sidebar-curva-ponto {
+/* As curvas: um quadrado transparente com um canto arredondado, e a sombra
+   sólida na cor da página preenchendo o lado de fora desse canto. */
+.sidebar-aba::before,
+.sidebar-aba::after {
+  content: '';
   position: absolute;
-  top: 50%;
-  left: 5px;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--brand-green-light);
-  box-shadow: 0 0 8px var(--brand-green-light);
+  right: 0;
+  width: var(--aba-raio);
+  height: var(--aba-raio);
+  background: transparent;
 }
 
-/* No celular a sidebar é gaveta: fechada, a curva ficaria sobrando na
-   borda da tela. Só aparece com a gaveta aberta. */
+.sidebar-aba::before {
+  top: calc(-1 * var(--aba-raio));
+  border-bottom-right-radius: var(--aba-raio);
+  box-shadow: 6px 6px 0 6px var(--bg);
+}
+
+.sidebar-aba::after {
+  bottom: calc(-1 * var(--aba-raio));
+  border-top-right-radius: var(--aba-raio);
+  box-shadow: 6px -6px 0 6px var(--bg);
+}
+
+@media (min-width: 1024px) {
+  :root[data-menu='reduzido'] .sidebar-aba { left: 8px; }
+}
+
+/* No celular a sidebar é gaveta, por cima de um fundo escurecido: a aba não
+   tem conteúdo ao lado para se abrir. Vira uma pílula clara dentro do menu,
+   sem as curvas, e só aparece com a gaveta aberta. */
 @media (max-width: 1023px) {
-  .sidebar:not(.aberto) .sidebar-curva { display: none; }
+  .sidebar-aba {
+    right: 12px;
+    border-radius: var(--raio-pilula);
+  }
+  .sidebar-aba::before,
+  .sidebar-aba::after { content: none; }
+  .sidebar:not(.aberto) .sidebar-aba { display: none; }
 }
 
 /* ── Suporte ───────────────────────────────────────────────────────────
