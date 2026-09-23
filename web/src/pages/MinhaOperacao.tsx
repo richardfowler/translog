@@ -95,19 +95,19 @@ function ComoFunciona({ op }: { op: OperacaoDoMotorista }) {
       <div className="bloco-titulo"><Icone nome="clipboard-list" /> Como Funciona</div>
       <div className="lista-como-funciona">
         <div>
-          <Icone nome="map-pin" tamanho={15} /> <strong>Local:</strong> {op.local || '—'}
+          <Icone nome="map-pin" tamanho={15} /> <span><strong>Local:</strong> {op.local || '—'}</span>
         </div>
         <div>
-          <Icone nome="calendar-days" tamanho={15} /> <strong>Escala:</strong> {op.escala || '—'}
+          <Icone nome="calendar-days" tamanho={15} /> <span><strong>Escala:</strong> {op.escala || '—'}</span>
         </div>
         <div>
-          <Icone nome="sunrise" tamanho={15} /> <strong>Manhã:</strong> {op.horario_manha || '—'}
+          <Icone nome="sunrise" tamanho={15} /> <span><strong>Manhã:</strong> {op.horario_manha || '—'}</span>
         </div>
         <div>
-          <Icone nome="sunset" tamanho={15} /> <strong>Tarde:</strong> {op.horario_tarde || '—'}
+          <Icone nome="sunset" tamanho={15} /> <span><strong>Tarde:</strong> {op.horario_tarde || '—'}</span>
         </div>
         <div>
-          <Icone nome="target" tamanho={15} /> <strong>SLA mínimo:</strong> {op.sla_minimo || '—'}
+          <Icone nome="target" tamanho={15} /> <span><strong>SLA mínimo:</strong> {op.sla_minimo || '—'}</span>
         </div>
       </div>
     </div>

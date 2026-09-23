@@ -62,8 +62,13 @@ export function MeuFaturamento() {
 
       {aguardando > 0 && (
         <div className="alerta margem-baixo-media">
-          <Icone nome="mailbox" tamanho={15} /> Você tem <strong>{aguardando} fechamento(s)</strong> aguardando a sua conferência. Abra,
-          confira as rotas e confirme — ou aponte o que está diferente.
+          <Icone nome="mailbox" tamanho={15} />
+          {/* Num <span>: `.alerta` é flex, e o texto solto com <strong>
+              se partia em colunas. */}
+          <span>
+            Você tem <strong>{aguardando} fechamento(s)</strong> aguardando a sua conferência. Abra,
+            confira as rotas e confirme — ou aponte o que está diferente.
+          </span>
         </div>
       )}
 

@@ -88,9 +88,13 @@ export function PedidosDeEspelho({ aoResponder }: { aoResponder?: () => void }) 
                   <div className="card-nome">
                     <Icone nome="users" tamanho={13} /> {p.motorista_nome || 'Motorista'}
                   </div>
+                  {/* O texto vai num <span>: `.card-sub` é flex, e texto solto
+                      com <strong> dentro virava colunas no celular. */}
                   <div className="card-sub">
-                    Espelho de <strong>{periodoDoPedido(p)}</strong> · pedido em{' '}
-                    {fData(p.criado_em)}
+                    <span>
+                      Espelho de <strong>{periodoDoPedido(p)}</strong> · pedido em{' '}
+                      {fData(p.criado_em)}
+                    </span>
                   </div>
                 </div>
                 <Badge

@@ -749,6 +749,28 @@ button.resumo-card:active,
 .toast.ok .toast-ic   { color: var(--verde-txt); }
 .toast.erro .toast-ic { color: var(--verm-txt); }
 
+/* O HeroUI também tem uma classe `.toast`, com `position: absolute` e
+   `inset-inline: 0` — feita para o componente de aviso dele. Aplicada aos
+   nossos avisos, ela os tirava do fluxo da pilha: o container ficava sem
+   largura e o aviso saía espremido (36px) e quase todo fora da tela. */
+#toasts .toast {
+  position: relative;
+  inset: auto;
+  min-width: 260px;
+}
+
+/* O título do aviso usa a classe `.titulo`, que é também a do título de
+   tela (fonte de destaque, ~28px, flex). Aqui ela volta a ser a linha de
+   texto do aviso. */
+#toasts .toast-corpo .titulo {
+  display: block;
+  font-family: var(--font);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: normal;
+}
+
 /* O olho do campo de senha: era um emoji de 16px, agora é traço. */
 .btn-eye {
   display: flex;
