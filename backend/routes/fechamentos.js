@@ -1412,7 +1412,8 @@ router.get('/espelhos', autenticar, exigirLeituraDinheiro, async (req, res) => {
       where = 'WHERE e.id_motorista = $1';
     }
     const lista = await all(
-      `SELECT e.id, e.titulo, e.tamanho_kb, e.criado_em, e.id_motorista, m.nome AS motorista_nome
+      `SELECT e.id, e.titulo, e.tamanho_kb, e.criado_em, e.id_motorista, m.nome AS motorista_nome,
+              e.periodo_inicio::text AS periodo_inicio, e.periodo_fim::text AS periodo_fim
        FROM espelhos_pagamento e JOIN motoristas m ON m.id = e.id_motorista
        ${where} ORDER BY e.criado_em DESC`,
       params
@@ -1449,14 +1450,23 @@ router.post('/espelhos', autenticar, exigir('espelhos'), async (req, res) => {
       return res.status(400).json({ erro: 'Motorista, título e arquivo são obrigatórios.' });
     }
     if (!midia.exigirMidia(res, arquivo_pdf, { rotulo: 'Espelho', pdf: true })) return;
+    // O período que o espelho cobre, escolhido no calendário. Mesma regra do
+    // pedido do motorista: dias válidos, já passados, no máximo um ano.
+    const periodo = periodoPedido(req.body);
+    if (periodo.erro) {
+      const semPeriodo = !req.body.periodo_inicio && !req.body.periodo_fim;
+      return res.status(400).json({ erro: semPeriodo ? 'Escolha no calendário o período do espelho.' : periodo.erro });
+    }
     // O tamanho é medido AQUI, antes de guardar: se o arquivo for para o R2, o
     // que fica na coluna é a referência, e `LENGTH` dela não diz nada.
     const tamanhoKb = Math.round((arquivo_pdf.length * 0.75) / 1024);
     const esp = await one(
-      `INSERT INTO espelhos_pagamento (id_motorista, titulo, arquivo_pdf, tamanho_kb, enviado_por)
-       VALUES ($1,$2,$3,$4,$5) RETURNING id, titulo, tamanho_kb, criado_em, id_motorista`,
+      `INSERT INTO espelhos_pagamento (id_motorista, titulo, arquivo_pdf, tamanho_kb, enviado_por, periodo_inicio, periodo_fim)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING id, titulo, tamanho_kb, criado_em, id_motorista,
+                 periodo_inicio::text AS periodo_inicio, periodo_fim::text AS periodo_fim`,
       [id_motorista, titulo.trim(), await arquivos.guardar(arquivo_pdf, { prefixo: 'espelho' }),
-       tamanhoKb, req.user.id]
+       tamanhoKb, req.user.id, periodo.inicio, periodo.fim]
     );
     res.status(201).json(esp);
   } catch (e) {

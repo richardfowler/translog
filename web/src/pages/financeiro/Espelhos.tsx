@@ -63,7 +63,13 @@ export function Espelhos({ recarregar = 0 }: { recarregar?: number } = {}) {
             <div>
               <div className="card-nome"><Icone nome="file-text" tamanho={13} /> {e.titulo}</div>
               <div className="card-sub">
-                {fData(e.criado_em)} · {e.tamanho_kb || 0} KB
+                {e.periodo_inicio && (
+                  <>
+                    Período {fData(e.periodo_inicio)}
+                    {e.periodo_fim && e.periodo_fim !== e.periodo_inicio ? ` a ${fData(e.periodo_fim)}` : ''} ·{' '}
+                  </>
+                )}
+                Enviado em {fData(e.criado_em)} · {e.tamanho_kb || 0} KB
               </div>
             </div>
             <button

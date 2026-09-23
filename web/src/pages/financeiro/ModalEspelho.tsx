@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
+import { Icone } from '@/components/layout/Icone';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
+import { CalendarioPeriodo } from '@/components/ui/CalendarioPeriodo';
 import { CampoSelect, CampoTexto } from '@/components/ui/Campo';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/contexts/ToastContext';
@@ -51,6 +53,11 @@ export function ModalEspelho({
   const [motoristas, setMotoristas] = useState<Motorista[] | null>(null);
   const [idMotorista, setIdMotorista] = useState('');
   const [titulo, setTitulo] = useState('');
+  // O período que o espelho cobre, escolhido no calendário. O título segue o
+  // período enquanto a pessoa não escrever outro por cima.
+  const [de, setDe] = useState<string | null>(null);
+  const [ate, setAte] = useState<string | null>(null);
+  const [tituloAutomatico, setTituloAutomatico] = useState(true);
   const [arquivo, setArquivo] = useState<ArquivoPreparado | null>(null);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -58,6 +65,10 @@ export function ModalEspelho({
   useEffect(() => {
     if (!aberto) return;
     setTitulo(pedido ? `Espelho de ${periodoDoPedido(pedido)}` : '');
+    setTituloAutomatico(true);
+    // Vindo de um pedido, o período já é o que o motorista pediu.
+    setDe(pedido?.periodo_inicio ?? null);
+    setAte(pedido?.periodo_fim ?? null);
     setArquivo(null);
     setErro('');
 
@@ -88,10 +99,23 @@ export function ModalEspelho({
     };
   }, [aberto, pedido, toast]);
 
+  function escolherPeriodo(d: string | null, a: string | null) {
+    setDe(d);
+    setAte(a);
+    setErro('');
+    if (tituloAutomatico && d) {
+      setTitulo(a && a !== d ? `Espelho de ${br(d)} a ${br(a)}` : `Espelho de ${br(d)}`);
+    }
+  }
+
   async function enviar() {
     setErro('');
     if (!idMotorista || !titulo.trim() || !arquivo) {
       setErro('Selecione o motorista, o título e o arquivo PDF.');
+      return;
+    }
+    if (!de) {
+      setErro('Escolha no calendário o período do espelho.');
       return;
     }
     setSalvando(true);
@@ -100,6 +124,9 @@ export function ModalEspelho({
         id_motorista: idMotorista,
         titulo: titulo.trim(),
         arquivo_pdf: arquivo.dados,
+        // Um dia só clicado vale como período de um dia.
+        periodo_inicio: de,
+        periodo_fim: ate ?? de,
       });
       // Ligar o espelho ao pedido é parte do envio: se falhar, o arquivo já
       // está no ar e quem chamou precisa saber que o pedido continua aberto.
@@ -114,7 +141,7 @@ export function ModalEspelho({
   }
 
   return (
-    <Modal aberto={aberto} aoFechar={aoFechar} titulo="Enviar espelho de pagamento" larguraMaxima={460}>
+    <Modal aberto={aberto} aoFechar={aoFechar} titulo="Enviar espelho de pagamento" larguraMaxima={480}>
       {pedido ? (
         <div className="alerta info margem-baixo-menor">
           Respondendo ao pedido de <strong>{pedido.motorista_nome || 'motorista'}</strong> para o
@@ -139,13 +166,39 @@ export function ModalEspelho({
         </CampoSelect>
       )}
 
+      <div className="campo" role="group" aria-labelledby="esp-periodo-rotulo">
+        <label id="esp-periodo-rotulo">Período do espelho</label>
+        <CalendarioPeriodo de={de} ate={ate} aoEscolher={escolherPeriodo} />
+        <p className={`periodo-escolhido${de ? ' pronto' : ''}`}>
+          {de ? (
+            <>
+              <Icone nome="check" tamanho={15} />
+              {ate && ate !== de ? (
+                <>
+                  De <strong>{br(de)}</strong> a <strong>{br(ate)}</strong>
+                </>
+              ) : (
+                <>
+                  Dia <strong>{br(de)}</strong> — clique em outro dia para fechar um período
+                </>
+              )}
+            </>
+          ) : (
+            'Clique no primeiro e no último dia.'
+          )}
+        </p>
+      </div>
+
       <CampoTexto
         id="esp-titulo"
         label="Título"
         maxLength={120}
         placeholder="Ex.: Espelho 1ª quinzena de setembro"
         value={titulo}
-        onChange={(e) => setTitulo(e.target.value)}
+        onChange={(e) => {
+          setTitulo(e.target.value);
+          setTituloAutomatico(false);
+        }}
       />
 
       <CaixaUpload

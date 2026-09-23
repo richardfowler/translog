@@ -607,6 +607,10 @@ async function initSchema() {
         criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `);
+    // O período que o espelho cobre, escolhido no calendário ao enviar. Nulo
+    // nos espelhos antigos, que só tinham o título.
+    await client.query(`ALTER TABLE espelhos_pagamento ADD COLUMN IF NOT EXISTS periodo_inicio DATE`);
+    await client.query(`ALTER TABLE espelhos_pagamento ADD COLUMN IF NOT EXISTS periodo_fim DATE`);
 
     // ── Pedido de espelho (o motorista pede; o financeiro atende) ──
     // Até aqui o espelho só existia se o escritório resolvesse mandar. Quem

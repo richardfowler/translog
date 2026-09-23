@@ -370,6 +370,11 @@ await passo('o escritório envia o PDF e ele fica no banco', async () => {
   await page.locator('button', { hasText: 'Enviar Espelho' }).click();
   await page.waitForSelector('#esp-titulo', { timeout: 5000 });
   await escolherPorTexto(page, '#esp-mot', 'Teste Faturamento');
+  // Período no calendário: o primeiro e o último dia clicáveis do mês atual.
+  const dias = page.locator('.cal-periodo-grade button:not([disabled])');
+  await dias.first().click();
+  await dias.last().click();
+  if (!(await page.inputValue('#esp-titulo')).startsWith('Espelho de ')) throw new Error('o título não seguiu o período');
   await page.fill('#esp-titulo', 'Espelho de teste');
 
   // Um PDF mínimo, só para o upload ter um arquivo de verdade.
@@ -380,8 +385,8 @@ await passo('o escritório envia o PDF e ele fica no banco', async () => {
   await page.waitForFunction(
     () => document.querySelector('.toast')?.textContent.includes('Espelho enviado'), { timeout: 10000 });
 
-  const t = consultar(`SELECT titulo FROM espelhos_pagamento WHERE id_motorista = '${idMotorista}'`);
-  if (t !== 'Espelho de teste') throw new Error('título no banco: ' + t);
+  const t = consultar(`SELECT titulo, periodo_inicio IS NOT NULL AND periodo_fim >= periodo_inicio FROM espelhos_pagamento WHERE id_motorista = '${idMotorista}'`);
+  if (t !== 'Espelho de teste|t') throw new Error('título/período no banco: ' + t);
 });
 
 await passo('o motorista vê o espelho na própria tela', async () => {

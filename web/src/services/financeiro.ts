@@ -310,6 +310,9 @@ export interface Espelho {
   tamanho_kb: number | null;
   criado_em: string | null;
   motorista_nome?: string;
+  /** Período que o espelho cobre. Nulo nos espelhos antigos. */
+  periodo_inicio?: string | null;
+  periodo_fim?: string | null;
 }
 
 export const espelhos = (p?: ParametrosQuery) => get<Espelho[]>('/espelhos?' + query(p));
@@ -323,6 +326,8 @@ export const enviarEspelho = (corpo: {
   id_motorista: string;
   titulo: string;
   arquivo_pdf: string;
+  periodo_inicio: string;
+  periodo_fim: string;
 }) => post<Espelho>('/espelhos', corpo);
 
 export const removerEspelho = (id: string) => del<{ mensagem?: string }>(`/espelhos/${id}`);
