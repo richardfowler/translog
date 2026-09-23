@@ -1,7 +1,12 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
 
 import { Icone } from '@/components/layout/Icone';
-import { prepararArquivo, rotuloDoArquivo, type ArquivoPreparado } from '@/utils/arquivos';
+import {
+  prepararArquivo,
+  rotuloDoArquivo,
+  type ArquivoPreparado,
+  type LimitesImagem,
+} from '@/utils/arquivos';
 
 /**
  * Caixa de upload com arrastar-e-soltar.
@@ -27,6 +32,8 @@ export interface CaixaUploadProps {
   aoReceber: (arquivo: ArquivoPreparado | null) => void;
   aoErrar?: (mensagem: string) => void;
   id?: string;
+  /** Limites mais apertados para foto (ex.: LIMITES_COMPROVANTE). */
+  limites?: LimitesImagem;
 }
 
 export function CaixaUpload({
@@ -36,6 +43,7 @@ export function CaixaUpload({
   aoReceber,
   aoErrar,
   id,
+  limites,
 }: CaixaUploadProps) {
   const gerado = useId();
   const idInput = id ?? gerado;
@@ -47,7 +55,7 @@ export function CaixaUpload({
   async function processar(arquivo: File | undefined) {
     if (!arquivo) return;
     try {
-      const r = await prepararArquivo(arquivo, { rotulo: nomeDoTipo });
+      const r = await prepararArquivo(arquivo, { rotulo: nomeDoTipo, limites });
       setDescricao(rotuloDoArquivo(arquivo.name, r));
       aoReceber(r);
     } catch (e) {

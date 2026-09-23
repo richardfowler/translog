@@ -4,6 +4,7 @@ import { Comprovante } from '@/components/Comprovante';
 import { Icone } from '@/components/layout/Icone';
 import { CampoArea } from '@/components/ui/Campo';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
+import { LIMITES_COMPROVANTE } from '@/utils/arquivos';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { Modal } from '@/components/ui/Modal';
@@ -192,6 +193,7 @@ function CartaoDoMotorista() {
               nomeDoTipo="Foto do cartão"
               aoReceber={(a) => setFoto(a?.dados ?? null)}
               aoErrar={(m) => toast('erro', m)}
+              limites={LIMITES_COMPROVANTE}
             />
 
             <button

@@ -563,7 +563,7 @@ router.patch('/motoristas/:id/cartao/confirmar', autenticar, async (req, res) =>
     // Esta rota não tinha teto nenhum: o que chegasse ia direto para uma
     // coluna TEXT. A tela encolhe a foto antes de subir, mas quem chama a API
     // com o token na mão não passa pela tela.
-    if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do cartão' })) return;
+    if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do cartão', limite: midia.LIMITE_FOTO_COMPROVANTE })) return;
     // Fora do banco quando houver R2 configurado; do jeito de sempre quando não.
     const guardado = await arquivos.guardar(foto, { prefixo: 'cartao' });
     const m = await one(
@@ -631,7 +631,7 @@ router.patch('/motoristas/:id/treinamento-logistic', autenticar, async (req, res
     }
     const { foto } = req.body;
     if (!foto) return res.status(400).json({ erro: 'Envie a foto do treinamento.' });
-    if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do comprovante' })) return;
+    if (!midia.exigirMidia(res, foto, { rotulo: 'Foto do comprovante', limite: midia.LIMITE_FOTO_COMPROVANTE })) return;
     const guardado = await arquivos.guardar(foto, { prefixo: 'treinamento' });
     const m = await one(
       `UPDATE motoristas SET foto_treinamento_logistic=$1, foto_treinamento_enviada_em=NOW(),

@@ -52,7 +52,8 @@ function conferirMidia(valor, { rotulo = 'Arquivo', pdf = false, limite = LIMITE
   if (valor.length > limite) {
     return {
       ok: false,
-      erro: `${rotulo} muito grande (${mb(bytesDeDataUrl(valor))}). O limite é ${LIMITE_ARQUIVO_MB} MB.`,
+      erro: `${rotulo} muito grande (${mb(bytesDeDataUrl(valor))}). O limite é ${
+        limite === LIMITE_BASE64 ? `${LIMITE_ARQUIVO_MB} MB` : mb((limite * 3) / 4)}.`,
     };
   }
   const ehImagem = RE_IMAGEM.test(valor);
@@ -79,4 +80,10 @@ function exigirMidia(res, valor, opcoes) {
   return false;
 }
 
-module.exports = { conferirMidia, exigirMidia, bytesDeDataUrl, LIMITE_BASE64, LIMITE_ARQUIVO_MB };
+/** Foto de comprovante (cartão, treinamento): ~1 MB de arquivo. A tela já
+ *  entrega ~150 KB; o teto aqui segura quem chamar a API direto. */
+const LIMITE_FOTO_COMPROVANTE = Math.round(1.37 * 1024 * 1024);
+
+module.exports = {
+  conferirMidia, exigirMidia, bytesDeDataUrl, LIMITE_BASE64, LIMITE_ARQUIVO_MB, LIMITE_FOTO_COMPROVANTE,
+};

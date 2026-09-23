@@ -26,6 +26,25 @@ const MAX_ARQUIVO_BRUTO = 15 * 1024 * 1024; // antes de encolher
 // depois de encolher): o limite pesa de verdade é em PDF.
 const MAX_ARQUIVO_FINAL = 3 * 1024 * 1024;
 
+/** Como encolher e até quanto aceitar uma foto. */
+export interface LimitesImagem {
+  ladoMax: number;
+  qualidade: number;
+  /** Teto do arquivo final, em bytes. */
+  maxFinal: number;
+}
+
+/**
+ * Fotos de comprovante de cartão e de treinamento: só precisam ser legíveis
+ * na tela do escritório. 1280px e qualidade 0,7 deixam a foto em ~150 KB, e o
+ * teto de 800 KB segura o que escapar — o servidor recusa acima de 1 MB.
+ */
+export const LIMITES_COMPROVANTE: LimitesImagem = {
+  ladoMax: 1280,
+  qualidade: 0.7,
+  maxFinal: 800 * 1024,
+};
+
 export function tamanhoDeDataUrl(dataUrl: string): number {
   const base64 = String(dataUrl).split(',')[1] || '';
   return Math.round((base64.length * 3) / 4);
@@ -73,7 +92,11 @@ async function carregarImagem(arquivo: File): Promise<ImageBitmap | HTMLImageEle
   });
 }
 
-async function encolherImagem(arquivo: File): Promise<string | null> {
+async function encolherImagem(
+  arquivo: File,
+  ladoMax = FOTO_LADO_MAX,
+  qualidade = FOTO_QUALIDADE
+): Promise<string | null> {
   try {
     const img = await carregarImagem(arquivo);
     if (!img) return null;
@@ -82,7 +105,7 @@ async function encolherImagem(arquivo: File): Promise<string | null> {
     const altura = img.height || (img as HTMLImageElement).naturalHeight;
     if (!largura || !altura) return null;
 
-    const escala = Math.min(1, FOTO_LADO_MAX / Math.max(largura, altura));
+    const escala = Math.min(1, ladoMax / Math.max(largura, altura));
     const c = document.createElement('canvas');
     c.width = Math.round(largura * escala);
     c.height = Math.round(altura * escala);
@@ -99,7 +122,7 @@ async function encolherImagem(arquivo: File): Promise<string | null> {
     // Libera o ImageBitmap.
     if ('close' in img && typeof img.close === 'function') img.close();
 
-    return c.toDataURL('image/jpeg', FOTO_QUALIDADE);
+    return c.toDataURL('image/jpeg', qualidade);
   } catch {
     return null;
   }
@@ -118,8 +141,9 @@ export interface ArquivoPreparado {
  */
 export async function prepararArquivo(
   arquivo: File,
-  { rotulo = 'Arquivo' }: { rotulo?: string } = {}
+  { rotulo = 'Arquivo', limites }: { rotulo?: string; limites?: LimitesImagem } = {}
 ): Promise<ArquivoPreparado> {
+  const maxFinal = limites?.maxFinal ?? MAX_ARQUIVO_FINAL;
   if (arquivo.size > MAX_ARQUIVO_BRUTO) {
     throw new Error(
       `${rotulo} muito grande (${kb(arquivo.size)}). O limite é ${kb(MAX_ARQUIVO_BRUTO)}.`
@@ -127,10 +151,21 @@ export async function prepararArquivo(
   }
 
   if (/^image\//i.test(arquivo.type)) {
-    const menor = await encolherImagem(arquivo);
+    let menor = await encolherImagem(arquivo, limites?.ladoMax, limites?.qualidade);
+    // Com limite apertado, uma foto muito detalhada ainda pode passar do teto:
+    // tenta de novo, menor e mais comprimida, antes de recusar.
+    if (limites && menor && tamanhoDeDataUrl(menor) > maxFinal) {
+      menor = await encolherImagem(arquivo, Math.round(limites.ladoMax * 0.75), 0.6);
+    }
     // Só troca se realmente ficou menor: foto já pequena não precisa passar
     // por recompressão, que só tiraria qualidade à toa.
     if (menor && tamanhoDeDataUrl(menor) < arquivo.size) {
+      if (tamanhoDeDataUrl(menor) > maxFinal) {
+        throw new Error(
+          `${rotulo} muito grande mesmo depois de reduzida (${kb(tamanhoDeDataUrl(menor))}). ` +
+            'Tire a foto mais de perto, só do comprovante.'
+        );
+      }
       return {
         dados: menor,
         nome: `${arquivo.name.replace(/\.[^.]+$/, '')}.jpg`,
@@ -140,10 +175,10 @@ export async function prepararArquivo(
     }
   }
 
-  if (arquivo.size > MAX_ARQUIVO_FINAL) {
+  if (arquivo.size > maxFinal) {
     throw new Error(
       `${rotulo} muito grande (${kb(arquivo.size)}). O limite é ${kb(
-        MAX_ARQUIVO_FINAL
+        maxFinal
       )} para este tipo de arquivo.`
     );
   }

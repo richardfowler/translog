@@ -7,6 +7,7 @@ import { LinhaMaterial, VisorMaterial } from '@/components/MateriaisPublicados';
 import { BotaoModoEdicao } from '@/components/ModoEdicao';
 import { Icone } from '@/components/layout/Icone';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
+import { LIMITES_COMPROVANTE } from '@/utils/arquivos';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Lightbox } from '@/components/ui/Lightbox';
 import { SlideStory } from '@/components/ui/SlideStory';
@@ -232,6 +233,7 @@ function TreinamentosDoMotorista() {
               nomeDoTipo="Comprovante"
               aoReceber={(a) => setFoto(a?.dados ?? null)}
               aoErrar={(m) => toast('erro', m)}
+              limites={LIMITES_COMPROVANTE}
             />
 
             <button
