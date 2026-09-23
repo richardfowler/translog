@@ -77,16 +77,13 @@ Vanilla + deploy. Não há mais volta sem código.
 
 ## Pendências conhecidas
 
-**`xlsx` 0.18.5 — falha alta (CVE-2023-30533, prototype pollution).** A versão
-corrigida saiu do npm; só existe no CDN do próprio SheetJS. Ficou a versão do
-npm por decisão de projeto. Vale saber que, no sistema Vanilla, a importação de
-`.xlsx` está **quebrada** — o `app.js` busca a biblioteca no cdnjs e a CSP
-(`scriptSrc: ['self','unsafe-inline']`) recusa script de outra origem. Na versão
-React ela passa a funcionar de verdade, porque a biblioteca vem empacotada. Só
-quem tem acesso ao Financeiro consegue subir planilha.
+**`xlsx` — resolvido.** A 0.18.5 do npm tinha falha alta (CVE-2023-30533,
+prototype pollution, e um ReDoS). A versão corrigida não é publicada no npm, só
+no CDN do próprio SheetJS; o `package.json` aponta para
+`https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. Para atualizar, troque a
+versão nessa URL. `npm audit --omit=dev` fica em zero.
 
-**Avisos herdados do Express 4** (`body-parser`, `express`, `qs`, todos
-moderados) já existiam antes da migração e não foram tocados.
+**Avisos herdados do Express 4** (`qs`) resolvidos com `npm audit fix`.
 
 ---
 
