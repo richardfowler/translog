@@ -31,8 +31,12 @@ export const meuPerfil = () => get<{ usuario: UsuarioLogado }>('/auth/me');
 export const trocarSenha = (corpo: { senha_atual: string; senha_nova: string; codigo?: string }) =>
   patch<{ mensagem?: string }>('/auth/me/senha', corpo);
 
-export const esqueciSenha = (corpo: Record<string, unknown>) =>
+export const esqueciSenha = (corpo: { email: string }) =>
   post<{ mensagem?: string }>('/auth/esqueci-senha', corpo);
+
+/** Troca a senha com o token do link que chegou no e-mail. */
+export const redefinirSenha = (corpo: { token: string; senha_nova: string }) =>
+  post<{ mensagem?: string }>('/auth/redefinir-senha', corpo);
 
 // ── Tutorial de primeiro acesso ────────────────────────────────────────────
 // Guardado no banco e não no navegador: a pessoa troca de computador e o

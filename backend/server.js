@@ -106,6 +106,7 @@ app.use('/api/', limite(15, 300 * F));
 app.use('/api/auth/login',          limite(15, 20 * F));
 app.use('/api/auth/login/2fa',      limite(15, 20 * F, 'Muitas tentativas de código. Aguarde.'));
 app.use('/api/auth/esqueci-senha',  limite(15, 10 * F));
+app.use('/api/auth/redefinir-senha', limite(15, 10 * F));
 app.use('/api/auth/registrar',      limite(60, 10 * F));
 app.use('/api/auth/2fa',            limite(15, 30 * F));
 // A conferência do código de indicação é aberta (quem se cadastra ainda não

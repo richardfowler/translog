@@ -914,6 +914,22 @@ async function initSchema() {
     // Limpeza dos vencidos a cada boot — a tabela não cresce para sempre.
     await client.query(`DELETE FROM dispositivos_confiaveis WHERE expira_em < NOW()`);
 
+    // ── Redefinição de senha por link no e-mail ──
+    // Só o hash do token fica no banco: quem ler a tabela não consegue usar
+    // um link. Vale 30 minutos e uma vez só (usado_em).
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS senha_redefinicoes (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        dono_id     UUID NOT NULL,
+        dono_tipo   TEXT NOT NULL CHECK(dono_tipo IN ('usuario','motorista')),
+        token_hash  TEXT NOT NULL UNIQUE,
+        expira_em   TIMESTAMPTZ NOT NULL,
+        usado_em    TIMESTAMPTZ,
+        criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`DELETE FROM senha_redefinicoes WHERE expira_em < NOW() - INTERVAL '1 day'`);
+
     // ── Validação do comprovante do treinamento do app Logistic ──
     // A foto sozinha não bastava: ninguém do escritório via o que o motorista
     // mandou. Agora ela tem status e passa por aprovação.

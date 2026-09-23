@@ -12,7 +12,6 @@ import { SECOES } from '@/pages/politica/textoPrivacidade';
 import * as armazenamento from '@/services/armazenamento';
 import * as authApi from '@/services/auth';
 import { precisa2fa, type LoginConcluido, type LoginPrecisa2fa } from '@/types/dominio';
-import { mascaraCpf, mascaraTelefone } from '@/utils/mascaras';
 import { MOLA } from '@/utils/movimento';
 
 /**
@@ -430,8 +429,8 @@ export function Login() {
     return (
       <Moldura tremor={tremor}>
         <FormEsqueciSenha
-          voltar={(cpfUsado) => {
-            if (cpfUsado) setEmail(cpfUsado);
+          voltar={(emailUsado) => {
+            if (emailUsado) setEmail(emailUsado);
             setErro('');
             setTela('login');
           }}
@@ -574,7 +573,7 @@ export function Login() {
       <p className="login-footer">
         Compartilhando o caminho para o futuro.
         <br />
-        Imediato Nexway © 2025
+        Imediato Nexway
       </p>
 
       <ModalTermos
@@ -837,42 +836,36 @@ function Form2fa({ pendente, voltar }: { pendente: LoginPrecisa2fa; voltar: () =
   );
 }
 
-// ── Redefinir senha (motorista: CPF + telefone) ────────────────────────────
+// ── Esqueci a senha (link no e-mail) ───────────────────────────────────────
 
-function FormEsqueciSenha({ voltar }: { voltar: (cpfUsado?: string) => void }) {
-  const [cpf, setCpf] = useState('');
-  const [tel, setTel] = useState('');
-  const [senha, setSenha] = useState('');
-  const [senha2, setSenha2] = useState('');
+/**
+ * "Esqueci minha senha": a pessoa informa o e-mail do cadastro e recebe um
+ * link para criar a senha nova (tela RedefinirSenha). Antes a senha era
+ * trocada aqui mesmo com CPF + telefone — dados que muita gente conhece.
+ *
+ * A resposta do servidor é a mesma exista o e-mail ou não; a tela repete essa
+ * mensagem e não afirma que o e-mail foi encontrado.
+ */
+function FormEsqueciSenha({ voltar }: { voltar: (emailUsado?: string) => void }) {
+  const [email, setEmail] = useState('');
   const [erro, setErro] = useState('');
   const [ok, setOk] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  async function redefinir() {
+  async function pedirLink() {
     setErro('');
     setOk('');
-
-    if (!cpf.trim() || !tel.trim() || !senha || !senha2) {
-      setErro('Preencha todos os campos.');
+    const limpo = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo)) {
+      setErro('Informe o e-mail do seu cadastro.');
       return;
     }
-    if (senha.length < 8) {
-      setErro('A nova senha deve ter no mínimo 8 caracteres.');
-      return;
-    }
-    if (senha !== senha2) {
-      setErro('As senhas não conferem.');
-      return;
-    }
-
     setEnviando(true);
     try {
-      await authApi.esqueciSenha({ cpf: cpf.trim(), telefone: tel.trim(), senha_nova: senha });
-      setOk('Senha redefinida! Você já pode entrar.');
-      // Volta para o login já com o CPF preenchido, como fazia o original.
-      setTimeout(() => voltar(cpf.trim()), 1200);
+      const r = await authApi.esqueciSenha({ email: limpo });
+      setOk(r.mensagem || 'Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.');
     } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não consegui redefinir a senha.');
+      setErro(e instanceof Error ? e.message : 'Não consegui enviar o link agora. Tente de novo.');
     } finally {
       setEnviando(false);
     }
@@ -880,63 +873,37 @@ function FormEsqueciSenha({ voltar }: { voltar: (cpfUsado?: string) => void }) {
 
   return (
     <>
-      <Cabecalho titulo="Redefinir senha" subtitulo="Informe seu CPF e telefone cadastrados" />
+      <Cabecalho
+        titulo="Redefinir senha"
+        subtitulo="Informe o e-mail do seu cadastro. Enviamos um link para você criar uma nova senha."
+      />
 
       <div className="campo">
-        <label htmlFor="es-cpf">CPF *</label>
+        <label htmlFor="es-email">E-mail *</label>
         <input
-          id="es-cpf"
-          type="text"
-          placeholder="000.000.000-00"
-          maxLength={14}
-          inputMode="numeric"
-          value={cpf}
-          onChange={(e) => setCpf(mascaraCpf(e.target.value))}
-        />
-      </div>
-
-      <div className="campo">
-        <label htmlFor="es-tel">Telefone cadastrado *</label>
-        <input
-          id="es-tel"
-          type="tel"
-          placeholder="(00) 00000-0000"
-          maxLength={15}
-          value={tel}
-          onChange={(e) => setTel(mascaraTelefone(e.target.value))}
-        />
-      </div>
-
-      <div className="campo">
-        <label htmlFor="es-senha">Nova senha *</label>
-        <CampoSenha
-          id="es-senha"
-          placeholder="Mínimo 8 caracteres"
-          autoComplete="new-password"
-          value={senha}
-          onChange={(e) => setSenha(e.target.value)}
-        />
-      </div>
-
-      <div className="campo">
-        <label htmlFor="es-senha2">Confirmar nova senha *</label>
-        <input
-          id="es-senha2"
-          type="password"
-          placeholder="Repita a senha"
-          autoComplete="new-password"
-          value={senha2}
-          onChange={(e) => setSenha2(e.target.value)}
+          id="es-email"
+          type="email"
+          placeholder="seu@email.com"
+          autoComplete="email"
+          maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void pedirLink();
+          }}
         />
       </div>
 
       <Alerta tipo="erro">{erro}</Alerta>
       <Alerta tipo="ok">{ok}</Alerta>
 
-      <Button bloco onPress={() => void redefinir()} isDisabled={enviando}>
-        {enviando ? <Spinner /> : 'Redefinir senha'}
+      <Button bloco onPress={() => void pedirLink()} isDisabled={enviando}>
+        {enviando ? <Spinner /> : ok ? 'Enviar de novo' : 'Enviar link'}
       </Button>
 
+      <p className="login-voltar">
+        Sem e-mail no cadastro? Peça ao escritório para redefinir a sua senha.
+      </p>
       <p className="login-voltar">
         <button type="button" className="link-cinza" onClick={() => voltar()}>
           ‹ Voltar para o login

@@ -103,6 +103,7 @@ const PoliticaValores = sobDemanda(() => import('@/pages/conteudo/PoliticaValore
 const SobreEmpresa = sobDemanda(() => import('@/pages/conteudo/SobreEmpresa'), 'SobreEmpresa');
 const CadastroMotorista = sobDemanda(() => import('@/pages/publicas/CadastroMotorista'), 'CadastroMotorista');
 const Registro = sobDemanda(() => import('@/pages/publicas/Registro'), 'Registro');
+const RedefinirSenha = sobDemanda(() => import('@/pages/publicas/RedefinirSenha'), 'RedefinirSenha');
 
 /**
  * Raiz da aplicação e tabela de rotas.
@@ -163,6 +164,7 @@ function Roteador() {
         <Routes>
           <Route path="/cadastro-motorista" element={<CadastroMotorista />} />
           <Route path="/registro" element={<Registro />} />
+          <Route path="/redefinir-senha" element={<RedefinirSenha />} />
           <Route path="*" element={<LoginOuConvite />} />
         </Routes>
       </Suspense>
@@ -171,6 +173,17 @@ function Roteador() {
 
   return (
     <Routes>
+      {/* O link do e-mail de redefinição abre mesmo com alguém logado neste
+          navegador (outra conta, ou a própria): fora da moldura, como na
+          tela de login. */}
+      <Route
+        path="/redefinir-senha"
+        element={
+          <Suspense fallback={null}>
+            <RedefinirSenha />
+          </Suspense>
+        }
+      />
       <Route element={<AppLayout />}>
         {NAVEGACAO.map((item) => {
           const Tela = TELAS[item.caminho] ?? EmMigracao;

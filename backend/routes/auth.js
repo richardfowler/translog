@@ -12,6 +12,8 @@ const { permissoesDe, exigir } = require('../lib/permissoes');
 const dois = require('../lib/doisFatores');
 const politica = require('../lib/politica');
 const indicacoes = require('../lib/indicacoes');
+const emailLib = require('../lib/email');
+const { erroInterno } = require('../lib/erroInterno');
 
 // Microsoft Azure AD config (opcional — só ativa se as env vars existirem)
 const MS_CLIENT_ID     = process.env.MS_CLIENT_ID;
@@ -1034,51 +1036,118 @@ router.post('/registrar-motorista', async (req, res) => {
   }
 });
 
-// ── POST /api/auth/esqueci-senha ──────────────────────────
-// Identidade confirmada cruzando CPF + telefone, ambos já cifrados no banco:
-// a comparação é feita pelo índice cego, sem decifrar nada.
+// ── Esqueci a senha: link no e-mail ───────────────────────
+// Antes bastavam CPF + telefone para trocar a senha na hora — dois dados que
+// muita gente na empresa conhece, o que deixava qualquer um tomar a conta de
+// um motorista. Agora a senha só muda por um link que chega no e-mail do
+// cadastro, vale 30 minutos e serve uma vez.
+//
+// A resposta é sempre a mesma, exista o e-mail ou não: a tela não pode virar
+// um jeito de descobrir quem está cadastrado.
+const MINUTOS_LINK_SENHA = 30;
+const RESPOSTA_ESQUECI = {
+  mensagem: 'Se este e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. ' +
+            'Confira também a caixa de spam.',
+};
+
+/** Base dos links que vão por e-mail. Em produção só o APP_URL: montar pelo
+ *  cabeçalho Host deixaria quem forja o Host receber o link de outra pessoa. */
+function baseDoLink(req) {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '');
+  if (process.env.NODE_ENV === 'production') return null;
+  return `${req.protocol}://${req.get('host')}`;
+}
+
 router.post('/esqueci-senha', async (req, res) => {
   try {
-    const { cpf, telefone, senha_nova } = req.body;
-    if (!cpf || !telefone || !senha_nova) {
-      return res.status(400).json({ erro: 'Preencha CPF, telefone e nova senha.' });
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!email || !val.validarEmail(email)) {
+      return res.status(400).json({ erro: 'Informe um e-mail válido.' });
     }
-    if (!val.validarCPF(cpf))      return res.status(400).json({ erro: 'CPF inválido.' });
-    if (!val.validarTelefone(telefone)) return res.status(400).json({ erro: 'Telefone inválido.' });
+
+    const base = baseDoLink(req);
+    if (!base) {
+      console.error('esqueci-senha: APP_URL não definida em produção — o link não pode ser montado.');
+      return res.json(RESPOSTA_ESQUECI);
+    }
+
+    // O mesmo e-mail pode estar num usuário do escritório e num motorista:
+    // cada conta recebe o próprio link.
+    const contas = [
+      ...(await all(`SELECT id, nome, 'usuario' AS tipo FROM usuarios WHERE LOWER(email) = $1 AND ativo`, [email])),
+      ...(await all(`SELECT id, nome, 'motorista' AS tipo FROM motoristas WHERE LOWER(email) = $1 AND status <> 'inativo'`, [email])),
+    ];
+
+    for (const conta of contas) {
+      const token = seg.gerarToken(32);
+      await run(
+        `INSERT INTO senha_redefinicoes (dono_id, dono_tipo, token_hash, expira_em)
+         VALUES ($1, $2, $3, NOW() + ($4 || ' minutes')::interval)`,
+        [conta.id, conta.tipo, seg.hashToken(token), String(MINUTOS_LINK_SENHA)]
+      );
+      const link = `${base}/redefinir-senha?token=${encodeURIComponent(token)}`;
+      const msg = emailLib.emailRedefinirSenha({ nome: conta.nome, link, minutos: MINUTOS_LINK_SENHA });
+      try {
+        await emailLib.enviar({ para: email, ...msg });
+      } catch (e) {
+        console.error('esqueci-senha: falha ao enviar o e-mail:', e.message);
+      }
+      await auditar(req, 'senha_link_enviado', {
+        alvo_tipo: conta.tipo, alvo_id: conta.id, ator: { id: null, nome: conta.nome, perfil: conta.tipo },
+      });
+    }
+
+    res.json(RESPOSTA_ESQUECI);
+  } catch (e) {
+    res.status(500).json({ erro: erroInterno(req, e) });
+  }
+});
+
+// ── POST /api/auth/redefinir-senha — usa o link do e-mail ─
+router.post('/redefinir-senha', async (req, res) => {
+  try {
+    const { token, senha_nova } = req.body || {};
+    if (!token) return res.status(400).json({ erro: 'Link inválido. Peça um novo em "Esqueci minha senha".' });
     const forca = val.validarSenha(senha_nova);
     if (!forca.ok) return res.status(400).json({ erro: forca.erro });
 
-    const cpfLimpo = val.digitos(cpf);
-    const telLimpo = val.digitos(telefone);
-
-    const motorista = await one(
-      `SELECT id, telefone_hash, telefone, totp_ativo FROM motoristas
-        WHERE (cpf_hash = $1 OR cpf = $2) AND status <> 'inativo'`,
-      [seg.indice(cpfLimpo), cpfLimpo]
+    // Marca como usado na mesma instrução que confere: dois envios do mesmo
+    // link ao mesmo tempo não trocam a senha duas vezes.
+    const pedido = await one(
+      `UPDATE senha_redefinicoes SET usado_em = NOW()
+        WHERE token_hash = $1 AND usado_em IS NULL AND expira_em > NOW()
+        RETURNING dono_id, dono_tipo`,
+      [seg.hashToken(String(token))]
     );
-
-    const telConfere = motorista && (
-      motorista.telefone_hash
-        ? seg.comparaSegura(motorista.telefone_hash, seg.indice(telLimpo))
-        : val.digitos(motorista.telefone) === telLimpo
-    );
-    if (!telConfere) {
-      return res.status(404).json({ erro: 'CPF ou telefone não conferem com o cadastro. Confira com o administrador.' });
-    }
-    // Com 2FA ligado, CPF + telefone não bastam — são dados que muita gente na
-    // empresa conhece. Só o admin destrava.
-    if (motorista.totp_ativo) {
-      return res.status(409).json({ erro: 'Esta conta usa verificação em duas etapas. Peça a redefinição ao administrador.' });
+    if (!pedido) {
+      return res.status(400).json({ erro: 'Este link expirou ou já foi usado. Peça um novo em "Esqueci minha senha".' });
     }
 
+    const tabela = pedido.dono_tipo === 'motorista' ? 'motoristas' : 'usuarios';
+    // token_versao + 1 derruba as sessões abertas: quem esqueceu a senha pode
+    // estar justamente tentando tirar alguém da conta.
+    const dono = await one(
+      `UPDATE ${tabela} SET senha_hash = $1, token_versao = token_versao + 1,
+                            tentativas_falhas = 0, bloqueado_ate = NULL
+        WHERE id = $2 RETURNING nome`,
+      [await seg.hashSenha(senha_nova), pedido.dono_id]
+    );
+    // Os outros links pendentes da mesma conta deixam de valer.
     await run(
-      'UPDATE motoristas SET senha_hash = $1, token_versao = token_versao + 1, tentativas_falhas = 0, bloqueado_ate = NULL WHERE id = $2',
-      [await seg.hashSenha(senha_nova), motorista.id]
+      `UPDATE senha_redefinicoes SET usado_em = NOW()
+        WHERE dono_id = $1 AND dono_tipo = $2 AND usado_em IS NULL`,
+      [pedido.dono_id, pedido.dono_tipo]
     );
-    res.json({ mensagem: 'Senha redefinida com sucesso.' });
+    await run('DELETE FROM dispositivos_confiaveis WHERE dono_id = $1 AND dono_tipo = $2',
+      [pedido.dono_id, pedido.dono_tipo]);
+    await auditar(req, 'senha_redefinida_por_email', {
+      alvo_tipo: pedido.dono_tipo, alvo_id: pedido.dono_id,
+      ator: { id: null, nome: dono?.nome || null, perfil: pedido.dono_tipo },
+    });
+
+    res.json({ mensagem: 'Senha redefinida! Você já pode entrar com a nova senha.' });
   } catch (e) {
-    console.error('esqueci-senha error:', e.message);
-    res.status(500).json({ erro: 'Erro interno.' });
+    res.status(500).json({ erro: erroInterno(req, e) });
   }
 });
 

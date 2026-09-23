@@ -66,6 +66,28 @@ await passo('mostra erro do servidor e não derruba a página', async () => {
   if (!(await page.$('.login-card'))) throw new Error('a tela de login sumiu');
 });
 
+secao('Esqueci minha senha');
+await passo('pede o e-mail e responde sem dizer se ele existe', async () => {
+  await page.click('text=Esqueci minha senha');
+  await page.waitForSelector('#es-email', { timeout: 5000 });
+  await page.fill('#es-email', 'ninguem-com-este-email@local.test');
+  await page.locator('.login-card button', { hasText: 'Enviar link' }).click();
+  await page.waitForFunction(
+    () => document.querySelector('.alerta.ok')?.textContent?.includes('Se este e-mail estiver cadastrado'),
+    { timeout: 8000 }
+  );
+  await page.click('text=Voltar para o login');
+  await page.waitForSelector('#l-email', { timeout: 5000 });
+});
+await passo('link de redefinição inválido é recusado pelo servidor', async () => {
+  const r = await fetch(BASE + '/api/auth/redefinir-senha', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: 'token-que-nao-existe', senha_nova: 'Qualquer@2026x' }),
+  });
+  if (r.status !== 400) throw new Error('status = ' + r.status);
+});
+
 secao('Login correto');
 await passo('entra e guarda tl_token + tl_user', async () => {
   await page.fill('#l-senha', SENHA);
