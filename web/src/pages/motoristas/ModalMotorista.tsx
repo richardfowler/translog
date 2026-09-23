@@ -428,12 +428,15 @@ export function ModalMotorista({ aberto, id, aoFechar, aoSalvar }: ModalMotorist
             <CampoTexto
               id="mm-cnh"
               label="Número CNH"
-              maxLength={14}
+              maxLength={11}
               inputMode="numeric"
+              autoComplete="off"
               placeholder={cnh.placeholder}
               title={cnh.mascarado ? 'Deixe em branco para manter a CNH atual' : ''}
               value={cnh.valor}
-              onChange={(e) => cnh.definir(e.target.value)}
+              /* Só dígitos: a CNH tem 11 números. Filtrar aqui também apaga o que o
+                 navegador tentar colar no campo (o usuário salvo, por exemplo). */
+              onChange={(e) => cnh.definir(e.target.value.replace(/\D/g, ''))}
               erro={validarCampo(cnh.valor, 'cnh')}
             />
             <CampoSelect
@@ -495,6 +498,10 @@ export function ModalMotorista({ aberto, id, aoFechar, aoSalvar }: ModalMotorist
             id="mm-senha"
             label="Senha"
             type="password"
+            // Senha NOVA para o motorista. Sem isto o Chrome oferecia a senha
+            // salva de quem está logado e ainda enfiava o usuário salvo no
+            // campo de texto anterior — a CNH.
+            autoComplete="new-password"
             placeholder="Mínimo 8 caracteres"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}

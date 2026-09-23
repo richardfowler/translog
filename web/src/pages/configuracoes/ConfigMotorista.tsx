@@ -290,10 +290,11 @@ export function ConfigMotorista() {
           <CampoTexto
             id="cf-cnh"
             label="Número da CNH"
-            maxLength={14}
+            maxLength={11}
             inputMode="numeric"
+            autoComplete="off"
             value={cnh}
-            onChange={(e) => setCnh(e.target.value)}
+            onChange={(e) => setCnh(e.target.value.replace(/\D/g, ''))}
             erro={validarCampo(cnh, 'cnh')}
           />
           <CampoSelect
