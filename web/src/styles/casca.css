@@ -58,7 +58,7 @@
   transition: opacity var(--tr-rapida), transform var(--tr-rapida);
 }
 
-.sidebar-logo-link:hover { opacity: .85; }
+.sidebar-logo-link:hover { opacity: 1; }
 .sidebar-logo-link:active { transform: scale(.97); }
 .sidebar-logo-link:focus-visible { outline: 2px solid var(--brand-green-light); outline-offset: 2px; }
 
@@ -744,4 +744,73 @@
   border-width: 3px;
   border-color: var(--verde-dim);
   border-top-color: var(--verde-txt);
+}
+
+/* ── Menu sem barra de rolagem ─────────────────────────────────────────
+   Em telas mais baixas o menu rola, e a barra cinza aparecia colada nos
+   itens. A rolagem continua (roda do mouse, dedo, teclado); só a barra
+   some. */
+.menu {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.menu::-webkit-scrollbar { display: none; }
+
+/* A curva de cima da aba não tem onde se apoiar no primeiro item: acima dele
+   está o logo, encostado na topbar, e a curva pintava um recorte escuro ao
+   lado do logo. Ali a aba fica só com a curva de baixo. */
+.sidebar-aba.no-topo::before { content: none; }
+
+/* ── Tema escuro: a aba precisa se destacar ────────────────────────────
+   O fundo da página escura é quase a cor da sidebar; sem um reforço a aba
+   ativa virava um retângulo apagado. Ganha um brilho verde discreto na
+   borda esquerda e o texto no verde claro. */
+[data-theme='dark'] .sidebar-aba {
+  box-shadow: inset 3px 0 0 var(--brand-green-light), inset 0 0 22px -12px var(--brand-green-light);
+}
+[data-theme='dark'] .mi.ativo,
+[data-theme='dark'] .mi.ativo:hover { color: var(--brand-green-light); }
+
+/* ── Luz do logo ───────────────────────────────────────────────────────
+   Um brilho verde atrás do logo que respira devagar e segue o mouse
+   (Sidebar.tsx grava a posição em --luz-x/--luz-y). Ao passar o mouse ele
+   acende. Só cores da marca. */
+.sidebar-logo-link {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+
+.sidebar-logo-link::before {
+  content: '';
+  position: absolute;
+  inset: -14px -18px;
+  z-index: -1;
+  border-radius: 18px;
+  background: radial-gradient(
+    140px 70px at var(--luz-x, 30%) var(--luz-y, 50%),
+    rgba(16, 185, 129, .85),
+    rgba(16, 185, 129, .25) 45%,
+    transparent 72%
+  );
+  filter: blur(8px);
+  opacity: .6;
+  animation: luz-logo 3.2s ease-in-out infinite;
+  transition: opacity var(--tr-media);
+  pointer-events: none;
+}
+
+.sidebar-logo-link:hover::before,
+.sidebar-logo-link:focus-visible::before {
+  opacity: 1;
+  animation-duration: 1.6s;
+}
+
+@keyframes luz-logo {
+  0%, 100% { opacity: .25; transform: scale(.92); }
+  50%      { opacity: 1;   transform: scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-logo-link::before { animation: none; opacity: .6; }
 }

@@ -18,6 +18,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 interface Posicao {
   y: number;
   altura: number;
+  /** Primeiro item com o menu no topo: acima dele não há onde a curva apoiar. */
+  noTopo: boolean;
 }
 
 interface AbaAtivaProps {
@@ -49,7 +51,8 @@ export function AbaAtiva({ caminho }: AbaAtivaProps) {
       // visível do menu: sem aba, em vez de uma aba apontando para o logo.
       const centro = a.top + a.height / 2;
       if (a.height === 0 || centro < m.top || centro > m.bottom) return setPos(null);
-      setPos({ y: a.top - n.top, altura: a.height });
+      const primeiro = ativo === menu.querySelector('.mi') && menu.scrollTop < 4;
+      setPos({ y: a.top - n.top, altura: a.height, noTopo: primeiro });
     };
 
     medir();
@@ -79,7 +82,7 @@ export function AbaAtiva({ caminho }: AbaAtivaProps) {
   return (
     <motion.div
       ref={eu}
-      className="sidebar-aba"
+      className={`sidebar-aba${pos?.noTopo ? ' no-topo' : ''}`}
       aria-hidden="true"
       initial={false}
       animate={{ y: pos?.y ?? 0, height: pos?.altura ?? 44, opacity: pos ? 1 : 0 }}

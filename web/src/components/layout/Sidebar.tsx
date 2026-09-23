@@ -52,6 +52,16 @@ export function Sidebar({ aberto, aoFechar, aoAbrirTutorial }: SidebarProps) {
           <button
             type="button"
             className="sidebar-logo-link"
+            /* A luz atrás do logo segue o mouse (casca.css, "Luz do logo"). */
+            onMouseMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.style.setProperty('--luz-x', `${((e.clientX - r.left) / r.width) * 100}%`);
+              e.currentTarget.style.setProperty('--luz-y', `${((e.clientY - r.top) / r.height) * 100}%`);
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.removeProperty('--luz-x');
+              e.currentTarget.style.removeProperty('--luz-y');
+            }}
             onClick={() => {
               aoFechar();
               navigate('/');

@@ -57,6 +57,13 @@ export function AppLayout() {
     return () => clearTimeout(t);
   }, [usuario?.tutorial_visto]);
 
+  // Trocar de tela começa do topo. Sem isto a rolagem da tela anterior
+  // ficava: quem descia até o fim do Dashboard e abria Motoristas caía no
+  // meio da lista.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]);
+
   // Todo caminho válido está em NAVEGACAO; o que não está é a página de 404.
   const titulo = itemPorCaminho(pathname)?.titulo ?? 'Página não encontrada';
 
