@@ -364,7 +364,7 @@ router.get('/rotas/dashboard', autenticar, suporteMotorista, async (req, res) =>
 
 router.get('/rotas', autenticar, async (req, res) => {
   try {
-    const { status, page = 1, limit = 20, id_motorista } = req.query;
+    const { status, aceite, page = 1, limit = 20, id_motorista } = req.query;
     const offset = (parseInt(page)-1) * parseInt(limit);
     const params = [];
     const conds  = [];
@@ -377,6 +377,7 @@ router.get('/rotas', autenticar, async (req, res) => {
       conds.push(`r.id_motorista = $${params.length}`);
     }
     if (status) { params.push(status); conds.push(`r.status = $${params.length}`); }
+    if (aceite) { params.push(aceite); conds.push(`r.aceite = $${params.length}`); }
 
     const where = conds.length ? 'WHERE ' + conds.join(' AND ') : '';
     const countParams = [...params];
@@ -386,7 +387,8 @@ router.get('/rotas', autenticar, async (req, res) => {
     const dados = await all(
       `SELECT r.id, r.origem, r.destino, r.status, r.valor_frete::float,
               r.data_viagem::text, r.distancia_km::float, r.observacoes,
-              r.criado_em::text,
+              r.criado_em::text, r.regiao,
+              r.aceite, r.motivo_recusa, r.respondida_em::text,
               m.nome as motorista_nome,
               v.placa as veiculo_placa, v.modelo as veiculo_modelo
        FROM rotas r
@@ -412,11 +414,19 @@ router.post('/rotas', autenticar, suporteMotorista, async (req, res) => {
     const m = await one(`SELECT id FROM motoristas WHERE id = $1 AND status = 'aprovado'`, [id_motorista]);
     if (!m) return res.status(400).json({ erro: 'Motorista não encontrado ou não aprovado.' });
     const r = await one(
-      `INSERT INTO rotas (id_motorista, id_veiculo, data_viagem, origem, destino, regiao, distancia_km, valor_frete, observacoes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      `INSERT INTO rotas (id_motorista, id_veiculo, data_viagem, origem, destino, regiao, distancia_km, valor_frete, observacoes, aceite)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pendente')
        RETURNING *, valor_frete::float, data_viagem::text`,
       [id_motorista, id_veiculo||null, data_viagem, origem.trim(), destino.trim(),
        regiao||null, distancia_km||null, parseFloat(valor_frete)||0, observacoes||null]
+    );
+    // A rota só vale depois do aceite: o motorista precisa saber que tem uma
+    // esperando resposta.
+    await notif.avisarMotorista(
+      id_motorista, 'rota_atribuida',
+      `Nova rota para você: ${origem.trim()} → ${destino.trim()}`,
+      'Abra Minhas Rotas para aceitar ou recusar.',
+      'rotas'
     );
     res.status(201).json(r);
   } catch (e) {
@@ -428,12 +438,67 @@ router.patch('/rotas/:id/status', autenticar, suporteMotorista, async (req, res)
   try {
     const validos = ['agendada','em_transito','entregue','cancelada'];
     if (!validos.includes(req.body.status)) return res.status(400).json({ erro: 'Status inválido.' });
+    // Rota sem aceite não sai do lugar: iniciar uma viagem que o motorista
+    // não confirmou (ou recusou) seria escalar alguém que não vai.
+    if (req.body.status === 'em_transito') {
+      const atual = await one('SELECT aceite FROM rotas WHERE id = $1', [req.params.id]);
+      if (atual && atual.aceite !== 'aceita') {
+        return res.status(409).json({ erro: atual.aceite === 'recusada'
+          ? 'O motorista recusou esta rota. Atribua a outro motorista.'
+          : 'Aguardando o motorista aceitar a rota.' });
+      }
+    }
     const r = await one(
       `UPDATE rotas SET status=$1, atualizado_em=NOW() WHERE id=$2
        RETURNING *, valor_frete::float, data_viagem::text`,
       [req.body.status, req.params.id]
     );
     if (!r) return res.status(404).json({ erro: 'Rota não encontrada.' });
+    res.json(r);
+  } catch (e) {
+    res.status(500).json({ erro: erroInterno(req, e) });
+  }
+});
+
+// O motorista responde à rota atribuída a ele: aceita ou recusa com motivo.
+// Só a própria rota, só enquanto está pendente e ainda agendada.
+router.patch('/rotas/:id/resposta', autenticar, async (req, res) => {
+  try {
+    if (req.user.perfil !== 'motorista') {
+      return res.status(403).json({ erro: 'Só o motorista da rota pode responder.' });
+    }
+    const { resposta, motivo } = req.body || {};
+    if (!['aceita', 'recusada'].includes(resposta)) {
+      return res.status(400).json({ erro: 'Resposta inválida.' });
+    }
+    const motivoLimpo = String(motivo || '').trim().slice(0, 500);
+    if (resposta === 'recusada' && !motivoLimpo) {
+      return res.status(400).json({ erro: 'Diga o motivo da recusa.' });
+    }
+    const r = await one(
+      `UPDATE rotas SET aceite = $1, motivo_recusa = $2, respondida_em = NOW(), atualizado_em = NOW()
+        WHERE id = $3 AND id_motorista = $4 AND aceite = 'pendente' AND status = 'agendada'
+        RETURNING id, origem, destino, aceite, motivo_recusa, respondida_em::text`,
+      [resposta, resposta === 'recusada' ? motivoLimpo : null, req.params.id, req.user.id]
+    );
+    if (!r) return res.status(409).json({ erro: 'Esta rota não está mais aguardando resposta.' });
+
+    const equipe = await all(
+      `SELECT id FROM usuarios WHERE ativo = true AND perfil = ANY($1::text[])`,
+      [['admin', 'colaborador', 'operador']]
+    );
+    for (const u of equipe) {
+      await notif.avisar({
+        dono_id: u.id, dono_tipo: 'usuario',
+        tipo: resposta === 'aceita' ? 'rota_aceita' : 'rota_recusada',
+        titulo: `${req.user.nome || 'Motorista'} ${resposta === 'aceita' ? 'aceitou' : 'recusou'} a rota ${r.origem} → ${r.destino}`,
+        mensagem: resposta === 'recusada' ? `Motivo: ${motivoLimpo}` : null,
+        secao: 'rotas',
+      });
+    }
+    await auditar(req, resposta === 'aceita' ? 'rota_aceita' : 'rota_recusada', {
+      alvo_tipo: 'rota', alvo_id: r.id, detalhe: motivoLimpo || null,
+    });
     res.json(r);
   } catch (e) {
     res.status(500).json({ erro: erroInterno(req, e) });
@@ -633,7 +698,8 @@ router.get('/hubs-first', autenticar, async (req, res) => {
 router.get('/frete-first', autenticar, async (req, res) => {
   try {
     let tabela = String(req.query.tabela || '').toLowerCase();
-    if (!frete.TABELAS.includes(tabela)) {
+    // O motorista vê só a tabela da região dele, peça a que pedir.
+    if (req.user.perfil === 'motorista' || !frete.TABELAS.includes(tabela)) {
       let uf = null;
       if (req.user.perfil === 'motorista') {
         const m = await one(

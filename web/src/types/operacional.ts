@@ -22,6 +22,9 @@ export interface Veiculo {
 
 export type StatusRota = 'agendada' | 'em_transito' | 'entregue' | 'cancelada';
 
+/** Resposta do motorista à rota atribuída. */
+export type AceiteRota = 'pendente' | 'aceita' | 'recusada';
+
 export interface Rota {
   id: string;
   id_motorista: string;
@@ -34,8 +37,12 @@ export interface Rota {
   status: StatusRota;
   valor_frete: number;
   observacoes: string | null;
+  aceite: AceiteRota;
+  motivo_recusa: string | null;
+  respondida_em: string | null;
   motorista_nome?: string | null;
   veiculo_placa?: string | null;
+  veiculo_modelo?: string | null;
 }
 
 // ── Feedbacks ──────────────────────────────────────────────────────────────

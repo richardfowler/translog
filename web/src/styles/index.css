@@ -47,3 +47,8 @@
       claro de sempre. Vem depois de tudo porque precisa vencer inclusive as
       cores fixas que o legado escreveu na mão. */
 @import "./tema-escuro.css";
+
+/* 7. controles.css — caixas de marcação com a mesma cara em todo o app. Só
+      usa tokens, então vale para os dois temas; vem por último para vencer
+      as versões locais (login, aceite, confirmação). */
+@import "./controles.css";

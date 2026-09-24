@@ -112,57 +112,41 @@ await passo('dúvida enviada vira feedback com o prefixo ❓ DÚVIDA', async () 
 // ── Política de Valores ────────────────────────────────────────────────────
 secao('Política de Valores');
 await page.goto(BASE + '/politica-valores', { waitUntil: 'networkidle' });
-await page.waitForSelector('.cards .card', { timeout: ESPERA_RELOAD });
+await page.waitForSelector('.pol-capa', { timeout: ESPERA_RELOAD });
 
-await passo('a política do CD do motorista vem destacada e fora da lista', async () => {
-  await page.waitForSelector('.badge.aprovado', { timeout: 10000 });
-  const destaque = await page.textContent('.card:has(.badge.aprovado) .card-nome');
-  if (!destaque.includes('Interior de São Paulo')) throw new Error('destaque: ' + destaque);
-  // A destacada não se repete na lista de baixo.
-  const nomes = await page.$$eval('.cards .card .card-nome', e => e.map(x => x.textContent.trim()));
-  if (nomes.some(n => n.includes('Interior de São Paulo'))) throw new Error('repetiu na lista');
-  if (nomes.length !== 5) throw new Error('demais políticas: ' + nomes.length);
+await passo('o motorista vê só a política da operação dele, sem lista das outras', async () => {
+  const txt = await page.textContent('.sec');
+  if (!txt.includes('Interior de São Paulo')) throw new Error('não abriu a política do CD dele');
+  if (await page.$('.card-clicavel')) throw new Error('mostrou a lista das outras políticas');
 });
 
-await passo('abrir a do interior de SP traz a tabela da operação, não número fixo', async () => {
-  await page.locator('.card', { hasText: 'Interior de São Paulo' }).first().click();
-  await page.waitForSelector('.pol-capa', { timeout: 10000 });
-
-  // Os valores vêm da operação cadastrada — os mesmos que o financeiro usa.
+await passo('a tabela da operação vem do cadastro, não de número fixo', async () => {
   const daApi = (await api('/api/operacoes')).dados
     .filter(o => ['Last - São Carlos', 'Last - Franca', 'Last - Ribeirão Preto', 'Last - Cravinhos'].includes(o.nome))
     .flatMap(o => o.valores || []);
   const naTela = await page.$$eval('.tabela-frete tbody tr td:first-child', e => e.map(x => x.textContent.trim()));
-  for (const v of daApi) {
+  // O motorista só recebe a operação dele: nenhum perfil de outro CD na tela.
+  const doCd = daApi.filter(v => v.id_operacao === opRibeirao.id);
+  for (const v of doCd) {
     if (!naTela.includes(v.perfil_veiculo)) throw new Error(`perfil ${v.perfil_veiculo} não apareceu`);
   }
 });
 
-await passo('a política do interior de SP é a única com o guia de EPIs', async () => {
+await passo('a política do interior de SP traz o guia de EPIs', async () => {
   const txt = await page.textContent('.sec');
   if (!txt.includes('EPIs obrigatórios')) throw new Error('faltou o guia de EPIs');
   if (!txt.includes('90%')) throw new Error('faltou a meta de visitação');
   if (!txt.includes('não faz pagamento sem vínculo na ANTT')) throw new Error('faltou o aviso da ANTT');
 });
 
-await passo('voltar devolve à lista', async () => {
-  await page.locator('button', { hasText: 'Voltar' }).click();
-  await page.waitForSelector('.cards .card', { timeout: 5000 });
-  if (await page.$('.pol-capa')) throw new Error('continuou no detalhe');
-});
-
-await passo('a do First não oferece diária e abre a tabela de frete', async () => {
-  await page.locator('.card', { hasText: 'First · Coletas' }).click();
-  await page.waitForSelector('.pol-conta', { timeout: 10000 });
-  const txt = await page.textContent('.sec');
-  if (txt.includes('Ganho fixo mensal')) throw new Error('ofereceu fixo mensal no First');
-  if (!txt.includes('faixa de KM rodado')) throw new Error('não explicou a faixa de KM');
-
-  await page.locator('button', { hasText: 'Tabela · demais regiões' }).click();
-  await page.waitForSelector('.modal .tabela-frete tbody tr', { timeout: 10000 });
-  const linhas = await page.$$eval('.modal .tabela-frete tbody tr', e => e.length);
-  if (linhas === 0) throw new Error('tabela de frete vazia');
-  await page.click('.modal .btn-x');
+await passo('a API de operações devolve ao motorista só a operação dele', async () => {
+  const tokenMot = await page.evaluate(() => localStorage.getItem('tl_token') || sessionStorage.getItem('tl_token'));
+  if (!tokenMot) return; // sessão por cookie: a checagem de tela acima já cobre
+  const r = await fetch(BASE + '/api/operacoes', { headers: { Authorization: 'Bearer ' + tokenMot } });
+  const lista = await r.json();
+  if (!Array.isArray(lista) || lista.length !== 1 || lista[0].id !== opRibeirao.id) {
+    throw new Error('operações devolvidas: ' + JSON.stringify((lista || []).map?.(o => o.nome)));
+  }
 });
 
 // ── Sobre a Empresa ────────────────────────────────────────────────────────

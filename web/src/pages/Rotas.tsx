@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { CampoArea, CampoSelect, CampoTexto } from '@/components/ui/Campo';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Modal } from '@/components/ui/Modal';
+import { MotivoRecusa } from '@/components/ui/MotivoRecusa';
 import { Paginacao } from '@/components/ui/Paginacao';
 import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,7 +12,7 @@ import { useToast } from '@/contexts/ToastContext';
 import * as motoristasApi from '@/services/motoristas';
 import * as operacionalApi from '@/services/operacional';
 import type { Motorista } from '@/types/motorista';
-import type { Rota, StatusRota, Veiculo } from '@/types/operacional';
+import type { AceiteRota, Rota, StatusRota, Veiculo } from '@/types/operacional';
 import { fData } from '@/utils/formato';
 import { moeda } from '@/utils/mascaras';
 import { lStatus } from '@/utils/rotulos';
@@ -30,12 +32,29 @@ import { Icone } from '@/components/layout/Icone';
 
 const LIMITE = 15;
 
+// O filtro "aguardando resposta" é de aceite, não de status: a aba carrega
+// o prefixo para o carregar() saber qual parâmetro mandar.
 const ABAS: Array<{ valor: string; rotulo: string }> = [
   { valor: '', rotulo: 'Todas' },
+  { valor: 'aceite:pendente', rotulo: 'Aguardando resposta' },
   { valor: 'agendada', rotulo: 'Agendadas' },
   { valor: 'em_transito', rotulo: 'Em Trânsito' },
   { valor: 'entregue', rotulo: 'Entregues' },
+  { valor: 'aceite:recusada', rotulo: 'Recusadas' },
 ];
+
+const ROTULO_ACEITE: Record<AceiteRota, string> = {
+  pendente: 'Aguardando resposta',
+  aceita: 'Aceita',
+  recusada: 'Recusada',
+};
+
+// Reaproveita as cores de badge que já existem.
+const COR_ACEITE: Record<AceiteRota, string> = {
+  pendente: 'pendente',
+  aceita: 'aprovado',
+  recusada: 'reprovado',
+};
 
 export function Rotas() {
   const toast = useToast();
@@ -47,20 +66,27 @@ export function Rotas() {
   const [total, setTotal] = useState(0);
   const [erro, setErro] = useState('');
   const [modalAberto, setModalAberto] = useState(false);
+  const [recusando, setRecusando] = useState<Rota | null>(null);
 
-  // Quem move o status da rota. Mesma checagem do `acoesRota()` do app.js.
-  const podeMover = usuario ? ['admin', 'operador'].includes(usuario.perfil) : false;
-  // O botão "+ Nova" era .admin-only: o motorista vê a lista, mas não cria.
-  const podeCriar = usuario?.perfil !== 'motorista';
+  const ehMotorista = usuario?.perfil === 'motorista';
+  // Quem move o status da rota: toda a equipe interna.
+  const podeMover = !!usuario && !ehMotorista;
+  // O motorista vê as rotas dele e responde; não cria.
+  const podeCriar = !!usuario && !ehMotorista;
 
   const carregar = useCallback(async () => {
     setLista(null);
     setErro('');
     try {
+      const filtroQuery = filtro.startsWith('aceite:')
+        ? { aceite: filtro.slice('aceite:'.length) }
+        : filtro
+          ? { status: filtro }
+          : {};
       const r = await operacionalApi.listarRotas({
         page: pagina,
         limit: LIMITE,
-        ...(filtro ? { status: filtro } : {}),
+        ...filtroQuery,
       });
       setLista(r.dados);
       setTotal(r.total);
@@ -84,14 +110,27 @@ export function Rotas() {
     }
   }
 
+  async function responder(r: Rota, resposta: 'aceita' | 'recusada', motivo?: string) {
+    try {
+      await operacionalApi.responderRota(r.id, resposta, motivo);
+      toast('ok', resposta === 'aceita' ? 'Rota aceita!' : 'Rota recusada. O escritório foi avisado.');
+      void carregar();
+    } catch (e) {
+      toast('erro', e instanceof Error ? e.message : 'Não consegui enviar a resposta.');
+    }
+  }
+
   return (
     <section className="sec ativa">
       <div className="sec-header">
-        <h2 className="titulo">Rotas</h2>
+        <h2 className="titulo">{ehMotorista ? 'Minhas Rotas' : 'Rotas'}</h2>
         {podeCriar && (
-          <button type="button" className="btn primario sm" onClick={() => setModalAberto(true)}>
-            + Nova
-          </button>
+          <div className="linha-botoes">
+            <BotaoExportar abas={['rotas']} nomeArquivo="rotas" className="btn ghost sm" />
+            <button type="button" className="btn primario sm" onClick={() => setModalAberto(true)}>
+              + Nova
+            </button>
+          </div>
         )}
       </div>
 
@@ -110,7 +149,7 @@ export function Rotas() {
         ) : lista === null ? (
           <Carregando />
         ) : lista.length === 0 ? (
-          <Vazio icone="map">Nenhuma rota.</Vazio>
+          <Vazio icone="map">{ehMotorista ? 'Nenhuma rota atribuída a você.' : 'Nenhuma rota.'}</Vazio>
         ) : (
           lista.map((r) => (
             <div className={`card ${r.status}`} key={r.id}>
@@ -119,9 +158,16 @@ export function Rotas() {
                   <div className="card-nome">
                     <Icone nome="map-pin" tamanho={14} /> {r.origem} → {r.destino}
                   </div>
-                  <div className="card-sub"><Icone nome="users" tamanho={13} /> {r.motorista_nome || '–'}</div>
+                  {!ehMotorista && (
+                    <div className="card-sub"><Icone nome="users" tamanho={13} /> {r.motorista_nome || '–'}</div>
+                  )}
                 </div>
-                <Badge status={r.status}>{lStatus(r.status)}</Badge>
+                <div className="rota-selos">
+                  {r.aceite !== 'aceita' && (
+                    <Badge status={COR_ACEITE[r.aceite]}>{ROTULO_ACEITE[r.aceite]}</Badge>
+                  )}
+                  <Badge status={r.status}>{lStatus(r.status)}</Badge>
+                </div>
               </div>
 
               <div className="card-meta">
@@ -129,9 +175,52 @@ export function Rotas() {
                 <Tag cor="lima"><Icone nome="banknote" tamanho={12} /> {moeda(r.valor_frete)}</Tag>
                 {r.veiculo_placa && <Tag><Icone nome="truck" tamanho={12} /> {r.veiculo_placa}</Tag>}
                 {r.distancia_km && <Tag><Icone nome="scale" tamanho={12} /> {r.distancia_km}km</Tag>}
+                {r.regiao && <Tag><Icone nome="map" tamanho={12} /> {r.regiao}</Tag>}
               </div>
 
-              {podeMover && r.status === 'agendada' && (
+              {r.observacoes && <p className="rota-obs">{r.observacoes}</p>}
+
+              {r.aceite === 'recusada' && r.motivo_recusa && (
+                <div className="alerta erro rota-recusa">
+                  <strong>Motivo da recusa:</strong> {r.motivo_recusa}
+                </div>
+              )}
+
+              {ehMotorista && r.aceite === 'pendente' && r.status === 'agendada' && (
+                <div className="card-acoes">
+                  <button
+                    type="button"
+                    className="btn sm btn-aprovar"
+                    onClick={() => void responder(r, 'aceita')}
+                  >
+                    <Icone nome="check" tamanho={15} /> Aceitar rota
+                  </button>
+                  <button
+                    type="button"
+                    className="btn sm vermelho"
+                    onClick={() => setRecusando(r)}
+                  >
+                    <Icone nome="x" tamanho={15} /> Recusar
+                  </button>
+                </div>
+              )}
+
+              {podeMover && r.status === 'agendada' && r.aceite !== 'aceita' && (
+                <div className="card-acoes">
+                  {r.aceite === 'pendente' && (
+                    <span className="texto-secundario texto-menor">Aguardando o motorista aceitar.</span>
+                  )}
+                  <button
+                    type="button"
+                    className="btn sm vermelho"
+                    onClick={() => void mudar(r.id, 'cancelada')}
+                  >
+                    <Icone nome="x" tamanho={15} /> {r.aceite === 'recusada' ? 'Encerrar rota' : 'Cancelar'}
+                  </button>
+                </div>
+              )}
+
+              {podeMover && r.status === 'agendada' && r.aceite === 'aceita' && (
                 <div className="card-acoes">
                   <button
                     type="button"
@@ -168,11 +257,27 @@ export function Rotas() {
 
       <Paginacao atual={pagina} totalPaginas={Math.ceil(total / LIMITE)} aoTrocar={setPagina} />
 
+      <MotivoRecusa
+        aberto={recusando !== null}
+        titulo="Recusar rota"
+        sub={recusando ? `${recusando.origem} → ${recusando.destino} · ${fData(recusando.data_viagem)}` : undefined}
+        rotulo="Por que você não pode fazer esta rota?"
+        placeholder="Ex.: veículo em manutenção nesse dia"
+        textoOk="Recusar rota"
+        mensagemMinimo="Escreva o motivo — o escritório precisa saber para reorganizar a escala."
+        aoFechar={() => setRecusando(null)}
+        aoConfirmar={(motivo) => {
+          const r = recusando;
+          setRecusando(null);
+          if (r) void responder(r, 'recusada', motivo);
+        }}
+      />
+
       <ModalRota
         aberto={modalAberto}
         aoFechar={() => setModalAberto(false)}
         aoSalvar={() => {
-          toast('ok', 'Rota criada!');
+          toast('ok', 'Rota atribuída! O motorista foi avisado para aceitar ou recusar.');
           setPagina(1);
           void carregar();
         }}
@@ -392,7 +497,7 @@ function ModalRota({
           onClick={() => void salvar()}
           disabled={salvando}
         >
-          {salvando ? 'Criando…' : 'Criar Rota'}
+          {salvando ? 'Atribuindo…' : 'Atribuir rota'}
         </button>
       </div>
     </Modal>

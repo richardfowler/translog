@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { MateriaisPublicados } from '@/components/MateriaisPublicados';
 import { Icone } from '@/components/layout/Icone';
-import { Badge, Carregando } from '@/components/ui/Estado';
+import { Carregando } from '@/components/ui/Estado';
 import { useAuth } from '@/contexts/AuthContext';
 import { useParalaxeDecorativa } from '@/hooks/useAnimacaoScroll';
 import * as operacoesApi from '@/services/operacoes';
@@ -22,8 +22,10 @@ import { POLITICAS, politicaDaOperacao, type Politica } from './politicas';
 /**
  * Política de Valores — duas telas na mesma rota.
  *
- * Passo 1: escolher a política. O motorista abre e já vê a DELE em destaque,
- * separada das outras; quem é do escritório vê só a lista.
+ * O motorista vê só a política da operação em que está cadastrado. O escritório
+ * escolhe na lista.
+ *
+ * Passo 1: escolher a política (escritório).
  * Passo 2: a política escolhida, montada dos blocos compartilhados.
  *
  * A troca entre os dois passos era um `trocarTelaHorizontal()` com GSAP
@@ -39,23 +41,53 @@ export function PoliticaValores() {
 
   const [aberta, setAberta] = useState<string | null>(null);
   const [minha, setMinha] = useState<string | null>(null);
+  const [tabelaMinha, setTabelaMinha] = useState<'geral' | 'mg' | null>(null);
+  const [carregandoMinha, setCarregandoMinha] = useState(ehMotorista);
 
-  // Qual política é a do motorista sai do CD/operação dele.
+  // Qual política é a do motorista sai do CD/operação dele. O motorista vê
+  // SÓ a política da operação em que está cadastrado — as outras não são
+  // assunto dele (e a API também não devolve os valores delas).
   useEffect(() => {
     if (!ehMotorista) return;
     let vivo = true;
     operacoesApi
       .minha()
       .then((op) => {
-        if (vivo) setMinha(politicaDaOperacao(op?.nome, op?.tipo));
+        if (!vivo) return;
+        const chave = politicaDaOperacao(op?.nome, op?.tipo);
+        setMinha(chave);
+        setTabelaMinha(op?.tabela_frete ?? null);
       })
       .catch(() => {
-        /* sem operação vinculada a tela segue como a de quem consulta */
-      });
+        /* sem operação vinculada: cai no aviso abaixo */
+      })
+      .finally(() => vivo && setCarregandoMinha(false));
     return () => {
       vivo = false;
     };
   }, [ehMotorista, usuario?.id]);
+
+  if (ehMotorista) {
+    return (
+      <section className="sec ativa secao-decorada" ref={secao}>
+        <div className="decor-blob decor-blob-a" />
+        <div className="decor-blob decor-blob-b" />
+        <h2 className="titulo">
+          <Icone nome="file-text" /> Política de Valores
+        </h2>
+        {carregandoMinha ? (
+          <Carregando />
+        ) : minha ? (
+          <DetalhePolitica chave={minha} tabelaFixa={tabelaMinha} />
+        ) : (
+          <div className="alerta aviso">
+            Você ainda não está vinculado a uma operação. Assim que o escritório cadastrar a sua
+            operação, a política de valores dela aparece aqui.
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="sec ativa secao-decorada" ref={secao}>
@@ -69,23 +101,13 @@ export function PoliticaValores() {
       {aberta === null ? (
         <div className="troca-tela">
           <p className="texto-secundario margem-baixo-media">
-            {minha
-              ? 'Esta é a política da sua operação. As demais ficam listadas abaixo, para consulta.'
-              : 'Escolha a operação para ver a política de valores completa.'}
+            Escolha a operação para ver a política de valores completa.
           </p>
 
-          {minha && (
-            <div className="margem-baixo-grande">
-              <CartaoPolitica chave={minha} destaque aoAbrir={setAberta} />
-            </div>
-          )}
-
           <div className="cards">
-            {Object.keys(POLITICAS)
-              .filter((k) => k !== minha)
-              .map((k) => (
-                <CartaoPolitica key={k} chave={k} aoAbrir={setAberta} />
-              ))}
+            {Object.keys(POLITICAS).map((k) => (
+              <CartaoPolitica key={k} chave={k} aoAbrir={setAberta} />
+            ))}
           </div>
         </div>
       ) : (
@@ -106,11 +128,9 @@ export function PoliticaValores() {
 
 function CartaoPolitica({
   chave,
-  destaque,
   aoAbrir,
 }: {
   chave: string;
-  destaque?: boolean;
   aoAbrir: (chave: string) => void;
 }) {
   const p = POLITICAS[chave];
@@ -118,7 +138,7 @@ function CartaoPolitica({
 
   return (
     <div
-      className={`card card-clicavel${destaque ? ' bloco-destacado' : ''}`}
+      className="card card-clicavel"
       role="button"
       tabIndex={0}
       onClick={() => aoAbrir(chave)}
@@ -136,16 +156,16 @@ function CartaoPolitica({
           </div>
           <div className="card-sub">{p.sub}</div>
         </div>
-        {destaque ? <Badge status="aprovado">Sua operação</Badge> : <span className="card-chev">›</span>}
+        <span className="card-chev">›</span>
       </div>
     </div>
   );
 }
 
-function DetalhePolitica({ chave }: { chave: string }) {
+function DetalhePolitica({ chave, tabelaFixa }: { chave: string; tabelaFixa?: 'geral' | 'mg' | null }) {
   const p = POLITICAS[chave];
   if (!p) return null;
-  return p.tipo === 'first' ? <PoliticaFirst p={p} /> : <PoliticaLast p={p} />;
+  return p.tipo === 'first' ? <PoliticaFirst p={p} tabelaFixa={tabelaFixa} /> : <PoliticaLast p={p} />;
 }
 
 // ── Last: fixo mensal + diária, por CD ─────────────────────────────────────
@@ -233,7 +253,7 @@ function PoliticaLast({ p }: { p: Politica }) {
 
 // ── First: sem diária, o valor sai da tabela de frete ──────────────────────
 
-function PoliticaFirst({ p }: { p: Politica }) {
+function PoliticaFirst({ p, tabelaFixa }: { p: Politica; tabelaFixa?: 'geral' | 'mg' | null }) {
   const [tabela, setTabela] = useState<'geral' | 'mg' | null>(null);
 
   return (
@@ -287,12 +307,21 @@ function PoliticaFirst({ p }: { p: Politica }) {
         </div>
 
         <div className="linha-botoes margem-topo-media">
-          <button type="button" className="btn primario sm" onClick={() => setTabela('geral')}>
-            <Icone nome="table-2" tamanho={15} /> Tabela · demais regiões
-          </button>
-          <button type="button" className="btn outline sm" onClick={() => setTabela('mg')}>
-            <Icone nome="table-2" tamanho={15} /> Tabela · Minas Gerais
-          </button>
+          {tabelaFixa !== undefined ? (
+            // Motorista: só a tabela da região do hub dele.
+            <button type="button" className="btn primario sm" onClick={() => setTabela(tabelaFixa ?? 'geral')}>
+              <Icone nome="table-2" tamanho={15} /> Ver a tabela da sua região
+            </button>
+          ) : (
+            <>
+              <button type="button" className="btn primario sm" onClick={() => setTabela('geral')}>
+                <Icone nome="table-2" tamanho={15} /> Tabela · demais regiões
+              </button>
+              <button type="button" className="btn outline sm" onClick={() => setTabela('mg')}>
+                <Icone nome="table-2" tamanho={15} /> Tabela · Minas Gerais
+              </button>
+            </>
+          )}
         </div>
       </div>
 

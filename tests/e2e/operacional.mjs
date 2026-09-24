@@ -2,7 +2,7 @@
  * Veículos, Rotas, Feedbacks e Ocorrências.
  * Backend e PostgreSQL reais; os dados de teste são criados e limpos aqui.
  */
-import { abrirNavegador, BASE, conferirErros, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao } from './_lib.mjs';
+import { abrirNavegador, BASE, conferirErros, consultar, encerrar, entrar, ESPERA_RELOAD, limparMotoristasDeTeste, passo, secao, sql } from './_lib.mjs';
 import { ADMIN, prepararUsuarios } from './_seed.mjs';
 
 const { token } = await prepararUsuarios();
@@ -82,7 +82,7 @@ await page.waitForSelector('.tabs .tab', { timeout: ESPERA_RELOAD });
 
 await passo('abas na ordem original', async () => {
   const abas = await page.$$eval('.tabs .tab', e => e.map(x => x.textContent.trim()));
-  const esperado = ['Todas', 'Agendadas', 'Em Trânsito', 'Entregues'];
+  const esperado = ['Todas', 'Aguardando resposta', 'Agendadas', 'Em Trânsito', 'Entregues', 'Recusadas'];
   if (JSON.stringify(abas) !== JSON.stringify(esperado)) throw new Error(JSON.stringify(abas));
 });
 
@@ -118,15 +118,31 @@ await passo('cria a rota com os campos preenchidos', async () => {
   );
 });
 
+await passo('rota nova fica aguardando o motorista e não pode ser iniciada', async () => {
+  const selos = await page.$$eval('.cards .card:first-child .badge', e => e.map(x => x.textContent.trim()));
+  if (!selos.includes('Aguardando resposta')) throw new Error('selos: ' + JSON.stringify(selos));
+  if (await page.$('.cards .card:first-child .btn.primario.sm')) throw new Error('ofereceu Iniciar sem aceite');
+  const id = consultar("SELECT id FROM rotas WHERE origem = 'Teste Origem' ORDER BY criado_em DESC LIMIT 1");
+  const r = await api(`/api/rotas/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'em_transito' }) });
+  if (r.status !== 409) throw new Error('servidor deixou iniciar sem aceite: ' + r.status);
+});
+
+await passo('o motorista aceita a rota', async () => {
+  // O aceite é do motorista; aqui o teste faz o papel dele direto no banco.
+  sql("UPDATE rotas SET aceite = 'aceita', respondida_em = NOW() WHERE origem = 'Teste Origem'");
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('.cards .card .btn.primario.sm', { timeout: 10000 });
+});
+
 await passo('fluxo de status: agendada → em trânsito → entregue', async () => {
   await page.click('.cards .card .btn.primario.sm');
   await page.waitForFunction(
-    () => document.querySelector('.cards .card .badge')?.textContent === 'Em Trânsito',
+    () => [...document.querySelectorAll('.cards .card:first-child .badge')].some(b => b.textContent === 'Em Trânsito'),
     { timeout: 10000 }
   );
   await page.click('.cards .card .btn-aprovar');
   await page.waitForFunction(
-    () => document.querySelector('.cards .card .badge')?.textContent === 'Entregue',
+    () => [...document.querySelectorAll('.cards .card:first-child .badge')].some(b => b.textContent === 'Entregue'),
     { timeout: 10000 }
   );
 });

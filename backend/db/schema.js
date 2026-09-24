@@ -1426,6 +1426,18 @@ async function initSchema() {
     await client.query(`CREATE INDEX IF NOT EXISTS idx_anexos_fech ON fechamento_anexos(id_fechamento)`);
 
     // ══════════════════════════════════════════════════════
+    //  ACEITE DE ROTA PELO MOTORISTA
+    // ══════════════════════════════════════════════════════
+    // Rota atribuída não é rota confirmada: o motorista aceita ou recusa no
+    // sistema, e a recusa vem com motivo. Rotas que já existiam antes desta
+    // coluna nasceram "aceitas" — ninguém vai pedir aceite retroativo.
+    await client.query(`ALTER TABLE rotas ADD COLUMN IF NOT EXISTS aceite TEXT NOT NULL DEFAULT 'aceita'`);
+    await client.query(`ALTER TABLE rotas DROP CONSTRAINT IF EXISTS rotas_aceite_check`);
+    await client.query(`ALTER TABLE rotas ADD CONSTRAINT rotas_aceite_check CHECK(aceite IN ('pendente','aceita','recusada'))`);
+    await client.query(`ALTER TABLE rotas ADD COLUMN IF NOT EXISTS motivo_recusa TEXT`);
+    await client.query(`ALTER TABLE rotas ADD COLUMN IF NOT EXISTS respondida_em TIMESTAMPTZ`);
+
+    // ══════════════════════════════════════════════════════
     //  INDIQUE E GANHE
     // ══════════════════════════════════════════════════════
     // O programa já existia na prática: um motorista trazia outro e recebia

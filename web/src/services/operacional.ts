@@ -31,6 +31,10 @@ export const criarRota = (corpo: Record<string, unknown>) => post<Rota>('/rotas'
 export const mudarStatusRota = (id: string, status: string) =>
   patch<Rota>(`/rotas/${id}/status`, { status });
 
+/** O motorista aceita ou recusa (com motivo) a rota atribuída a ele. */
+export const responderRota = (id: string, resposta: 'aceita' | 'recusada', motivo?: string) =>
+  patch<Rota>(`/rotas/${id}/resposta`, { resposta, motivo });
+
 // ── Feedbacks ──────────────────────────────────────────────────────────────
 
 export const listarFeedbacks = (p?: ParametrosQuery) =>

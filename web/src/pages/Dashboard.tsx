@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { AcaoRapida } from '@/components/dashboard/AcaoRapida';
 import { CartaoMetrica } from '@/components/dashboard/CartaoMetrica';
 import { FaixaMarca } from '@/components/dashboard/FaixaMarca';
@@ -195,6 +196,23 @@ function DashboardEscritorio() {
           carregando={carregando}
           aoClicar={() => irParaMotoristas('pendente')}
         />
+      </div>
+
+      {/* Tudo o que importa da operação numa planilha só. O servidor corta
+          as abas de dinheiro para quem não tem acesso ao Financeiro. */}
+      <div className="faixa-exportar">
+        <span className="faixa-exportar-ic" aria-hidden="true">
+          <Icone nome="file-spreadsheet" tamanho={20} />
+        </span>
+        <span className="faixa-exportar-txt">
+          <strong>Relatório da operação em Excel</strong>
+          <span>
+            Motoristas, veículos, rotas e operações
+            {pode('financeiro') ? ', além de financeiro, fechamentos e descontos' : ''} — um arquivo,
+            uma aba para cada.
+          </span>
+        </span>
+        <BotaoExportar className="btn primario sm" rotulo="Exportar tudo" nomeArquivo="translog_operacao" />
       </div>
 
       <FaixaDeDias />

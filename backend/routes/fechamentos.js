@@ -39,10 +39,21 @@ function mesAtual() {
 // GET /api/operacoes — lista operações ativas com a tabela de valores (todos autenticados)
 router.get('/operacoes', autenticar, async (req, res) => {
   try {
-    const somenteAtivas = !['admin', 'operador'].includes(req.user.perfil);
-    const operacoes = await all(
-      `SELECT * FROM operacoes ${somenteAtivas ? 'WHERE ativo = true' : ''} ORDER BY nome`
-    );
+    // O motorista só enxerga a operação em que está cadastrado — valores de
+    // outras operações não são assunto dele. Sem operação, lista vazia.
+    let operacoes;
+    if (req.user.perfil === 'motorista') {
+      operacoes = await all(
+        `SELECT o.* FROM operacoes o JOIN motoristas m ON m.id_operacao = o.id
+          WHERE m.id = $1 AND o.ativo = true`,
+        [req.user.id]
+      );
+    } else {
+      const somenteAtivas = !['admin', 'operador', 'colaborador'].includes(req.user.perfil);
+      operacoes = await all(
+        `SELECT * FROM operacoes ${somenteAtivas ? 'WHERE ativo = true' : ''} ORDER BY nome`
+      );
+    }
     let hubs = null;
     for (const op of operacoes) {
       op.valores = await all(

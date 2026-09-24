@@ -1,0 +1,67 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Caixas de marcação — uma aparência só, no sistema inteiro.
+
+   O desenho do tique (`--tique`) existia só dentro de `.login-painel`. Fora
+   do login, a caixa marcada virava um quadrado verde liso, e a desmarcada
+   tinha borda em `--border` — clara demais sobre o fundo do modal, e quase
+   da cor do fundo no tema escuro. Na prática: caixa que "não aparece".
+
+   Aqui o tique vira token global, a borda usa um tom de texto (visível nos
+   dois temas) e toda caixa nativa do app ganha o mesmo desenho — inclusive
+   uma que caia dentro de `.campo`, cuja regra de input estica tudo a 100%.
+   ══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --tique: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+input[type='checkbox'],
+.campo input[type='checkbox'],
+.login-lembrar input[type='checkbox'],
+.login-termos input[type='checkbox'],
+.aceite-marca input[type='checkbox'],
+.confirma-marca input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  width: 19px;
+  height: 19px;
+  min-width: 19px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  border: 1.5px solid var(--txt-muted);
+  border-radius: 5px;
+  background: var(--surface);
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background var(--tr-rapida), border-color var(--tr-rapida), box-shadow var(--tr-rapida);
+}
+
+input[type='checkbox']:hover { border-color: var(--verde-txt); }
+
+input[type='checkbox']:checked,
+.campo input[type='checkbox']:checked,
+.login-lembrar input[type='checkbox']:checked,
+.login-termos input[type='checkbox']:checked,
+.aceite-marca input[type='checkbox']:checked,
+.confirma-marca input[type='checkbox']:checked {
+  border-color: var(--verde-fundo);
+  background: var(--verde-fundo) var(--tique) center / 13px no-repeat;
+}
+
+/* A caixa de confirmação de exclusão é vermelha de propósito. */
+.confirma-marca input[type='checkbox']:checked {
+  border-color: var(--verm-fundo);
+  background-color: var(--verm-fundo);
+}
+
+input[type='checkbox']:focus-visible {
+  outline: 2px solid var(--verde-txt);
+  outline-offset: 2px;
+}
+
+input[type='checkbox']:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

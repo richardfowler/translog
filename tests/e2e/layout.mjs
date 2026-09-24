@@ -10,12 +10,14 @@ import { ADMIN, OPERADOR, prepararUsuarios } from './_seed.mjs';
 await prepararUsuarios();
 const { browser, page, erros, respostasRuins } = await abrirNavegador();
 
-// Ordem exata do menu (navegacao.ts). O Calendário entrou depois do Vanilla,
-// logo após Rotas.
+// Ordem exata do menu (navegacao.ts), já agrupado: Visão geral, Operação,
+// Financeiro, Atendimento e Sistema.
 const MENU_ADMIN = [
-  'Dashboard', 'Motoristas', 'Veículos', 'Rotas', 'Calendário', 'Prospecção', 'Financeiro',
-  'Operações', 'Tabela de Valores', 'Ocorrências', 'Feedbacks', 'Treinamentos',
-  'Cartões', 'Indicações', 'Configurações', 'Como usar o sistema',
+  'Dashboard', 'Calendário',
+  'Motoristas', 'Veículos', 'Rotas', 'Operações', 'Prospecção',
+  'Financeiro', 'Tabela de Valores', 'Indicações',
+  'Ocorrências', 'Feedbacks', 'Treinamentos', 'Cartões',
+  'Configurações', 'Como usar o sistema',
 ];
 // Operador não tem acesso a dinheiro: financeiro, tabela de valores e o
 // gerenciamento de indicações somem. `indicacoes_ver` continua liberado, então

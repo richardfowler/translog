@@ -76,7 +76,7 @@ export const NAVEGACAO: ItemNavegacao[] = [
     rotulo: 'Rotas',
     titulo: 'Rotas',
     icone: 'waypoints',
-    publico: 'interno',
+    publico: 'ambos',
     recurso: 'rotas',
     secaoLegada: 'rotas',
   },
@@ -265,41 +265,61 @@ export function caminhoDaSecaoLegada(secao: string): string | null {
 }
 
 /**
- * A ordem do menu, por público.
- *
- * No HTML antigo os itens dos dois perfis ficavam misturados no mesmo <ul>, e
- * cada perfil escondia os do outro — então a ordem que cada um enxergava saía
- * dessa intercalação. As duas listas abaixo reproduzem exatamente o que cada
- * público via, na mesma sequência. Mudar a ordem aqui muda o menu.
+ * O menu, por público, em grupos com título — como num painel de
+ * administração: quem procura "Financeiro" sabe em que bloco olhar, em vez de
+ * varrer quinze itens soltos. Mudar a ordem aqui muda o menu.
  */
-const ORDEM_INTERNO = [
-  '/', '/motoristas', '/veiculos', '/rotas', '/calendario', '/prospeccao', '/financeiro',
-  '/operacoes', '/tabela-valores', '/ocorrencias', '/feedbacks',
-  '/treinamentos', '/cartoes', '/indicacoes', '/configuracoes',
+export interface GrupoMenu {
+  titulo: string;
+  itens: ItemNavegacao[];
+}
+
+const GRUPOS_INTERNO: Array<{ titulo: string; caminhos: string[] }> = [
+  { titulo: 'Visão geral', caminhos: ['/', '/calendario'] },
+  { titulo: 'Operação', caminhos: ['/motoristas', '/veiculos', '/rotas', '/operacoes', '/prospeccao'] },
+  { titulo: 'Financeiro', caminhos: ['/financeiro', '/tabela-valores', '/indicacoes'] },
+  { titulo: 'Atendimento', caminhos: ['/ocorrencias', '/feedbacks', '/treinamentos', '/cartoes'] },
+  { titulo: 'Sistema', caminhos: ['/configuracoes'] },
 ];
 
-const ORDEM_MOTORISTA = [
-  '/', '/faturamento', '/indique-e-ganhe', '/minha-operacao', '/calendario', '/ocorrencias',
-  '/feedbacks', '/cartoes', '/treinamentos', '/politica-valores',
-  '/sobre-empresa', '/duvidas', '/configuracoes',
+const GRUPOS_MOTORISTA: Array<{ titulo: string; caminhos: string[] }> = [
+  { titulo: 'Início', caminhos: ['/', '/calendario'] },
+  { titulo: 'Meu trabalho', caminhos: ['/rotas', '/minha-operacao', '/faturamento', '/politica-valores'] },
+  { titulo: 'Atendimento', caminhos: ['/ocorrencias', '/feedbacks', '/cartoes', '/treinamentos'] },
+  { titulo: 'Mais', caminhos: ['/indique-e-ganhe', '/sobre-empresa', '/duvidas', '/configuracoes'] },
 ];
+
+/** Rótulo do item para o público: o motorista vê "Minhas Rotas". */
+const ROTULO_MOTORISTA: Record<string, string> = {
+  '/rotas': 'Minhas Rotas',
+};
 
 /**
- * Itens que este usuário vê no menu, já na ordem certa e já filtrados pela
- * matriz de permissões — o equivalente a `aplicarPermissoesNoMenu()`.
+ * Grupos e itens que este usuário vê no menu, já na ordem certa e já
+ * filtrados pela matriz de permissões. Grupo sem item visível não aparece.
  */
 export function menuDoUsuario(
   ehMotorista: boolean,
   pode: (r: Recurso) => boolean
-): ItemNavegacao[] {
-  const ordem = ehMotorista ? ORDEM_MOTORISTA : ORDEM_INTERNO;
-  return ordem
-    .map((caminho) => itemPorCaminho(caminho))
-    .filter((item): item is ItemNavegacao => {
-      if (!item) return false;
-      const publicoOk =
-        item.publico === 'ambos' || item.publico === (ehMotorista ? 'motorista' : 'interno');
-      if (!publicoOk) return false;
-      return item.recurso ? pode(item.recurso) : true;
-    });
+): GrupoMenu[] {
+  const grupos = ehMotorista ? GRUPOS_MOTORISTA : GRUPOS_INTERNO;
+  return grupos
+    .map(({ titulo, caminhos }) => ({
+      titulo,
+      itens: caminhos
+        .map((caminho) => itemPorCaminho(caminho))
+        .filter((item): item is ItemNavegacao => {
+          if (!item) return false;
+          const publicoOk =
+            item.publico === 'ambos' || item.publico === (ehMotorista ? 'motorista' : 'interno');
+          if (!publicoOk) return false;
+          return item.recurso ? pode(item.recurso) : true;
+        })
+        .map((item) =>
+          ehMotorista && ROTULO_MOTORISTA[item.caminho]
+            ? { ...item, rotulo: ROTULO_MOTORISTA[item.caminho], titulo: ROTULO_MOTORISTA[item.caminho] }
+            : item
+        ),
+    }))
+    .filter((g) => g.itens.length > 0);
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { Icone } from '@/components/layout/Icone';
 import { Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { ExcluirVeiculo } from '@/components/veiculos/ExcluirVeiculo';
@@ -71,9 +72,12 @@ export function Veiculos() {
     <section className="sec ativa">
       <div className="sec-header">
         <h2 className="titulo">Veículos</h2>
-        <button type="button" className="btn primario sm" onClick={abrirCadastro}>
-          + Novo
-        </button>
+        <div className="linha-botoes">
+          <BotaoExportar abas={['veiculos']} nomeArquivo="veiculos" className="btn ghost sm" />
+          <button type="button" className="btn primario sm" onClick={abrirCadastro}>
+            + Novo
+          </button>
+        </div>
       </div>
 
       <div className="filtros">

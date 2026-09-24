@@ -1660,8 +1660,21 @@ button.slide-story-dot {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
+  align-items: stretch;
   flex-wrap: wrap;
   margin-top: 14px;
+}
+
+/* Os dois botões na mesma altura: o ghost tinha borda e padding próprios e
+   ficava mais alto que o "Confirmar", desalinhando a linha. */
+.aceite-acoes > .btn {
+  height: 44px;
+  padding-top: 0;
+  padding-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 /* Mesmo caso do `.exigir2fa`: `.btn.outline` e `.btn.ghost` escrevem em

@@ -1031,3 +1031,72 @@
    sido corrigido no alerta de erro. O tom abaixo é o mesmo de lá, medido
    sobre o fundo de verdade. O tema escuro já passa e fica como está. */
 :root:not([data-theme='dark']) .dia-chip.vermelho { color: #AC2447; }
+
+/* ══ Exportar para Excel ══════════════════════════════════════════════
+   A faixa do Dashboard: ícone, o que vai no arquivo e o botão. No celular
+   o botão desce para a linha de baixo e ocupa a largura toda. */
+.faixa-exportar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--elev-1);
+}
+
+.faixa-exportar-ic {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--verde-dim);
+  color: var(--verde-txt);
+}
+
+.faixa-exportar-txt { flex: 1; min-width: 0; line-height: 1.35; }
+.faixa-exportar-txt strong { display: block; font-size: 14px; color: var(--txt); }
+.faixa-exportar-txt span { display: block; font-size: 12.5px; color: var(--txt-sec); margin-top: 2px; }
+
+.faixa-exportar .botao-exportar { flex-shrink: 0; }
+
+.botao-exportar { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 639px) {
+  .faixa-exportar { flex-wrap: wrap; }
+  .faixa-exportar .botao-exportar { width: 100%; justify-content: center; }
+}
+
+/* ══ Rotas: aceite do motorista ═══════════════════════════════════════ */
+.rota-selos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rota-obs {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--txt-sec);
+  line-height: 1.45;
+}
+
+.rota-recusa {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+}
+
+.card-acoes .texto-menor { margin-right: auto; align-self: center; }
+
+/* No celular os dois selos não cabem ao lado do trajeto: descem para baixo. */
+@media (max-width: 639px) {
+  .card-h:has(.rota-selos) { flex-wrap: wrap; gap: 8px; }
+  .rota-selos { justify-content: flex-start; }
+}

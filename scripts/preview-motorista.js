@@ -82,13 +82,15 @@ const FECHAMENTOS = {
 const ROTAS = {
   pendente: [
     { id: 'r1', data_viagem: '2026-09-12', origem: 'Guarulhos', destino: 'Campinas',
-      status: 'agendada', valor_frete: 940, distancia_km: 98, veiculo_placa: 'ABC-1D23' },
+      status: 'agendada', aceite: 'pendente', valor_frete: 940, distancia_km: 98, veiculo_placa: 'ABC-1D23',
+      motorista_nome: 'Ana Paula Cosmo', observacoes: 'Carregar no CD até 7h.' },
     { id: 'r0', data_viagem: '2026-09-20', origem: 'Campinas', destino: 'Sorocaba',
-      status: 'agendada', valor_frete: 610, distancia_km: 76, veiculo_placa: 'ABC-1D23' },
+      status: 'agendada', aceite: 'recusada', motivo_recusa: 'Veículo em manutenção nesse dia.',
+      valor_frete: 610, distancia_km: 76, veiculo_placa: 'ABC-1D23', motorista_nome: 'Igor Costa' },
   ],
   emdia: [
     { id: 'r2', data_viagem: '2026-09-11', origem: 'São Bernardo do Campo', destino: 'Ribeirão Preto',
-      status: 'agendada', valor_frete: 1480, distancia_km: 320, veiculo_placa: 'XYZ-9K87' },
+      status: 'agendada', aceite: 'aceita', valor_frete: 1480, distancia_km: 320, veiculo_placa: 'XYZ-9K87' },
   ],
   vazio: [],
 };

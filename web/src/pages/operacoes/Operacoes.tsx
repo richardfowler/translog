@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { EditorConteudo } from '@/components/EditorConteudo';
 import { GerenciadorMateriais } from '@/components/GerenciadorMateriais';
 import { BotaoModoEdicao } from '@/components/ModoEdicao';
@@ -105,12 +106,15 @@ export function Operacoes() {
     <section className="sec ativa">
       <div className="sec-header">
         <h2 className="titulo"><Icone nome="workflow" /> Operações</h2>
-        <BotaoModoEdicao
-          ativo={modoEdicao}
-          aoAlternar={setModoEdicao}
-          recurso="treinamentos"
-          oQue="o conteúdo que o motorista lê"
-        />
+        <div className="linha-botoes">
+          <BotaoExportar abas={['operacoes', 'motoristas']} nomeArquivo="operacoes" className="btn ghost sm" />
+          <BotaoModoEdicao
+            ativo={modoEdicao}
+            aoAlternar={setModoEdicao}
+            recurso="treinamentos"
+            oQue="o conteúdo que o motorista lê"
+          />
+        </div>
       </div>
 
       {erro ? (

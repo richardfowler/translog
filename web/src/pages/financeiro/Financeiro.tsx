@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { Icone } from '@/components/layout/Icone';
 import { SelosOperacao } from '@/components/SelosOperacao';
 import { Badge, Tag, Vazio } from '@/components/ui/Estado';
@@ -125,6 +126,11 @@ export function Financeiro() {
           <Icone nome="wallet" /> Financeiro
         </h2>
         <div className="linha-botoes">
+          <BotaoExportar
+            abas={['financeiro', 'fechamentos', 'descontos']}
+            nomeArquivo="financeiro"
+            className="btn ghost sm"
+          />
           <button
             type="button"
             className="btn ghost sm"

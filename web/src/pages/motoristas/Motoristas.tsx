@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { BotaoExportar } from '@/components/BotaoExportar';
 import { SelosOperacao } from '@/components/SelosOperacao';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
 import { Paginacao } from '@/components/ui/Paginacao';
@@ -159,23 +160,12 @@ export function Motoristas() {
     }
   }
 
-  async function exportar() {
-    try {
-      await motoristasApi.exportarCsv();
-      toast('ok', 'Relação exportada!');
-    } catch (e) {
-      toast('erro', e instanceof Error ? e.message : 'Não consegui exportar.');
-    }
-  }
-
   return (
     <section className="sec ativa">
       <div className="sec-header">
         <h2 className="titulo">Motoristas</h2>
         <div className="linha-botoes">
-          <button type="button" className="btn ghost sm" onClick={() => void exportar()}>
-            <Icone nome="download" tamanho={15} /> Exportar
-          </button>
+          <BotaoExportar abas={['motoristas']} nomeArquivo="motoristas" className="btn ghost sm" />
           <button type="button" className="btn ghost sm" onClick={abrirCadastro}>
             + Cadastro manual
           </button>

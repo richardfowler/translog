@@ -34,6 +34,7 @@ import {
   EyeOff,
   Feather,
   FileCheck,
+  FileSpreadsheet,
   FileText,
   FileUp,
   Folder,
@@ -44,6 +45,7 @@ import {
   GraduationCap,
   Hand,
   HardHat,
+  Headset,
   HeartPulse,
   Hourglass,
   Image as ImagemLucide,
@@ -204,6 +206,7 @@ const REGISTRO = {
   'download': Download,
   'file-check-2': FileCheck,  // renomeado no Lucide desde a versão que o app Vanilla embutia
   'feather': Feather,
+  'file-spreadsheet': FileSpreadsheet,
   'file-text': FileText,
   'file-up': FileUp,
   'gift': Gift,
@@ -212,6 +215,7 @@ const REGISTRO = {
   'help-circle': CircleQuestionMark,  // renomeado no Lucide desde a versão que o app Vanilla embutia
   'circle-help': CircleHelp,
   'hand': Hand,
+  'headset': Headset,
   'heart-pulse': HeartPulse,
   'hourglass': Hourglass,
   'id-card': IdCard,
