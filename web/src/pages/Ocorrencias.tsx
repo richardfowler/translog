@@ -4,6 +4,7 @@ import { Icone } from '@/components/layout/Icone';
 import { CampoArea, CampoSelect, CampoTexto } from '@/components/ui/Campo';
 import { CaixaUpload } from '@/components/ui/CaixaUpload';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
+import { ConfirmarExclusao } from '@/components/ui/ConfirmarExclusao';
 import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
@@ -70,10 +71,13 @@ interface OcorrenciaListada extends Ocorrencia {
 
 export function Ocorrencias() {
   const toast = useToast();
-  const { usuario, ehMotorista } = useAuth();
+  const { usuario, ehMotorista, pode } = useAuth();
+  const ehAdmin = usuario?.perfil === 'admin';
+  const podeExcluir = !ehMotorista && pode('registros_excluir');
 
   const [filtro, setFiltro] = useState('');
   const [busca, setBusca] = useState('');
+  const [excluindo, setExcluindo] = useState<OcorrenciaListada | null>(null);
   const buscaAtrasada = useDebounce(busca, 300);
 
   const [lista, setLista] = useState<OcorrenciaListada[] | null>(null);
@@ -234,7 +238,9 @@ export function Ocorrencias() {
                     <div className="card-nome">
                       <Icone nome={t.ic} tamanho={12} /> {t.nome}
                     </div>
-                    <div className="card-sub"><Icone nome="users" tamanho={13} /> {o.motorista_nome || '–'}</div>
+                    {!ehMotorista && (
+                      <div className="card-sub"><Icone nome="users" tamanho={13} /> {o.motorista_nome || '–'}</div>
+                    )}
                   </div>
                   <div className="coluna-badges">
                     <Badge status={o.status}>{lStatusOcor(o.status)}</Badge>
@@ -310,7 +316,7 @@ export function Ocorrencias() {
 
                         Quem manda é o servidor (403 em PATCH .../status);
                         isto é só não oferecer um botão que seria recusado. */}
-                    {o.criado_por === usuario?.id ? (
+                    {o.criado_por === usuario?.id && !ehAdmin ? (
                       <span className="tag" title="Peça a outra pessoa da equipe para fechar.">
                         <Icone nome="lock" tamanho={12} /> Você abriu — outra pessoa resolve
                       </span>
@@ -340,11 +346,33 @@ export function Ocorrencias() {
                     </button>
                   </div>
                 )}
+
+                {podeExcluir && (
+                  <div className="card-acoes card-acoes-admin">
+                    <button type="button" className="btn ghost sm btn-excluir" onClick={() => setExcluindo(o)}>
+                      <Icone nome="trash-2" tamanho={15} /> Excluir
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })
         )}
       </div>
+
+      {excluindo && (
+        <ConfirmarExclusao
+          key={excluindo.id}
+          titulo="Excluir esta ocorrência?"
+          texto={`A ocorrência de ${excluindo.motorista_nome || 'motorista'} some para todos, com a foto e a resposta. A exclusão fica registrada na auditoria.`}
+          aoFechar={() => setExcluindo(null)}
+          aoConfirmar={async () => {
+            await operacionalApi.excluirOcorrencia(excluindo.id);
+            toast('ok', 'Ocorrência excluída.');
+            void carregar();
+          }}
+        />
+      )}
 
       <ModalNovaOcorrencia
         aberto={modalNovo}

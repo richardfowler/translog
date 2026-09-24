@@ -7,8 +7,8 @@ import { Contador } from '@/components/ui/Contador';
 import { Lightbox, type FotoGaleria } from '@/components/ui/Lightbox';
 import { SlideStory, type CenaSlide } from '@/components/ui/SlideStory';
 import { useAnimacoesSobreEmpresa, useParalaxeDecorativa } from '@/hooks/useAnimacaoScroll';
-import * as operacoesApi from '@/services/operacoes';
-import { analisarSobreEmpresa, type SobreEmpresa as Dados } from '@/utils/sobreEmpresa';
+import type { SobreEmpresa as Dados } from '@/utils/sobreEmpresa';
+import { aquecerSobreEmpresa, buscarSobreEmpresa, textoGuardado } from './sobreEmpresaCache';
 
 /**
  * Sobre a Empresa.
@@ -62,16 +62,19 @@ const TODAS_AS_FOTOS: FotoGaleria[] = [
 
 export function SobreEmpresa() {
   const secao = useRef<HTMLElement>(null);
-  const [dados, setDados] = useState<Dados | null | undefined>(undefined);
+  // Segunda visita: o texto já está na memória e a tela abre na hora.
+  const [dados, setDados] = useState<Dados | null | undefined>(textoGuardado);
   const [erro, setErro] = useState('');
   const [ampliada, setAmpliada] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
-    operacoesApi
-      .conteudo('sobre_empresa')
-      .then(({ valor }) => {
-        if (vivo) setDados(valor?.trim() ? analisarSobreEmpresa(valor) : null);
+    // Se ninguém aqueceu ainda (escritório abrindo a tela), as fotos começam
+    // a baixar agora, junto com o texto — e não depois dele.
+    aquecerSobreEmpresa();
+    buscarSobreEmpresa()
+      .then((d) => {
+        if (vivo) setDados(d);
       })
       .catch((e: unknown) => {
         if (vivo) setErro(e instanceof Error ? e.message : 'Não consegui carregar.');

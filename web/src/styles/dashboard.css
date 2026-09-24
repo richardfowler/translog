@@ -1100,3 +1100,49 @@
   .card-h:has(.rota-selos) { flex-wrap: wrap; gap: 8px; }
   .rota-selos { justify-content: flex-start; }
 }
+
+/* ── Janela de exportação ─────────────────────────────────────────────── */
+.exportar-opcoes {
+  margin: 4px 0 10px;
+  padding: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 6px 12px;
+}
+
+.exportar-opcoes legend {
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--txt-sec);
+}
+
+.exportar-opcao {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13.5px;
+  color: var(--txt);
+  cursor: pointer;
+}
+
+.exportar-opcao small {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--txt-muted);
+  white-space: nowrap;
+}
+
+/* Botão de excluir do admin: separado das ações do dia a dia, à direita. */
+.card-acoes-admin {
+  justify-content: flex-end;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}

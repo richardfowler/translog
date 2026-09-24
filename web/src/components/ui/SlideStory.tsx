@@ -159,7 +159,12 @@ export function SlideStory({
             />
             {/* `loading="lazy"` menos na primeira: as outras só pesam quando
                 a pessoa chega nelas, e são cinco a seis imagens grandes. */}
-            <img src={c.imagem} alt={c.titulo} loading={i === 0 ? 'eager' : 'lazy'} />
+            <img
+              src={c.imagem}
+              alt={c.titulo}
+              loading={Math.abs(i - atual) <= 1 ? 'eager' : 'lazy'}
+              decoding="async"
+            />
             <div className="slide-story-overlay">
               {c.numero && <div className="slide-story-num">{c.numero}</div>}
               <div className="slide-story-titulo">{c.titulo}</div>

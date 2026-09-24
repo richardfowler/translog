@@ -49,6 +49,9 @@ export const mudarStatusFeedback = (id: string, status: string) =>
 export const responderFeedback = (id: string, resposta: string) =>
   patch<Feedback>(`/feedbacks/${id}/resposta`, { resposta });
 
+/** Só o admin: apaga de vez. */
+export const excluirFeedback = (id: string) => del<{ ok: boolean }>(`/feedbacks/${id}`);
+
 // ── Ocorrências ────────────────────────────────────────────────────────────
 
 export const listarOcorrencias = (p?: ParametrosQuery) =>
@@ -62,6 +65,9 @@ export const mudarStatusOcorrencia = (id: string, status: string) =>
 
 export const responderOcorrencia = (id: string, resposta: string) =>
   patch<Ocorrencia>(`/ocorrencias/${id}/resposta`, { resposta });
+
+/** Só o admin: apaga de vez, com a foto. */
+export const excluirOcorrencia = (id: string) => del<{ ok: boolean }>(`/ocorrencias/${id}`);
 
 /**
  * A foto vem numa chamada separada, sob demanda. Na listagem ela não vem de

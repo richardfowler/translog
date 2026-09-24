@@ -54,6 +54,8 @@ const NOMES_ACAO: Record<string, string> = {
   consultou_ficha_motorista: 'abriu ficha de motorista',
   exportou_csv_motoristas: 'exportou a planilha de motoristas',
   exportou_planilha: 'exportou dados para Excel',
+  feedback_excluido: 'excluiu um feedback',
+  ocorrencia_excluida: 'excluiu uma ocorrência',
   rota_aceita: 'aceitou uma rota',
   rota_recusada: 'recusou uma rota',
   '2fa_ativado': 'ativou duas etapas',

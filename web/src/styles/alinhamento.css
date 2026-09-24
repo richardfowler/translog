@@ -1,0 +1,84 @@
+/* ══════════════════════════════════════════════════════════════════════
+   Alinhamento — correções de layout que valem para o app inteiro,
+   principalmente no celular.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ── O `.card` do HeroUI ───────────────────────────────────────────────
+   O @heroui/styles traz uma classe `.card` própria (flex em coluna, gap de
+   12px). O sistema usa `.card` desde o Vanilla, com margens nos filhos
+   (.card-h, .card-meta, .card-acoes…). As duas regras somavam: 12px de gap
+   + 10px de margem de cada lado, e cada cartão ficava com um vão de ~32px
+   entre o cabeçalho e as etiquetas — o "texto desalinhado" que se via em
+   motoristas, rotas, ocorrências, feedbacks e financeiro.
+
+   O gap sai; o espaçamento volta a ser só o das margens, que é o que o
+   desenho dos cartões previa. */
+.card { gap: 0; }
+
+/* ── A lupa da busca ───────────────────────────────────────────────────
+   O SVG usava `stroke='var(--icone-busca)'` dentro de uma URL `data:` — e
+   variável CSS não funciona dentro de url(). O traço saía vazio e a lupa
+   ficava invisível, deixando o campo com 40px de recuo sem nada. A cor vai
+   escrita no próprio SVG, uma versão por tema. */
+.busca {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+}
+[data-theme='dark'] .busca {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238FA0B5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+}
+
+/* ── Ícone centralizado ────────────────────────────────────────────────
+   O reset do Tailwind deixa todo <svg> como `display: block`, e aí o
+   `text-align: center` do pai não o centraliza: no "Nenhum feedback." o
+   ícone ficava encostado à esquerda, com o texto no meio. */
+.vazio-ic,
+.modal-emoji {
+  display: flex;
+  justify-content: center;
+}
+
+/* ── Celular ───────────────────────────────────────────────────────────── */
+@media (max-width: 639px) {
+  /* Selos de status empilhados à direita deixavam o cabeçalho do cartão
+     alto e o texto da esquerda flutuando. No celular eles ficam lado a
+     lado, e descem para baixo do título se não couberem. */
+  .card-h { flex-wrap: wrap; gap: 8px; }
+  .card-h > :first-child { flex: 1 1 auto; min-width: 0; }
+  /* A coluna da direita (valor + selo) era alinhada à direita; quando desce
+     para baixo do título, fica torta. Alinha pela esquerda, com o resto. */
+  .card-h > :last-child:not(:first-child) {
+    text-align: left;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+  .coluna-badges {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  /* Abas: continuam quebrando linha (nenhuma fica escondida fora da tela),
+     e cada linha se estica até a borda — antes sobrava uma aba sozinha,
+     torta, num canto da segunda linha ("Inativos"). */
+  .tabs { flex-wrap: wrap; gap: 4px; }
+  .tabs .tab { flex: 1 1 auto; min-width: max-content; }
+
+  /* Cabeçalho da tela: título numa linha, botões embaixo alinhados à
+     esquerda com o título (antes o grupo ficava solto). */
+  .sec-header { align-items: flex-start; }
+  .sec-header > .linha-botoes { width: 100%; }
+
+  /* Ações do cartão: botões do mesmo tamanho, sem sobra torta à direita. */
+  .card-acoes { flex-wrap: wrap; gap: 8px; }
+  .card-acoes > .btn { flex: 1 1 auto; justify-content: center; }
+  .card-acoes-admin > .btn { flex: 0 0 auto; }
+
+  /* Etiquetas: alinhadas pela esquerda, sem a última ficar "pendurada". */
+  .card-meta { gap: 6px; }
+
+  /* Texto longo (nome, trajeto) quebra dentro do cartão em vez de empurrar
+     os selos para fora. */
+  .card-nome,
+  .card-sub { overflow-wrap: anywhere; }
+}

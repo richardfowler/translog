@@ -207,12 +207,12 @@ function DashboardEscritorio() {
         <span className="faixa-exportar-txt">
           <strong>Relatório da operação em Excel</strong>
           <span>
-            Motoristas, veículos, rotas e operações
-            {pode('financeiro') ? ', além de financeiro, fechamentos e descontos' : ''} — um arquivo,
-            uma aba para cada.
+            Escolha o mês e o que exportar: rotas, motoristas, veículos e operações
+            {pode('financeiro') ? ', além de financeiro, fechamentos e descontos' : ''}. Cada um vai
+            numa aba, com um resumo do mês na primeira.
           </span>
         </span>
-        <BotaoExportar className="btn primario sm" rotulo="Exportar tudo" nomeArquivo="translog_operacao" />
+        <BotaoExportar className="btn primario sm" rotulo="Exportar" nomeArquivo="translog_operacao" />
       </div>
 
       <FaixaDeDias />

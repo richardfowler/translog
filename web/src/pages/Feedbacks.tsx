@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { CampoArea, CampoSelect } from '@/components/ui/Campo';
 import { Badge, Carregando, Tag, Vazio } from '@/components/ui/Estado';
+import { ConfirmarExclusao } from '@/components/ui/ConfirmarExclusao';
 import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import { useAuth } from '@/contexts/AuthContext';
@@ -45,10 +46,13 @@ const ABAS = [
 
 export function Feedbacks() {
   const toast = useToast();
-  const { usuario, ehMotorista } = useAuth();
+  const { usuario, ehMotorista, pode } = useAuth();
+  const ehAdmin = usuario?.perfil === 'admin';
+  const podeExcluir = !ehMotorista && pode('registros_excluir');
 
   const [filtro, setFiltro] = useState('');
   const [lista, setLista] = useState<Feedback[] | null>(null);
+  const [excluindo, setExcluindo] = useState<Feedback | null>(null);
   const [erro, setErro] = useState('');
 
   const [modalNovo, setModalNovo] = useState(false);
@@ -104,7 +108,9 @@ export function Feedbacks() {
                   <Badge status={f.tipo}>
                     <Icone nome={ICONES_TIPO[f.tipo] ?? 'message-square'} tamanho={12} /> {f.tipo}
                   </Badge>
-                  <div className="card-sub card-sub-abaixo"><Icone nome="user" tamanho={12} /> {f.motorista_nome || '–'}</div>
+                  {!ehMotorista && (
+                    <div className="card-sub card-sub-abaixo"><Icone nome="user" tamanho={12} /> {f.motorista_nome || '–'}</div>
+                  )}
                 </div>
                 <Badge status={f.status}>{lStatus(f.status)}</Badge>
               </div>
@@ -160,7 +166,7 @@ export function Feedbacks() {
 
                       Quem manda é o servidor (403 em PATCH .../status); isto
                       aqui é só não oferecer um botão que vai ser recusado. */}
-                  {f.criado_por === usuario?.id ? (
+                  {f.criado_por === usuario?.id && !ehAdmin ? (
                     <span className="tag" title="Peça a outra pessoa da equipe para fechar.">
                       <Icone nome="lock" tamanho={12} /> Você abriu — outra pessoa resolve
                     </span>
@@ -175,10 +181,32 @@ export function Feedbacks() {
                   )}
                 </div>
               )}
+
+              {podeExcluir && (
+                <div className="card-acoes card-acoes-admin">
+                  <button type="button" className="btn ghost sm btn-excluir" onClick={() => setExcluindo(f)}>
+                    <Icone nome="trash-2" tamanho={15} /> Excluir
+                  </button>
+                </div>
+              )}
             </div>
           ))
         )}
       </div>
+
+      {excluindo && (
+        <ConfirmarExclusao
+          key={excluindo.id}
+          titulo="Excluir este feedback?"
+          texto={`O feedback de ${excluindo.motorista_nome || 'motorista'} some para todos, junto com a resposta. A exclusão fica registrada na auditoria.`}
+          aoFechar={() => setExcluindo(null)}
+          aoConfirmar={async () => {
+            await operacionalApi.excluirFeedback(excluindo.id);
+            toast('ok', 'Feedback excluído.');
+            void carregar();
+          }}
+        />
+      )}
 
       <ModalNovoFeedback
         aberto={modalNovo}

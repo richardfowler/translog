@@ -62,9 +62,16 @@ const MATRIZ = {
   // cadastro e conferência documental e precisam do número inteiro. O acesso
   // fica registrado na auditoria (ação `viu_ficha_completa`).
   documentos_completos: ['admin', 'colaborador', 'operador'],
+
+  // Apagar feedback e ocorrência de vez. Some da tela de todo mundo — por
+  // isso é só do admin, e fica na auditoria com o que foi apagado.
+  registros_excluir: ['admin'],
 };
 
 function pode(perfil, recurso) {
+  // O administrador tem poder total no sistema: qualquer recurso, inclusive
+  // um que entre na matriz amanhã e alguém esqueça de listar o admin.
+  if (perfil === 'admin') return true;
   const lista = MATRIZ[recurso];
   if (!lista) return false;                 // recurso desconhecido = negado
   return lista.includes(perfil);

@@ -192,7 +192,9 @@ if (temBuildReact) {
 }
 // /img e /docs moram em frontend/ e não são copiados para o dist no
 // servidor local (o Vite só os copia no build).
-app.use('/img',  express.static(path.join(ESTATICOS, 'img')));
+// Fotos mudam raramente: uma semana em cache poupa o navegador de revalidar
+// cada imagem a cada visita (era o atraso ao abrir "Sobre a Empresa").
+app.use('/img',  express.static(path.join(ESTATICOS, 'img'), { maxAge: '7d' }));
 app.use('/docs', express.static(path.join(ESTATICOS, 'docs')));
 
 app.get('*', (req, res) => {

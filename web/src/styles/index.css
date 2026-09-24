@@ -52,3 +52,7 @@
       usa tokens, então vale para os dois temas; vem por último para vencer
       as versões locais (login, aceite, confirmação). */
 @import "./controles.css";
+
+/* 8. alinhamento.css — correções de layout do app inteiro (o `.card` do
+      HeroUI, a lupa da busca, o celular). Por último, para vencer todos. */
+@import "./alinhamento.css";

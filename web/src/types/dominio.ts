@@ -36,7 +36,8 @@ export type Recurso =
   | 'seguranca'
   | 'configuracoes'
   | 'integracoes'
-  | 'documentos_completos';
+  | 'documentos_completos'
+  | 'registros_excluir';
 
 /** Motorista recebe `{}` do backend — ele tem o menu próprio dele. */
 export type Permissoes = Partial<Record<Recurso, boolean>>;

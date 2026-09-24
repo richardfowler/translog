@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 
+import { aquecerSobreEmpresa } from '@/pages/conteudo/sobreEmpresaCache';
 import { LimiteDeErro } from '@/components/LimiteDeErro';
 import { RotaProtegida } from '@/components/RotaProtegida';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -150,6 +151,15 @@ function Roteador() {
   useEffect(() => {
     if (usuario) precarregarTelas();
   }, [usuario]);
+
+  // "Sobre a Empresa" é do motorista e é a tela mais pesada em foto: texto e
+  // imagens vêm em segundo plano logo depois do login.
+  const ehMotorista = usuario?.perfil === 'motorista';
+  useEffect(() => {
+    if (!ehMotorista) return;
+    const t = setTimeout(aquecerSobreEmpresa, 1500);
+    return () => clearTimeout(t);
+  }, [ehMotorista]);
 
   if (carregando) return null;
 

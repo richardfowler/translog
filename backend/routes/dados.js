@@ -598,7 +598,9 @@ router.patch('/feedbacks/:id/status', autenticar, suporteMotorista, async (req, 
     const atual = await one('SELECT status, criado_por FROM feedbacks WHERE id = $1', [req.params.id]);
     if (!atual) return res.status(404).json({ erro: 'Não encontrado.' });
 
-    if (status === 'resolvido' && atual.criado_por && atual.criado_por === req.user.id) {
+    // O admin tem a palavra final e pode fechar até o que ele mesmo abriu.
+    if (status === 'resolvido' && atual.criado_por && atual.criado_por === req.user.id
+        && req.user.perfil !== 'admin') {
       return res.status(403).json({
         erro: 'Quem abriu o feedback não pode marcá-lo como resolvido. Peça a outra pessoa da equipe.',
       });
@@ -637,6 +639,27 @@ router.patch('/feedbacks/:id/resposta', autenticar, suporteMotorista, async (req
     if (!f) return res.status(404).json({ erro: 'Não encontrado.' });
     res.json(f);
   } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
+});
+
+// DELETE /api/feedbacks/:id — só o admin apaga de vez.
+router.delete('/feedbacks/:id', autenticar, exigir('registros_excluir'), async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'ID inválido.' });
+    const f = await one(
+      `SELECT f.id, f.tipo, f.mensagem, m.nome AS motorista
+         FROM feedbacks f LEFT JOIN motoristas m ON m.id = f.id_motorista WHERE f.id = $1`,
+      [req.params.id]
+    );
+    if (!f) return res.status(404).json({ erro: 'Feedback não encontrado.' });
+    await run('DELETE FROM feedbacks WHERE id = $1', [f.id]);
+    await auditar(req, 'feedback_excluido', {
+      alvo_tipo: 'feedback', alvo_id: f.id,
+      detalhe: `${f.motorista || '—'} · ${f.tipo}: ${String(f.mensagem || '').slice(0, 120)}`,
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ erro: erroInterno(req, e) });
+  }
 });
 
 // ════════════════════════════════════
@@ -874,7 +897,8 @@ router.patch('/ocorrencias/:id/status', autenticar, exigir('ocorrencias'), async
     // Mesma segregação do feedback: dar como resolvida encerra o assunto, e
     // encerrar exige outra pessoa. Analisar, responder e reabrir continuam
     // liberados para quem abriu — o que se evita é o fecho sem ninguém olhar.
-    if (req.body.status === 'resolvida' && atual.criado_por && atual.criado_por === req.user.id) {
+    if (req.body.status === 'resolvida' && atual.criado_por && atual.criado_por === req.user.id
+        && req.user.perfil !== 'admin') {
       return res.status(403).json({
         erro: 'Quem abriu a ocorrência não pode marcá-la como resolvida. Peça a outra pessoa da equipe.',
       });
@@ -932,6 +956,29 @@ router.patch('/ocorrencias/:id/resposta', autenticar, exigir('ocorrencias'), asy
       'Sua ocorrência foi respondida', resposta, 'ocorrencias');
     res.json(o);
   } catch (e) { res.status(500).json({ erro: erroInterno(req, e) }); }
+});
+
+// DELETE /api/ocorrencias/:id — só o admin apaga de vez (com a foto).
+router.delete('/ocorrencias/:id', autenticar, exigir('registros_excluir'), async (req, res) => {
+  try {
+    if (!val.validarUUID(req.params.id)) return res.status(400).json({ erro: 'ID inválido.' });
+    const o = await one(
+      `SELECT o.id, o.tipo, o.descricao, o.foto, m.nome AS motorista
+         FROM ocorrencias o LEFT JOIN motoristas m ON m.id = o.id_motorista WHERE o.id = $1`,
+      [req.params.id]
+    );
+    if (!o) return res.status(404).json({ erro: 'Ocorrência não encontrada.' });
+    await run('DELETE FROM ocorrencias WHERE id = $1', [o.id]);
+    // Banco primeiro, arquivo depois: se o arquivo falhar, sobra só um órfão.
+    await arquivos.apagar(o.foto).catch((e) => console.error('foto da ocorrência:', e.message));
+    await auditar(req, 'ocorrencia_excluida', {
+      alvo_tipo: 'ocorrencia', alvo_id: o.id,
+      detalhe: `${o.motorista || '—'} · ${o.tipo}: ${String(o.descricao || '').slice(0, 120)}`,
+    });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ erro: erroInterno(req, e) });
+  }
 });
 
 // ════════════════════════════════════

@@ -20,12 +20,37 @@ export type AbaExportavel =
 
 interface RespostaExportar {
   gerado_em: string;
-  abas: Array<{ chave: AbaExportavel; nome: string; linhas: Array<Record<string, unknown>> }>;
+  mes: string | null;
+  abas: Array<{ chave: AbaExportavel | 'resumo'; nome: string; linhas: Array<Record<string, unknown>> }>;
 }
 
-/** Baixa um .xlsx com as abas pedidas (sem lista, tudo o que o perfil pode ver). */
-export async function baixarPlanilha(abas?: AbaExportavel[], nomeArquivo = 'translog'): Promise<void> {
-  const q = abas?.length ? `?abas=${abas.join(',')}` : '';
+/** Abas que o filtro de mês recorta. Cadastros saem como estão hoje. */
+export const ABAS_POR_MES: AbaExportavel[] = ['rotas', 'financeiro', 'fechamentos', 'descontos'];
+
+export const ROTULO_ABA: Record<AbaExportavel, string> = {
+  motoristas: 'Motoristas',
+  veiculos: 'Veículos',
+  rotas: 'Rotas',
+  operacoes: 'Operações',
+  financeiro: 'Lançamentos financeiros',
+  fechamentos: 'Fechamentos',
+  descontos: 'Descontos',
+};
+
+/**
+ * Baixa um .xlsx com as abas pedidas (sem lista, tudo o que o perfil pode
+ * ver). `mes` no formato AAAA-MM; sem ele, todos os meses. O arquivo sempre
+ * começa por uma aba "Resumo" com os totais do período.
+ */
+export async function baixarPlanilha(
+  abas?: AbaExportavel[],
+  nomeArquivo = 'translog',
+  mes?: string
+): Promise<void> {
+  const params = new URLSearchParams();
+  if (abas?.length) params.set('abas', abas.join(','));
+  if (mes) params.set('mes', mes);
+  const q = params.toString() ? `?${params.toString()}` : '';
   const dados = await get<RespostaExportar>(`/exportar${q}`);
 
   const XLSX = await import('xlsx');
@@ -48,6 +73,6 @@ export async function baixarPlanilha(abas?: AbaExportavel[], nomeArquivo = 'tran
     XLSX.utils.book_append_sheet(livro, folha, aba.nome.slice(0, 31));
   }
 
-  const data = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(livro, `${nomeArquivo}_${data}.xlsx`, { compression: true });
+  const sufixo = mes ?? `completo_${new Date().toISOString().slice(0, 10)}`;
+  XLSX.writeFile(livro, `${nomeArquivo}_${sufixo}.xlsx`, { compression: true });
 }

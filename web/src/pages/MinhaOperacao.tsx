@@ -80,7 +80,7 @@ export function MinhaOperacao() {
   return (
     <section className="sec ativa">
       <h2 className="titulo">
-        <Icone nome={ehFirst ? 'medal' : 'truck'} /> Minha Operação – {op.nome}
+        <Icone nome={ehFirst ? 'medal' : 'truck'} /> Minha Operação{op.nome ? ` – ${op.nome}` : ''}
       </h2>
       {ehFirst ? <OperacaoFirst op={op} /> : <OperacaoLast op={op} />}
     </section>
