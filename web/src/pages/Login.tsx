@@ -351,13 +351,24 @@ export function Login() {
     if (!parcial && !erroMs) return;
     history.replaceState({}, '', '/');
     if (parcial) {
-      setPendente2fa({
+      const pendente: LoginPrecisa2fa = {
         etapa: '2fa',
         token_parcial: parcial,
         nome: fragmento.get('nome') ?? '',
-        dias_confianca: Number(fragmento.get('dias')) || 30,
-      });
-      setTela('2fa');
+        dias_confianca: Number(fragmento.get('dias')) || 7,
+      };
+      // Aparelho já verificado nos últimos 7 dias: entra sem pedir o código,
+      // como no login por senha. Se não houver, cai no passo do código.
+      authApi
+        .login2faPorDispositivo(parcial)
+        .then(async (resp) => {
+          if (!precisa2fa(resp)) entrar(await comCienciaRegistrada(resp));
+          else throw new Error('sem aparelho');
+        })
+        .catch(() => {
+          setPendente2fa(pendente);
+          setTela('2fa');
+        });
     } else if (erroMs) {
       setErro(erroMs);
     }

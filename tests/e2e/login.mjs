@@ -110,8 +110,8 @@ await passo('recarregar mantém logado (não volta para o login)', async () => {
 });
 
 secao('Logout');
-await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivo', async () => {
-  await page.evaluate(() => localStorage.setItem('tl_dispositivo', 'token-de-teste-do-aparelho'));
+await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivos', async () => {
+  await page.evaluate(() => localStorage.setItem('tl_dispositivos', JSON.stringify(['token-de-teste-do-aparelho'])));
   // Banco novo: é o primeiro acesso do admin, e o tutorial cobre a tela.
   await fecharTutorialSeAbrir(page, 3000);
   await page.click('.btn-sair');
@@ -121,11 +121,11 @@ await passo('sair limpa tl_token e tl_user, mas preserva tl_dispositivo', async 
   const st = await page.evaluate(() => ({
     token: localStorage.getItem('tl_token'),
     user: localStorage.getItem('tl_user'),
-    disp: localStorage.getItem('tl_dispositivo'),
+    disp: JSON.parse(localStorage.getItem('tl_dispositivos') || '[]')[0],
     email: localStorage.getItem('tl_email'),
   }));
   if (st.token || st.user) throw new Error('sessão não foi limpa: ' + JSON.stringify(st));
-  if (st.disp !== 'token-de-teste-do-aparelho') throw new Error('tl_dispositivo foi apagado! ' + JSON.stringify(st));
+  if (st.disp !== 'token-de-teste-do-aparelho') throw new Error('tl_dispositivos foi apagado! ' + JSON.stringify(st));
 });
 
 // A única resposta com erro esperada é a 401 do teste de senha errada.

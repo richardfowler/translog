@@ -29,12 +29,15 @@ no bundle do navegador — não existe variável `VITE_` no projeto, de propósi
 ```bash
 npm run typecheck   # tsc --noEmit, modo strict
 npm run build       # vite build → frontend/dist
-npm run test:e2e    # 207 verificações contra o backend e o PostgreSQL reais
+npm run test:e2e    # ~240 verificações contra o backend e o PostgreSQL reais
 ```
 
 Os testes ponta a ponta precisam do backend em `:3000`, do PostgreSQL no ar e
 do `DATABASE_URL` exportado — eles conferem valores **no banco**, não só o que
-a tela escreveu.
+a tela escreveu. Sem o `psql` instalado (comum no Windows), as consultas saem
+por `tests/e2e/_psql.cjs`, que usa o driver `pg` do próprio projeto. O banco
+precisa ser UTF-8, e `RATE_LIMIT_FATOR=20` no `.env` evita que a sequência de
+logins das suítes esbarre no limite de tentativas (só vale fora de produção).
 
 ## Deploy no Render
 

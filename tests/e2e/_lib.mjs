@@ -138,6 +138,7 @@ export async function fecharTutorialSeAbrir(page, espera = 1400) {
 // feita direto no banco.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const URL_BANCO = (() => {
   const env = readFileSync(new URL('../../.env', import.meta.url), 'utf8');
@@ -146,13 +147,23 @@ const URL_BANCO = (() => {
   return url;
 })();
 
+// Sem o `psql` instalado (comum no Windows), usa o substituto em Node com o
+// driver `pg` que o projeto já tem. O resultado é o mesmo para os testes.
+const TEM_PSQL = (() => {
+  try { execFileSync('psql', ['--version'], { stdio: 'ignore' }); return true; } catch { return false; }
+})();
+const SHIM = fileURLToPath(new URL('./_psql.cjs', import.meta.url));
+const psql = (args, opts) => TEM_PSQL
+  ? execFileSync('psql', args, opts)
+  : execFileSync(process.execPath, [SHIM, ...args], opts);
+
 export function sql(comando) {
-  execFileSync('psql', [URL_BANCO, '-v', 'ON_ERROR_STOP=1', '-q', '-c', comando], { stdio: 'pipe' });
+  psql([URL_BANCO, '-v', 'ON_ERROR_STOP=1', '-q', '-c', comando], { stdio: 'pipe' });
 }
 
 /** Uma linha só, com as colunas separadas por `|`. */
 export function consultar(comando) {
-  return execFileSync('psql', [URL_BANCO, '-tAF', '|', '-c', comando]).toString().trim();
+  return psql([URL_BANCO, '-tAF', '|', '-c', comando]).toString().trim();
 }
 
 /**

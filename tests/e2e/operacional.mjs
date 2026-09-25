@@ -197,12 +197,28 @@ await passo('responder grava e a resposta aparece no card', async () => {
   );
 });
 
-// Quem abriu não resolve (segregação de funções): este feedback foi aberto
-// pelo próprio admin, então no lugar do Resolver aparece o aviso.
-await passo('quem abriu não vê o Resolver, e sim o aviso', async () => {
-  if (await page.$('.cards .card .btn-aprovar')) throw new Error('o Resolver apareceu para quem abriu');
+// Quem abriu não resolve (segregação de funções) — menos o admin, que tem
+// poder total no sistema. Este feedback foi aberto pelo próprio admin.
+await passo('o admin resolve até o que ele mesmo abriu', async () => {
   const tags = await page.$$eval('.cards .card .tag', e => e.map(x => x.textContent));
-  if (!tags.some(t => t.includes('outra pessoa resolve'))) throw new Error(JSON.stringify(tags));
+  if (tags.some(t => t.includes('outra pessoa resolve'))) throw new Error('mostrou o bloqueio para o admin');
+  await page.click('.cards .card .btn-aprovar');
+  await page.waitForFunction(
+    () => [...document.querySelectorAll('.cards .card .badge')].some(b => b.textContent === 'Resolvido'),
+    { timeout: 10000 }
+  );
+});
+
+await passo('o admin exclui o feedback, com confirmação', async () => {
+  const antes = await page.$$eval('.cards .card', e => e.length);
+  await page.click('.cards .card .btn-excluir');
+  await page.waitForSelector('.modal .confirma-marca', { timeout: 5000 });
+  if (!(await page.$eval('.modal .btn.vermelho', b => b.disabled))) throw new Error('excluir liberado sem a marca');
+  await page.click('.modal .confirma-marca');
+  await page.click('.modal .btn.vermelho');
+  await page.waitForFunction((n) => document.querySelectorAll('.cards .card').length < n || !!document.querySelector('.cards .vazio'), antes, { timeout: 10000 });
+  const r = await api('/api/feedbacks');
+  if ((r.dados || []).some(f => String(f.mensagem || '').includes('Teste '))) throw new Error('continua no banco');
 });
 
 // ── Ocorrências ────────────────────────────────────────────────────────────

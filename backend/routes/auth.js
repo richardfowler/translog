@@ -51,7 +51,13 @@ function minutosRestantes(ate) {
 
 // ── Dispositivos confiáveis ───────────────────────────────
 // Depois de acertar o código uma vez, o navegador guarda um token e passa a
-// pular a verificação por 30 dias.
+// pular a verificação por 7 dias CORRIDOS a partir da verificação — passado
+// o prazo, pede o código de novo, mesmo para quem entra todo dia.
+//
+// Cada navegador guarda uma lista de tokens (um por conta que já verificou
+// nele) e manda todos no login. Antes era um token só: quem usava duas
+// contas no mesmo computador tinha o token de uma apagado pelo da outra, e
+// o código voltava a ser pedido em todo login.
 //
 // A primeira versão exigia também o MESMO IP, e foi um erro: o motorista sai
 // do 4G e entra no wi-fi do CD, a operadora troca o IP dele sozinha, o
@@ -65,7 +71,7 @@ function minutosRestantes(ate) {
 // (Chrome no Android), que não muda de rede para rede: se o token vazar e for
 // usado de outro tipo de aparelho, cai no 2FA como antes. A troca de IP passa
 // a ser registrada na auditoria em vez de barrar o acesso.
-const DIAS_CONFIANCA = Number(process.env.DIAS_DISPOSITIVO_CONFIAVEL) || 30;
+const DIAS_CONFIANCA = Number(process.env.DIAS_DISPOSITIVO_CONFIAVEL) || 7;
 
 function ipDaRequisicao(req) {
   return String(req.headers['x-forwarded-for'] || req.ip || '')
@@ -85,13 +91,26 @@ function apelidoDoDispositivo(req) {
   return `${nav} no ${so}`;
 }
 
+// Os tokens que o navegador mandou: a lista nova (`dispositivos`) e o campo
+// antigo (`dispositivo`), para quem ainda está com a versão anterior aberta.
+function tokensDoPedido(req) {
+  const lista = Array.isArray(req.body?.dispositivos) ? req.body.dispositivos : [];
+  if (req.body?.dispositivo) lista.push(req.body.dispositivo);
+  return [...new Set(lista.filter((t) => typeof t === 'string' && t.length >= 20 && t.length <= 100))]
+    .slice(0, 10);
+}
+
 async function dispositivoConfiavel(req, dono, tipo) {
-  const token = req.body?.dispositivo;
-  if (!token) return null;
+  const tokens = tokensDoPedido(req);
+  if (!tokens.length) return null;
   const d = await one(
     `SELECT id, ip, apelido FROM dispositivos_confiaveis
-      WHERE token_hash = $1 AND dono_id = $2 AND dono_tipo = $3 AND expira_em > NOW()`,
-    [seg.hashToken(token), dono.id, tipo]
+      WHERE token_hash = ANY($1::text[]) AND dono_id = $2 AND dono_tipo = $3 AND expira_em > NOW()
+        -- Conta também a partir da verificação: registros antigos, gravados
+        -- quando o prazo era de 30 dias, passam a valer só 7.
+        AND criado_em > NOW() - ($4 || ' days')::interval
+      ORDER BY expira_em DESC LIMIT 1`,
+    [tokens.map(seg.hashToken), dono.id, tipo, String(DIAS_CONFIANCA)]
   );
   if (!d) return null;
 
@@ -112,15 +131,11 @@ async function dispositivoConfiavel(req, dono, tipo) {
       { ator: { id: dono.id, nome: dono.nome, perfil: tipo },
         alvo_tipo: tipo, alvo_id: dono.id, detalhe: `${d.ip} → ${ipAgora}` });
   }
-  // Renova a janela a cada uso: "não pedir de novo neste computador" quer
-  // dizer isso mesmo. Quem some por 30 dias volta a verificar; quem usa
-  // todo dia não é interrompido no meio do expediente.
+  // O prazo NÃO se renova com o uso: são 7 dias a partir da verificação.
+  // Renovar fazia quem entra todo dia nunca mais ver o código.
   await run(
-    `UPDATE dispositivos_confiaveis
-        SET ultimo_uso = NOW(), ip = $2,
-            expira_em = NOW() + ($3 || ' days')::interval
-      WHERE id = $1`,
-    [d.id, ipAgora, String(DIAS_CONFIANCA)]
+    `UPDATE dispositivos_confiaveis SET ultimo_uso = NOW(), ip = $2 WHERE id = $1`,
+    [d.id, ipAgora]
   );
   return d;
 }
@@ -263,6 +278,15 @@ router.post('/login/2fa', async (req, res) => {
     if (dono.bloqueado_ate && new Date(dono.bloqueado_ate) > new Date()) {
       return res.status(429).json({ erro: `Bloqueado por ${minutosRestantes(dono.bloqueado_ate)} minuto(s).` });
     }
+
+    // Login pela Microsoft: o redirecionamento não carrega o que o navegador
+    // guarda, então a tela manda aqui os tokens do aparelho sem código. Se
+    // algum valer para esta conta, entra direto — igual ao login por senha.
+    if (!codigo && (await dispositivoConfiavel(req, dono, parcial.tipo))) {
+      await limparFalhas(tabela, dono.id);
+      return res.json(await concluirLogin(req, dono, tabela));
+    }
+    if (!codigo) return res.status(401).json({ erro: 'Digite o código do app autenticador.', precisa_codigo: true });
 
     let valido = seg.verificarTotp(dono.totp_segredo, codigo);
 
@@ -430,22 +454,34 @@ router.get('/microsoft/status', (req, res) => res.json({ enabled: MS_ENABLED }))
 
 router.get('/microsoft', (req, res) => {
   if (!MS_ENABLED) return res.status(503).json({ erro: 'Login com Microsoft não configurado.' });
+  const state = crypto.randomBytes(16).toString('hex');
   const params = new URLSearchParams({
     client_id: MS_CLIENT_ID,
     response_type: 'code',
     redirect_uri: MS_REDIRECT_URI,
     response_mode: 'query',
     scope: 'openid profile email User.Read',
-    state: crypto.randomBytes(16).toString('hex'),
+    state,
   });
+  // O `state` volta no callback e tem de bater com o cookie: sem isso, alguém
+  // poderia fazer o navegador de outra pessoa concluir um login na conta dele
+  // (login CSRF). Cookie de 10 minutos, só HTTP, só para esta rota.
+  res.setHeader('Set-Cookie',
+    `ms_state=${state}; Max-Age=600; Path=/api/auth/microsoft; HttpOnly; SameSite=Lax`
+    + (process.env.NODE_ENV === 'production' ? '; Secure' : ''));
   res.redirect(`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/authorize?${params}`);
 });
 
 router.get('/microsoft/callback', async (req, res) => {
   if (!MS_ENABLED) return res.status(503).send('Login com Microsoft não configurado.');
-  const { code, error, error_description } = req.query;
-  if (error) return res.redirect(`/?erro=${encodeURIComponent(error_description || error)}`);
+  const { code, error, error_description, state } = req.query;
+  const cookieState = (String(req.headers.cookie || '').match(/(?:^|;\s*)ms_state=([a-f0-9]{32})/) || [])[1];
+  res.setHeader('Set-Cookie', 'ms_state=; Max-Age=0; Path=/api/auth/microsoft; HttpOnly; SameSite=Lax');
+  if (error) return res.redirect(`/?erro=${encodeURIComponent(String(error_description || error).slice(0, 200))}`);
   if (!code) return res.redirect('/?erro=' + encodeURIComponent('Código de autorização ausente.'));
+  if (!cookieState || !state || !seg.comparaSegura(String(state), cookieState)) {
+    return res.redirect('/?erro=' + encodeURIComponent('Login com Microsoft expirou ou não foi iniciado aqui. Tente de novo.'));
+  }
 
   try {
     const tokenResp = await fetch(`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/token`, {
@@ -467,18 +503,17 @@ router.get('/microsoft/callback', async (req, res) => {
     })).json();
 
     const email = val.limpar(profile.mail || profile.userPrincipalName || '', 254).toLowerCase();
-    const nome  = val.limpar(profile.displayName || email, 120);
     if (!val.validarEmail(email)) {
       return res.redirect('/?erro=' + encodeURIComponent('Não foi possível obter o e-mail da conta Microsoft.'));
     }
 
-    let user = await one('SELECT * FROM usuarios WHERE email = $1', [email]);
+    // Só entra quem já tem conta. Antes, qualquer e-mail Microsoft (o tenant
+    // padrão é "common": qualquer conta do mundo) ganhava na hora um usuário
+    // Colaborador — com acesso ao financeiro. Conta nova é o admin quem cria.
+    const user = await one('SELECT * FROM usuarios WHERE email = $1', [email]);
     if (!user) {
-      user = await one(
-        `INSERT INTO usuarios (nome, email, senha_hash, perfil, ativo)
-         VALUES ($1,$2,$3,'colaborador', true) RETURNING *`,
-        [nome, email, await seg.hashSenha(crypto.randomBytes(24).toString('hex'))]
-      );
+      await auditar(req, 'login_microsoft_recusado', { detalhe: email });
+      return res.redirect('/?erro=' + encodeURIComponent('Esta conta Microsoft não está cadastrada no sistema. Peça acesso ao administrador.'));
     }
     if (!user.ativo) return res.redirect('/?erro=' + encodeURIComponent('Sua conta está desativada. Contate o administrador.'));
 

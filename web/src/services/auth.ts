@@ -1,5 +1,5 @@
 import { get, post, patch, del } from './http';
-import { getDispositivo } from './armazenamento';
+import { getDispositivos } from './armazenamento';
 import type {
   DispositivoConfiavel,
   Perfil,
@@ -16,15 +16,23 @@ import type {
 // ── Login ──────────────────────────────────────────────────────────────────
 
 /**
- * O token do aparelho vai junto no login: é ele que permite pular a
- * verificação em duas etapas neste navegador. Lido na hora da chamada, e não
- * capturado antes, porque ele pode ter acabado de ser gravado pelo passo 2FA.
+ * Os tokens de aparelho vão junto no login: são eles que permitem pular a
+ * verificação em duas etapas neste navegador (um por conta que já verificou
+ * aqui). Lidos na hora da chamada, porque podem ter acabado de ser gravados.
  */
 export const login = (email: string, senha: string) =>
-  post<RespostaLogin>('/auth/login', { email, senha, dispositivo: getDispositivo() });
+  post<RespostaLogin>('/auth/login', { email, senha, dispositivos: getDispositivos() });
 
 export const login2fa = (token_parcial: string, codigo: string, lembrar = true) =>
   post<RespostaLogin>('/auth/login/2fa', { token_parcial, codigo, lembrar });
+
+/**
+ * Login pela Microsoft com 2FA ligado: tenta entrar só com o aparelho já
+ * verificado, sem código. Se não houver aparelho válido, o servidor recusa
+ * e a tela pede o código normalmente.
+ */
+export const login2faPorDispositivo = (token_parcial: string) =>
+  post<RespostaLogin>('/auth/login/2fa', { token_parcial, dispositivos: getDispositivos() });
 
 export const meuPerfil = () => get<{ usuario: UsuarioLogado }>('/auth/me');
 

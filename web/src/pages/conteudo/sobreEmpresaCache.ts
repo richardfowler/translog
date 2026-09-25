@@ -1,3 +1,4 @@
+import { getToken } from '@/services/armazenamento';
 import * as operacoesApi from '@/services/operacoes';
 import { analisarSobreEmpresa, type SobreEmpresa } from '@/utils/sobreEmpresa';
 
@@ -52,9 +53,13 @@ let aquecido = false;
 
 /** Busca o texto e baixa as fotos em segundo plano. Roda uma vez por sessão. */
 export function aquecerSobreEmpresa(): void {
-  if (aquecido) return;
+  // Sem sessão (a pessoa saiu antes do aquecimento disparar) não há o que
+  // buscar: o pedido voltaria 401 à toa.
+  if (aquecido || !getToken()) return;
   aquecido = true;
-  void buscarSobreEmpresa().catch(() => {});
+  void buscarSobreEmpresa().catch(() => {
+    aquecido = false;
+  });
   for (const src of FOTOS_SOBRE_EMPRESA) {
     const img = new Image();
     img.decoding = 'async';

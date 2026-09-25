@@ -125,9 +125,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     armazenamento.setToken(resposta.token);
     armazenamento.setUser(resposta.usuario);
     // O token do aparelho só vem quando a pessoa marcou "não pedir de novo
-    // neste computador" no passo do 2FA. É ele que faz o código não ser pedido
-    // de novo neste navegador — e vale enquanto o IP também continuar o mesmo.
-    if (resposta.dispositivo?.token) armazenamento.setDispositivo(resposta.dispositivo.token);
+    // neste computador" no passo do 2FA. Entra na lista do navegador (uma por
+    // conta), e vale por 7 dias a partir da verificação.
+    if (resposta.dispositivo?.token) armazenamento.addDispositivo(resposta.dispositivo.token);
     setUsuario(resposta.usuario);
   }, []);
 

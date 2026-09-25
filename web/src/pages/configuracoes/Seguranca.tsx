@@ -5,7 +5,6 @@ import { CampoTexto } from '@/components/ui/Campo';
 import { Tag } from '@/components/ui/Estado';
 import { Confirmacao, Modal } from '@/components/ui/Modal';
 import { useToast } from '@/contexts/ToastContext';
-import * as armazenamento from '@/services/armazenamento';
 import * as authApi from '@/services/auth';
 import type { DispositivoConfiavel, Status2fa } from '@/types/dominio';
 import { copiarTexto } from '@/utils/area-transferencia';
@@ -333,12 +332,10 @@ export function BlocoDispositivos() {
   }, [carregar]);
 
   async function esquecer(id: string) {
-    const todos = id === 'todos';
     try {
+      // Nada é apagado deste navegador: a lista guarda tokens de outras
+      // contas também, e os desta conta perdem a validade no servidor.
       const r = await authApi.esquecerDispositivo(id);
-      // Se apagou tudo, o token guardado neste navegador também perdeu a
-      // validade — deixá-lo lá faria o login mandar um token morto.
-      if (todos) armazenamento.remDispositivo();
       toast('ok', r.mensagem);
       void carregar();
     } catch (e) {

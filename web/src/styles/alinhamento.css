@@ -82,3 +82,16 @@
   .card-nome,
   .card-sub { overflow-wrap: anywhere; }
 }
+
+/* ── Enquadramento das fotos do carrossel (Sobre a Empresa) ────────────
+   No celular a cena é 4:3 com altura mínima de 320px — medido, 358×320,
+   quase quadrada. Com `cover`, as fotos panorâmicas (2:1, como o caminhão
+   na estrada) perdiam quase metade da largura: cabine e carreta cortadas.
+   Aqui a foto aparece inteira, encostada no topo; embaixo fica o leito
+   desfocado da própria foto, que é onde o texto do slide já mora. */
+@media (max-width: 640px) {
+  .slide-story-pin:not(.modo-slide) .slide-story-cena img {
+    object-fit: contain;
+    object-position: center top;
+  }
+}

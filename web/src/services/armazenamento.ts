@@ -66,9 +66,39 @@ export function remToken(): void {
   apagar(CHAVE_USER);
 }
 
-export const getDispositivo = (): string | null => ler(CHAVE_DISPOSITIVO);
-export const setDispositivo = (t: string): void => gravar(CHAVE_DISPOSITIVO, t);
-export const remDispositivo = (): void => apagar(CHAVE_DISPOSITIVO);
+/**
+ * Tokens de aparelho verificado — um por conta que já passou pelo 2FA neste
+ * navegador. Era um só: a segunda conta apagava o da primeira, e a primeira
+ * voltava a pedir o código em todo login. Os mais novos ficam na frente; o
+ * limite de 10 só evita a lista crescer para sempre.
+ */
+const CHAVE_DISPOSITIVOS = 'tl_dispositivos';
+
+export function getDispositivos(): string[] {
+  const lista: string[] = [];
+  try {
+    const bruto = ler(CHAVE_DISPOSITIVOS);
+    const salvos = bruto ? (JSON.parse(bruto) as unknown) : [];
+    if (Array.isArray(salvos)) for (const t of salvos) if (typeof t === 'string') lista.push(t);
+  } catch {
+    /* lista corrompida: recomeça */
+  }
+  // O token único da versão anterior continua valendo até expirar.
+  const antigo = ler(CHAVE_DISPOSITIVO);
+  if (antigo && !lista.includes(antigo)) lista.push(antigo);
+  return lista.slice(0, 10);
+}
+
+export function addDispositivo(t: string): void {
+  const lista = [t, ...getDispositivos().filter((x) => x !== t)].slice(0, 10);
+  gravar(CHAVE_DISPOSITIVOS, JSON.stringify(lista));
+  apagar(CHAVE_DISPOSITIVO);
+}
+
+export function remDispositivos(): void {
+  apagar(CHAVE_DISPOSITIVOS);
+  apagar(CHAVE_DISPOSITIVO);
+}
 
 /**
  * "Lembrar e-mail" da tela de login. Quarta chave do sistema, gravada
